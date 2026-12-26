@@ -189,7 +189,7 @@ def main() -> int:
        and repo["TRADINGAGENTS_QUICK_THINK_LLM"] == "claude-haiku-5-5"
        and repo["TRADINGAGENTS_ANTHROPIC_EFFORT"] == "low" and float(repo["TFG_TOPE_MENSUAL_USD"]) == 35.0,
        "la configuración del repositorio: Sonnet 5.5 y Haiku 5.5, sin temperatura, esfuerzo low, tope de 35 $ al mes")
-    ok(str(ae.CONFIG).endswith("api_key/configuracion_agentes.env"), "la configuración fijada está en la carpeta api_key")
+    ok(ae.CONFIG.as_posix().endswith("api_key/configuracion_agentes.env"), "la configuración fijada está en la carpeta api_key")
     ok(not any("SISTEMA_1" in k for k in repo), "la configuración del repositorio no depende del Sistema 1")
     c = Cliente()
     callar(gb.crear_mensaje, c, "claude-opus-5-5", 0, max_tokens=5, messages=[])

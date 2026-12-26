@@ -29,8 +29,11 @@ import argparse
 import hashlib
 import json
 import os
-import pwd
-import grp
+try:  # solo existen en Linux (la VM); en otros sistemas el módulo se importa igual (pruebas de estructura)
+    import pwd
+    import grp
+except ImportError:  # pragma: no cover
+    pwd = grp = None
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
