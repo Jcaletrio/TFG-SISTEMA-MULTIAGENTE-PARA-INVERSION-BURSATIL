@@ -1,0 +1,45 @@
+[Unit]
+Description=TFG · Validación (LoD2) · comprobación del sello, inventario, seguimiento de los modelos y parada (cada mañana)
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-lod2
+Group=tfg-lod2
+WorkingDirectory=/srv/tfg/lod2
+Environment=HOME=/srv/tfg/lod2
+# El sello primero; con «-» su fallo no impide que corran el inventario, el seguimiento y la parada (que es justo
+# cuando más importa que corran). La parada queda en /srv/tfg/intercambio/parada/lod2/estado.json y la lee el Front
+# Office esa noche, antes de lanzar los agentes.
+ExecStart=-/bin/sh -c 'mkdir -p /srv/tfg/lod2/comprobaciones && exec /srv/tfg/venv/bin/python -m tfg.lod2_validacion.riesgo_y_modelos.validacion_lod2 --comprobar --carpeta /srv/tfg/lod2/validacion_lod2 --tradingagents /srv/tfg/tradingagents --congelado /srv/tfg/fo/modelos_referencia/congelado > /srv/tfg/lod2/comprobaciones/$$(date -u +%%Y-%%m-%%dT%%H%%MZ).txt 2>&1'
+ExecStart=-/srv/tfg/venv/bin/python -m tfg.lod2_validacion.gobierno.inventario_modelos --carpeta /srv/tfg/lod2/gobierno --tradingagents /srv/tfg/tradingagents comprobar --llamadas /srv/tfg/fo/.tradingagents/llamadas
+ExecStart=-/srv/tfg/venv/bin/python -m tfg.lod2_validacion.gobierno.seguimiento_modelos --carpeta /srv/tfg/lod2/gobierno --llamadas /srv/tfg/fo/.tradingagents/llamadas --sello /srv/tfg/lod2/validacion_lod2/sello.json --tradingagents /srv/tfg/tradingagents --congelado /srv/tfg/fo/modelos_referencia/congelado --calidad /srv/tfg/bo/calidad_datos --precios /srv/tfg/bo/libro_carteras/precios --backtesting /srv/tfg/mo/backtesting_var/resultados --limites /srv/tfg/fo/limites
+ExecStart=/srv/tfg/venv/bin/python -m tfg.lod2_validacion.gobierno.parada --carpeta /srv/tfg/lod2/gobierno --sello /srv/tfg/lod2/validacion_lod2/sello.json --tradingagents /srv/tfg/tradingagents --congelado /srv/tfg/fo/modelos_referencia/congelado --estado /srv/tfg/intercambio/parada/lod2/estado.json
+TimeoutStartSec=10min
+ReadWritePaths=/srv/tfg/lod2 -/srv/tfg/intercambio/parada/lod2
+ReadOnlyPaths=/srv/tfg/repo /srv/tfg/venv /srv/tfg/tradingagents /srv/tfg/fo/modelos_referencia/congelado -/srv/tfg/fo/.tradingagents/llamadas -/srv/tfg/fo/limites -/srv/tfg/bo/calidad_datos -/srv/tfg/bo/libro_carteras/precios -/srv/tfg/mo/backtesting_var
+InaccessiblePaths=-/srv/tfg/lod3 -/srv/tfg/venv-bo -/etc/tfg -/run/tfg-secretos
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

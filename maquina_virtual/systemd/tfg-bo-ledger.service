@@ -1,0 +1,40 @@
+[Unit]
+Description=TFG · Back Office (LoD1) · ledger de tesis abiertas (lo lee el Portfolio Manager la noche siguiente)
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-bo
+Group=tfg-bo
+WorkingDirectory=/srv/tfg/bo
+Environment=HOME=/srv/tfg/bo
+EnvironmentFile=/etc/tfg/bo.env
+ExecStart=/srv/tfg/venv-bo/bin/python -m tfg.lod1_back_office.registro_tesis --carpeta /srv/tfg/bo/registro_tesis ledger --logs /srv/tfg/fo/.tradingagents/logs --salida /srv/tfg/bo/ledger/thesis_ledger.jsonl
+TimeoutStartSec=15min
+ReadWritePaths=/srv/tfg/bo
+ReadOnlyPaths=/srv/tfg/repo /srv/tfg/venv-bo /srv/tfg/fo /srv/tfg/intercambio/diario
+InaccessiblePaths=-/srv/tfg/mo -/srv/tfg/lod2 -/srv/tfg/lod3 -/etc/tfg/fo.env -/run/tfg-secretos
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,39 @@
+[Unit]
+Description=TFG · Back Office (LoD1) · conciliación con Trade Republic y con el diario (falla si hay roturas altas)
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-bo
+Group=tfg-bo
+WorkingDirectory=/srv/tfg/bo
+Environment=HOME=/srv/tfg/bo
+ExecStart=/srv/tfg/venv/bin/python -m tfg.lod1_back_office.conciliacion_back_office --raiz /srv/tfg/bo/tr_lectura --humano /srv/tfg/intercambio/diario/diario_decisiones.csv --logs /srv/tfg/fo/.tradingagents/logs --salida /srv/tfg/bo/conciliacion --carpeta /srv/tfg/bo/conciliacion
+TimeoutStartSec=10min
+ReadWritePaths=/srv/tfg/bo
+ReadOnlyPaths=/srv/tfg/repo /srv/tfg/venv /srv/tfg/fo /srv/tfg/intercambio/diario
+InaccessiblePaths=-/srv/tfg/mo -/srv/tfg/lod2 -/srv/tfg/lod3 -/etc/tfg -/run/tfg-secretos
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

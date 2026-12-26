@@ -1,0 +1,31 @@
+#cloud-config
+# VM del Sistema 2 del TFG (Ubuntu 24.04). Solo ASCII: Azure rechaza o corrompe el custom-data con otros caracteres.
+# No lleva ningun secreto: las claves estan en Key Vault y la VM las lee con su identidad administrada al arrancar.
+timezone: Europe/Madrid
+package_update: true
+package_upgrade: true
+packages:
+  - acl
+  - git
+  - rsync
+  - jq
+  - python3-venv
+  - python3-pip
+  - python3-dev
+  - build-essential
+  - poppler-utils
+write_files:
+  - path: /etc/apt/apt.conf.d/52tfg-sin-reinicios
+    content: |
+      // Las actualizaciones de seguridad se instalan solas, pero la VM nunca se reinicia sola:
+      // solo esta encendida en las ventanas de la rutina y un reinicio a mitad la cortaria.
+      Unattended-Upgrade::Automatic-Reboot "false";
+  - path: /etc/motd
+    content: |
+      Sistema 2 del TFG. Ventanas: 22:30-23:30 (L-V) y 07:30-08:30 (M-S); fuera de ellas la VM se apaga sola.
+      Instalacion: maquina_virtual/LEEME_MAQUINA_VIRTUAL.md. No edites nada en /srv/tfg/repo: esta sellado.
+runcmd:
+  - [ mkdir, -p, /srv/tfg ]
+  - [ chmod, "0755", /srv/tfg ]
+  - [ systemctl, disable, --now, motd-news.timer ]
+final_message: "cloud-init del Sistema 2 terminado en $UPTIME segundos"

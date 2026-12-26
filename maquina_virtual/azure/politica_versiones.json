@@ -1,0 +1,13 @@
+{
+  "rules": [
+    {
+      "enabled": true,
+      "name": "borrar-versiones-de-mas-de-90-dias",
+      "type": "Lifecycle",
+      "definition": {
+        "filters": { "blobTypes": ["blockBlob"] },
+        "actions": { "version": { "delete": { "daysAfterCreationGreaterThan": 90 } } }
+      }
+    }
+  ]
+}

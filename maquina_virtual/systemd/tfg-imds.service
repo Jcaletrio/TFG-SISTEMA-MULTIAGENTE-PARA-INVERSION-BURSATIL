@@ -1,0 +1,13 @@
+[Unit]
+Description=TFG · Solo el Back Office (tfg-bo) y root pueden pedir tokens a la identidad administrada de la VM (Key Vault)
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+Before=network-online.target tfg-secretos.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/srv/tfg/repo/maquina_virtual/bin/bloquear_imds.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,50 @@
+[Unit]
+Description=TFG · Front Office (LoD1) · TradingAgents para los 10 valores (Sonnet 5.5 y Haiku 5.5, tope de gasto, hora límite)
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-fo
+Group=tfg-fo
+WorkingDirectory=/srv/tfg/fo
+Environment=HOME=/srv/tfg/fo
+EnvironmentFile=/etc/tfg/fo.env
+# La clave de la API, de Key Vault en cada arranque (tfg-secretos): en memoria, nunca en el disco ni en el contexto del modelo
+EnvironmentFile=/run/tfg-secretos/fo.env
+# Ajustes fijados de los agentes (sellados): se cargan los últimos, así que mandan sobre fo.env
+EnvironmentFile=/srv/tfg/repo/api_key/configuracion_agentes.env
+Environment=TRADINGAGENTS_THESIS_LEDGER_PATH=/srv/tfg/bo/ledger/thesis_ledger.jsonl
+Environment=TRADINGAGENTS_BITCOIN_TREASURY_CSV=/srv/tfg/fo/datos/tesoreria_btc.csv
+ExecStart=/srv/tfg/repo/maquina_virtual/bin/ejecutar_agentes.sh
+# 10 = parada por la gestión del riesgo de modelo: no es un fallo de la unidad (la rutina sigue y el PDF lo dice);
+# 11 = la comprobación previa falló: sí es un fallo (sin comprobar no hay recomendación);
+# 3 = algún valor falló o no cupo (tope o hora): la rutina sigue y el aviso lo dice
+SuccessExitStatus=3 10
+TimeoutStartSec=48min
+ReadWritePaths=/srv/tfg/fo -/srv/tfg/intercambio/parada/fo /srv/tfg/intercambio/recomendaciones /srv/tfg/intercambio/estado/fo
+ReadOnlyPaths=/srv/tfg/repo /srv/tfg/tradingagents /srv/tfg/bo/ledger /srv/tfg/venv /srv/tfg/venv-ta -/srv/tfg/intercambio/parada/lod2 -/srv/tfg/intercambio/diario
+InaccessiblePaths=-/srv/tfg/bo/tr_lectura -/srv/tfg/mo -/srv/tfg/lod2 -/srv/tfg/lod3 -/srv/tfg/venv-bo -/etc/tfg/bo.env -/etc/tfg/vm.env
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,39 @@
+[Unit]
+Description=TFG · Middle Office (LoD2) · backtesting mensual del VaR y del ES de todas las carteras del libro, con historia larga
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-mo
+Group=tfg-mo
+WorkingDirectory=/srv/tfg/mo
+Environment=HOME=/srv/tfg/mo
+ExecStart=/srv/tfg/venv/bin/python -m tfg.lod2_middle_office.backtesting_var --carteras /srv/tfg/bo/libro_carteras/resultados --carpeta /srv/tfg/mo/backtesting_var --moneda-base EUR --indice ^GSPC
+TimeoutStartSec=4h
+ReadWritePaths=/srv/tfg/mo
+ReadOnlyPaths=/srv/tfg/repo /srv/tfg/venv /srv/tfg/bo /srv/tfg/fo /srv/tfg/lod2/validacion_lod2
+InaccessiblePaths=-/srv/tfg/lod3 -/srv/tfg/venv-bo -/etc/tfg -/run/tfg-secretos
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

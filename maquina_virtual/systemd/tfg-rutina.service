@@ -1,0 +1,16 @@
+[Unit]
+Description=TFG · Rutina de la ventana (noche 22:30–23:30 L–V, mañana 07:30–08:30 M–S, mensual el día 1): lanza cada unidad en orden
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target time-sync.target tfg-secretos.service tfg-imds.service
+Wants=network-online.target tfg-secretos.service
+
+[Service]
+Type=oneshot
+# root solo orquesta: cada paso es una unidad con su propio usuario y su aislamiento, y la rutina no puede cambiar lo
+# que hacen (están selladas). La ventana la decide el reloj de Madrid (auto), así que un arranque tardío no se pierde.
+EnvironmentFile=/etc/tfg/vm.env
+ExecStart=/srv/tfg/repo/maquina_virtual/bin/rutina.sh auto
+TimeoutStartSec=4h40min
+Environment=TZ=Europe/Madrid
+StandardOutput=journal
+StandardError=journal

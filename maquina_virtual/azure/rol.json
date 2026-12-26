@@ -1,0 +1,14 @@
+{
+  "Name": "TFG Sistema 2 - encender y apagar la VM",
+  "IsCustom": true,
+  "Description": "Solo leer, encender y desasignar la maquina virtual del Sistema 2 (Logic Apps del horario).",
+  "Actions": [
+    "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Compute/virtualMachines/start/action",
+    "Microsoft.Compute/virtualMachines/deallocate/action"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": ["/subscriptions/SUSCRIPCION/resourceGroups/GRUPO"]
+}

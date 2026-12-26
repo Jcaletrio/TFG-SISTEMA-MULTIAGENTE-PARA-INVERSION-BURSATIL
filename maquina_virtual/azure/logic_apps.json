@@ -1,0 +1,331 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "descripcion": "Horario de la VM del Sistema 2 del TFG: dos ventanas al dia y una mensual. Las Logic Apps de consumo con acciones integradas (Recurrence y HTTP) entran en las 4.000 acciones gratis al mes."
+  },
+  "parameters": {
+    "vm": {
+      "type": "string"
+    },
+    "region": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "la-tfg2-encender-noche",
+      "location": "[parameters('region')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "tags": {
+        "sistema": "tfg-sistema2",
+        "funcion": "enciende la VM a las 22:30 de lunes a viernes"
+      },
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {},
+          "triggers": {
+            "Horario": {
+              "type": "Recurrence",
+              "recurrence": {
+                "frequency": "Week",
+                "interval": 1,
+                "timeZone": "Romance Standard Time",
+                "schedule": {
+                  "weekDays": [
+                    "Monday",
+                    "Tuesday",
+                    "Wednesday",
+                    "Thursday",
+                    "Friday"
+                  ],
+                  "hours": [
+                    22
+                  ],
+                  "minutes": [
+                    30
+                  ]
+                }
+              }
+            }
+          },
+          "actions": {
+            "Start_la_VM": {
+              "type": "Http",
+              "runAfter": {},
+              "inputs": {
+                "method": "POST",
+                "uri": "[concat('https://management.azure.com', resourceId('Microsoft.Compute/virtualMachines', parameters('vm')), '/start?api-version=2024-07-01')]",
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            }
+          },
+          "outputs": {}
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "la-tfg2-encender-manana",
+      "location": "[parameters('region')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "tags": {
+        "sistema": "tfg-sistema2",
+        "funcion": "enciende la VM a las 07:30 de martes a sabado"
+      },
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {},
+          "triggers": {
+            "Horario": {
+              "type": "Recurrence",
+              "recurrence": {
+                "frequency": "Week",
+                "interval": 1,
+                "timeZone": "Romance Standard Time",
+                "schedule": {
+                  "weekDays": [
+                    "Tuesday",
+                    "Wednesday",
+                    "Thursday",
+                    "Friday",
+                    "Saturday"
+                  ],
+                  "hours": [
+                    7
+                  ],
+                  "minutes": [
+                    30
+                  ]
+                }
+              }
+            }
+          },
+          "actions": {
+            "Start_la_VM": {
+              "type": "Http",
+              "runAfter": {},
+              "inputs": {
+                "method": "POST",
+                "uri": "[concat('https://management.azure.com', resourceId('Microsoft.Compute/virtualMachines', parameters('vm')), '/start?api-version=2024-07-01')]",
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            }
+          },
+          "outputs": {}
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "la-tfg2-encender-mensual",
+      "location": "[parameters('region')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "tags": {
+        "sistema": "tfg-sistema2",
+        "funcion": "enciende la VM el dia 1 a las 09:00 (backtesting mensual)"
+      },
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {},
+          "triggers": {
+            "Horario": {
+              "type": "Recurrence",
+              "recurrence": {
+                "frequency": "Month",
+                "interval": 1,
+                "timeZone": "Romance Standard Time",
+                "schedule": {
+                  "monthDays": [
+                    1
+                  ],
+                  "hours": [
+                    9
+                  ],
+                  "minutes": [
+                    0
+                  ]
+                }
+              }
+            }
+          },
+          "actions": {
+            "Start_la_VM": {
+              "type": "Http",
+              "runAfter": {},
+              "inputs": {
+                "method": "POST",
+                "uri": "[concat('https://management.azure.com', resourceId('Microsoft.Compute/virtualMachines', parameters('vm')), '/start?api-version=2024-07-01')]",
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            }
+          },
+          "outputs": {}
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "la-tfg2-apagar",
+      "location": "[parameters('region')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "tags": {
+        "sistema": "tfg-sistema2",
+        "funcion": "desasigna la VM todos los dias a las 08:30 y a las 23:30"
+      },
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {},
+          "triggers": {
+            "Horario": {
+              "type": "Recurrence",
+              "recurrence": {
+                "frequency": "Day",
+                "interval": 1,
+                "timeZone": "Romance Standard Time",
+                "schedule": {
+                  "hours": [
+                    8,
+                    23
+                  ],
+                  "minutes": [
+                    30
+                  ]
+                }
+              }
+            }
+          },
+          "actions": {
+            "Deallocate_la_VM": {
+              "type": "Http",
+              "runAfter": {},
+              "inputs": {
+                "method": "POST",
+                "uri": "[concat('https://management.azure.com', resourceId('Microsoft.Compute/virtualMachines', parameters('vm')), '/deallocate?api-version=2024-07-01')]",
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            }
+          },
+          "outputs": {}
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "la-tfg2-apagar-mensual",
+      "location": "[parameters('region')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "tags": {
+        "sistema": "tfg-sistema2",
+        "funcion": "desasigna la VM el dia 1 a las 13:30"
+      },
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {},
+          "triggers": {
+            "Horario": {
+              "type": "Recurrence",
+              "recurrence": {
+                "frequency": "Month",
+                "interval": 1,
+                "timeZone": "Romance Standard Time",
+                "schedule": {
+                  "monthDays": [
+                    1
+                  ],
+                  "hours": [
+                    13
+                  ],
+                  "minutes": [
+                    30
+                  ]
+                }
+              }
+            }
+          },
+          "actions": {
+            "Deallocate_la_VM": {
+              "type": "Http",
+              "runAfter": {},
+              "inputs": {
+                "method": "POST",
+                "uri": "[concat('https://management.azure.com', resourceId('Microsoft.Compute/virtualMachines', parameters('vm')), '/deallocate?api-version=2024-07-01')]",
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            }
+          },
+          "outputs": {}
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "la-tfg2-encender-noche": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Logic/workflows', 'la-tfg2-encender-noche'), '2019-05-01', 'full').identity.principalId]"
+    },
+    "la-tfg2-encender-manana": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Logic/workflows', 'la-tfg2-encender-manana'), '2019-05-01', 'full').identity.principalId]"
+    },
+    "la-tfg2-encender-mensual": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Logic/workflows', 'la-tfg2-encender-mensual'), '2019-05-01', 'full').identity.principalId]"
+    },
+    "la-tfg2-apagar": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Logic/workflows', 'la-tfg2-apagar'), '2019-05-01', 'full').identity.principalId]"
+    },
+    "la-tfg2-apagar-mensual": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Logic/workflows', 'la-tfg2-apagar-mensual'), '2019-05-01', 'full').identity.principalId]"
+    }
+  }
+}

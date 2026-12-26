@@ -1,0 +1,37 @@
+[Unit]
+Description=TFG · Trae del portátil (Azure Blob) tu diario y el resumen de Investing, solo si amplían el anterior
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/
+EnvironmentFile=/etc/tfg/vm.env
+ExecStart=/usr/bin/python3 -P -m maquina_virtual.diario_desde_blob
+# 3 = alguna versión rechazada (no era solo ampliación): se avisa por Telegram, pero no es un fallo de la rutina
+SuccessExitStatus=3
+TimeoutStartSec=10min
+ReadWritePaths=/srv/tfg/intercambio/diario /srv/tfg/intercambio/estado/vm
+ReadOnlyPaths=/srv/tfg/repo
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
+# --- endurecimiento de las unidades de root (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0022
+Environment=PYTHONDONTWRITEBYTECODE=1 TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

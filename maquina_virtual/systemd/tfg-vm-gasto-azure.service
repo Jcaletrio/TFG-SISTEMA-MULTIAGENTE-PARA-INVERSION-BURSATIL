@@ -1,0 +1,35 @@
+[Unit]
+Description=TFG · Gasto del mes en Azure (Cost Management) para el aviso de presupuesto
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/
+EnvironmentFile=/etc/tfg/vm.env
+ExecStart=/usr/bin/python3 -P -m maquina_virtual.gasto_azure
+TimeoutStartSec=5min
+ReadWritePaths=/srv/tfg/intercambio/estado/vm
+ReadOnlyPaths=/srv/tfg/repo
+CapabilityBoundingSet=
+# --- endurecimiento de las unidades de root (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0022
+Environment=PYTHONDONTWRITEBYTECODE=1 TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

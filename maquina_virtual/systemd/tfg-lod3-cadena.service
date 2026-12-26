@@ -1,0 +1,39 @@
+[Unit]
+Description=TFG · Auditoría (LoD3) · eslabón de la cadena de huellas de los registros; su cabeza va al pie del PDF de esa noche
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-lod3
+Group=tfg-lod3
+WorkingDirectory=/srv/tfg/lod3
+Environment=HOME=/srv/tfg/lod3
+ExecStart=/srv/tfg/venv/bin/python -m tfg.lod3_auditoria.auditoria_lod3 cadena --raiz /srv/tfg --carpeta /srv/tfg/lod3/auditoria_lod3 --publico /srv/tfg/lod3/publico
+TimeoutStartSec=10min
+ReadWritePaths=/srv/tfg/lod3
+ReadOnlyPaths=/srv/tfg
+InaccessiblePaths=-/etc/tfg -/srv/tfg/venv-bo -/run/tfg-secretos
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

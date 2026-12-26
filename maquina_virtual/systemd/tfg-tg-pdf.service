@@ -1,0 +1,42 @@
+[Unit]
+Description=TFG · Telegram · PDF de las recomendaciones de la noche (sin métricas en sombra), con la cabeza de la LoD3 al pie
+Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tfg-tg
+Group=tfg-tg
+WorkingDirectory=/srv/tfg/tg
+Environment=HOME=/srv/tfg/tg
+EnvironmentFile=/run/tfg-secretos/tg.env
+ExecStart=/srv/tfg/venv/bin/python -m n8n_telegram.pdf_diario --enviar
+# 2 = no hay recomendaciones, ni parada, ni registro de los agentes: el aviso de los agentes lo cuenta
+SuccessExitStatus=2
+TimeoutStartSec=5min
+ReadWritePaths=/srv/tfg/intercambio/telegram
+ReadOnlyPaths=/srv/tfg/repo /srv/tfg/venv /srv/tfg/intercambio -/srv/tfg/lod3/publico
+InaccessiblePaths=-/srv/tfg/fo -/srv/tfg/bo -/srv/tfg/mo -/srv/tfg/lod2 -/srv/tfg/lod3/auditoria_lod3 -/srv/tfg/venv-bo -/srv/tfg/venv-ta -/etc/tfg
+# --- endurecimiento común (no tocar: lo revisa la LoD2 y lo sella) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg TZ=Europe/Madrid PYTHONPATH=/srv/tfg/repo
+StandardOutput=journal
+StandardError=journal

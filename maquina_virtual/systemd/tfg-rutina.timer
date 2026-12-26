@@ -1,0 +1,15 @@
+[Unit]
+Description=TFG · Rutina: 2 minutos después de cada arranque (las Logic Apps encienden la VM) y, por si la VM ya estaba encendida, a la hora de cada ventana
+
+[Timer]
+OnBootSec=2min
+OnCalendar=Mon..Fri *-*-* 22:36:00 Europe/Madrid
+OnCalendar=Tue..Sat *-*-* 07:36:00 Europe/Madrid
+OnCalendar=*-*-01 09:06:00 Europe/Madrid
+# Sin recuperación de lo perdido: una rutina de ayer nunca se lanza fuera de su ventana
+Persistent=false
+AccuracySec=1s
+Unit=tfg-rutina.service
+
+[Install]
+WantedBy=timers.target

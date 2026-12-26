@@ -1,0 +1,18 @@
+{
+  "properties": {
+    "category": "Cost",
+    "amount": 12,
+    "timeGrain": "Monthly",
+    "timePeriod": { "startDate": "INICIO" },
+    "notifications": {
+      "real_80": {
+        "enabled": true, "operator": "GreaterThanOrEqualTo", "threshold": 80, "thresholdType": "Actual",
+        "contactEmails": ["CORREO"]
+      },
+      "prevision_100": {
+        "enabled": true, "operator": "GreaterThanOrEqualTo", "threshold": 100, "thresholdType": "Forecasted",
+        "contactEmails": ["CORREO"]
+      }
+    }
+  }
+}
