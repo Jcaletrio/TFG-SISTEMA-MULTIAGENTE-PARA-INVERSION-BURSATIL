@@ -1,0 +1,317 @@
+% =============================================================================
+%  ANTEPROYECTO DEL TRABAJO FIN DE GRADO
+%
+%  Sistema multiagente de apoyo a la decisión de inversión bursátil
+%  Javier Caletrío Misas · Grado en Ingeniería Matemática · Universidad CEU San Pablo
+%
+%  Documento breve (portada y dos páginas) con la idea del TFG. Usa la clase de la
+%  plantilla oficial (CEUTFG.cls) sin modificar ninguno de sus ficheros, igual que
+%  MemoriaTFG.tex.
+%
+%  Compilar desde esta carpeta:   latexmk AnteproyectoTFG.tex
+%  El PDF que se entrega es una copia de AnteproyectoTFG.pdf con el nombre
+%  «anteproyecto Javier Caletrio.pdf», en ../docs/.
+% =============================================================================
+
+% media = screen y bookprint = false: sin páginas en blanco tras la portada ni antes de
+% la bibliografía, que en un documento de dos páginas no tienen sentido.
+\documentclass[
+    language = spanish,
+    docstage = final,
+    media = screen,
+    bookprint = false,
+    linkcolor = red!45!black,
+    chapterstyle = classic,
+    coverstyle = classic,
+    aiacknowledgement = false,
+    listprefix = false
+]{CEUTFG}
+
+\DocumentVersion{1.0.0}
+
+
+% =============================================================================
+%  METADATOS (los mismos que la memoria)
+% =============================================================================
+
+\FirstAuthor{Javier Caletrío Misas}
+\FirstAuthorNumber{}
+
+\Supervisor{Samuel Gutiérrez Corregidor}
+\SupervisorMail{}
+\SupervisorTitle{}
+
+\Title{Sistema multiagente de apoyo a la decisión de inversión bursátil}
+\Subtitle{Diseño propio, gobierno de modelo en tres líneas de defensa e integración de
+solo lectura con Trade Republic}
+
+\University{Universidad CEU San Pablo}
+\School{Escuela Politécnica Superior}
+\Department{}
+\Degree{Grado en Ingeniería Matemática}
+\Course{Mención en Inteligencia Artificial}
+\ThesisType{Anteproyecto de Trabajo de Fin de Grado}
+\Date{Madrid, \DTMmonthname{\month} \number\year}
+\AcademicYear{2026/27}
+
+
+% =============================================================================
+%  BIBLIOGRAFÍA (entradas copiadas de MemoriaTFG.tex, ya verificadas)
+% =============================================================================
+
+\begin{filecontents*}[overwrite]{AnteproyectoTFG-referencias.bib}
+@Online{xiao_tradingagents_2025,
+    author      = {Xiao, Yijia and Sun, Edward and Luo, Di and Wang, Wei},
+    title       = {{TradingAgents}: Multi-Agents {LLM} Financial Trading Framework},
+    shorttitle  = {{TradingAgents}},
+    date        = {2025-06-03},
+    version     = {7},
+    eprinttype  = {arxiv},
+    eprint      = {2412.20138},
+    eprintclass = {q-fin.TR},
+    url         = {https://arxiv.org/abs/2412.20138},
+}
+
+@Report{fed_sr117_2011,
+    author      = {{Board of Governors of the Federal Reserve System} and
+                   {Office of the Comptroller of the Currency}},
+    title       = {Supervisory Guidance on Model Risk Management},
+    type        = {SR Letter},
+    number      = {11-7},
+    date        = {2011-04-04},
+    url         = {https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm},
+}
+
+@Report{iia_three_lines_2020,
+    author      = {{The Institute of Internal Auditors}},
+    title       = {The {IIA}'s Three Lines Model: An Update of the Three Lines of Defense},
+    type        = {Position paper},
+    location    = {Lake Mary (Florida)},
+    date        = {2020-07-20},
+}
+
+@Article{kirtac_germano_2024,
+    author       = {Kirtac, Kemal and Germano, Guido},
+    title        = {Sentiment Trading with Large Language Models},
+    journaltitle = {Finance Research Letters},
+    volume       = {62},
+    eid          = {105227},
+    date         = {2024-04},
+    doi          = {10.1016/j.frl.2024.105227},
+}
+
+\end{filecontents*}
+\addbibresource{AnteproyectoTFG-referencias.bib}
+
+% \citenombre{clave}: nombre corto de una obra, enlazado como una cita (igual que en la memoria).
+\DeclareCiteCommand{\citenombre}
+    {\usebibmacro{prenote}}
+    {\bibhyperref{\printfield{shorttitle}}}
+    {\multicitedelim}
+    {\usebibmacro{postnote}}
+
+% Sin capítulos: secciones, figuras y cuadros se numeran 1, 2, 3...
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thefigure}{\arabic{figure}}
+\renewcommand{\thetable}{\arabic{table}}
+
+% Documento de dos páginas: menos espacio alrededor de los títulos que en la memoria.
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex minus .2ex}{.7ex plus .2ex}
+
+% La bibliografía como una sección más, sin abrir página nueva.
+\defbibheading{anteproyecto}[\refname]{\section*{#1}}
+\renewcommand*{\bibfont}{\footnotesize\raggedright}
+\setlength\bibitemsep{0pt}
+% Sin direcciones web ni DOI: todas las referencias con el mismo formato, y las de arXiv ya
+% llevan su identificador.
+\AtEveryBibitem{\clearfield{url}\clearfield{urlyear}\clearfield{urlmonth}\clearfield{urlday}%
+    \clearfield{doi}}
+
+\raggedbottom
+
+
+\begin{document}
+
+% =============================================================================
+%  PORTADA
+%  Misma maquetación que Matter/00-Cover.tex de la plantilla (que no se modifica). La
+%  única diferencia es la línea «Anteproyecto de Trabajo de Fin de Grado», que ocupa el
+%  hueco del departamento.
+% =============================================================================
+
+\newcommand\FondoPortada{%
+    \put(0,0){%
+    \parbox[b][\paperheight]{\paperwidth}{%
+    \vfill
+    \centering
+    \includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]{Img/Theme/Portada-uspceu.pdf}%
+    \vfill
+    }}}
+\AddToShipoutPictureBG*{\FondoPortada}
+
+\newgeometry{margin=1.98cm, top=2.15cm, bottom=1.47cm}
+\begin{titlepage}
+    \latofont
+    \color{white}
+    \vspace*{\baselineskip}
+
+    \begin{figure}
+        \includegraphics[width=0.485\linewidth]{Img/Theme/Logotypes/Logo-uspceu.pdf}
+    \end{figure}
+
+    \vspace{5.5\baselineskip}
+
+    \noindent
+    \makebox[\textwidth][l]{%
+        \parbox{\dimexpr\textwidth-3cm\relax}{
+            \setstretch{1.03}
+            \raggedright\bfseries\fontsize{26}{32}\selectfont\GetTitle
+        }
+    }
+
+    \vspace{0.8\baselineskip}
+
+    \noindent
+    \makebox[\textwidth][l]{%
+        \parbox{\dimexpr\textwidth-4cm\relax}{
+            \setstretch{1.03}
+            \raggedright\fontsize{18}{24}\selectfont\textsl{\GetSubtitle}
+        }
+    }
+
+    \vspace{35pt}
+
+    {\noindent\bfseries\fontsize{16}{20}\selectfont\GetFirstAuthor}
+
+    \vfill
+
+    {\noindent\bfseries\fontsize{12}{14}\selectfont\GetThesisType}
+
+    {\noindent\fontsize{12}{14}\selectfont\GetSchool}
+
+    {\noindent\fontsize{12}{14}\selectfont\GetDegree}
+
+    {\noindent\fontsize{12}{14}\selectfont\GetCourse}
+
+    \vspace{125pt}
+
+    {\noindent\fontsize{10}{12}\selectfont\GetDate}
+
+    \vspace{68pt}
+\end{titlepage}
+\restoregeometry
+
+\pagestyle{plain}
+\setcounter{page}{1}
+
+
+% =============================================================================
+%  CONTENIDO (dos páginas)
+% =============================================================================
+
+{\small
+\noindent
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    \textbf{Título} & \GetTitle \\
+    \textbf{Autor} & \GetFirstAuthor \\
+    \textbf{Tutor del TFG} & \GetSupervisor \\
+    \textbf{Titulación} & \GetDegree, \GetCourse \\
+    \textbf{Curso} & \GetAcademicYear \\
+    \bottomrule
+\end{tabularx}}
+
+\section{Motivación}
+
+La inteligencia artificial en la inversión ha avanzado en la predicción de precios y
+en el análisis del sentimiento de las noticias \citep{kirtac_germano_2024}. Desde 2024 hay
+también sistemas multiagente de modelos de lenguaje que imitan una mesa de negociación, como \citenombre{xiao_tradingagents_2025} \citep{xiao_tradingagents_2025}.
+Todos se estudian como generadores de señales aislados. Una entidad financiera no trabaja
+así. Un área genera la decisión (\textit{Front Office}), otra controla su riesgo
+(\textit{Middle Office}) y otra la registra y la concilia (\textit{Back Office}). El propio
+modelo se gobierna en tres líneas de defensa \citep{fed_sr117_2011, iia_three_lines_2020}. Ningún sistema
+multiagente revisado la incorpora, y validarlos es difícil porque un modelo de lenguaje
+puede responder distinto ante la misma entrada. De ahí la pregunta que guía el trabajo: \textbf{¿se puede construir un sistema de apoyo a la decisión de inversión basado
+en agentes de lenguaje que sea gobernable con el mismo rigor que un modelo cuantitativo de
+una entidad regulada y que nunca actúe sobre el patrimonio del usuario?}
+
+\section{Objetivos}
+
+El objetivo principal es diseñar, construir y desplegar un sistema multiagente propio de
+apoyo a la decisión de inversión que trabaje sobre la cartera real del autor sin quitarle
+nunca la decisión. Los objetivos específicos son:
+
+\begin{itemize}[label=\textbullet, noitemsep, topsep=2pt]
+    \item Diseñar los agentes con TradingAgents como referencia y sin usar su código.
+    \item Garantizar por construcción que ningún componente pueda ejecutar órdenes.
+    \item Integrar datos de mercado, noticias y la cartera real en modo de solo lectura.
+    \item Medir el riesgo de cada recomendación y conciliarla con las operaciones reales.
+    \item Validar y vigilar los modelos y el propio sistema multiagente.
+    \item Auditar cada día el sistema con un catálogo de controles deterministas.
+    \item Desplegarlo en la nube y evaluarlo en vivo frente a modelos de referencia.
+\end{itemize}
+
+\section{Descripción del sistema}
+
+Cada mañana el sistema reúne precios, indicadores, noticias y la cartera del usuario. Varios
+modelos cuantitativos deterministas predicen el precio, clasifican el sentimiento de las
+noticias con FinBERT y optimizan la cartera. Después un cribado elige los pocos instrumentos
+que merecen un análisis completo. Con cada uno trabaja un grafo de agentes de lenguaje:
+analistas especializados, un debate alcista y bajista, un árbitro, un \textit{trader} y un
+comité de riesgo. El resultado es una recomendación razonada en español con su dirección,
+un precio de referencia y un importe sugerido. El \textit{Middle Office} mide el riesgo de
+la cartera con un motor propio de Montecarlo y dictamina cada recomendación frente a unos
+límites, aunque nunca la bloquea. Por la noche el \textit{Back Office} detecta las
+operaciones reales del usuario y las concilia con lo recomendado.
+
+La primera línea de defensa son los propios modelos. La segunda los valida
+antes de usarlos y vigila que no se degraden. También comprueba que el sistema multiagente
+sea estable y que las cifras que citan los agentes coincidan con los datos. La tercera
+audita cada noche todo el sistema con controles deterministas y acceso de solo lectura. Solo los agentes usan un modelo de lenguaje, así
+que ningún control hereda su modo de fallo. El sistema nunca ejecuta órdenes: el conector
+con el bróker solo lee, la recomendación no admite cantidad de títulos ni tipo de orden y
+la auditoría lo comprueba.
+
+\section{Metodología y evaluación}
+
+El sistema se programa por capas en Python y se despliega en una máquina virtual de Azure,
+donde funciona de forma autónoma durante tres meses. Una vez completado el periodo se evalúa
+con esos datos reales, que no tienen sesgo de anticipación. Las recomendaciones se comparan en los
+mismos instrumentos y fechas con modelos nulos, reglas técnicas, el sistema sin agentes o con un
+único modelo de lenguaje, los analistas y carteras con gestión del riesgo. El diseño
+estadístico se fija antes de ver ningún resultado. También se mide qué recomendaciones
+sigue el usuario y con qué resultado.
+
+\section{Planificación}
+
+{\small
+\noindent
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+    \toprule
+    \textbf{Fase} & \textbf{Contenido} & \textbf{Periodo} \\
+    \midrule
+    Diseño & Estado del arte y anteproyecto & Octubre 2026 \\
+    Datos y modelos & Base de datos, ingesta y modelos cuantitativos
+        & Octubre y noviembre 2026 \\
+    Agentes y riesgo & \textit{Front}, \textit{Middle} y \textit{Back Office}
+        & Agosto y septiembre 2026 \\
+    Gobierno & Validación, auditoría, despliegue y panel & Septiembre 2026 \\
+    Evaluación & Operación en vivo y comparación & Diciembre 2026 \\
+    Memoria & Redacción y defensa & Octubre 2026 a enero 2027 \\
+    \bottomrule
+\end{tabularx}}
+
+\printbibliography[heading=anteproyecto, title={Bibliografía básica}]
+
+% Firmas al pie de la última página, a la misma altura. Cada caja reserva el hueco para
+% firmar, así que el bloque nunca se parte entre dos páginas. La firma del alumno es una
+% imagen fuera de git (datos personales). Sin ella, el documento compila con el hueco vacío.
+\par\vfill
+\noindent\hspace*{.04\textwidth}%
+\parbox[t][1.8cm][t]{.4\textwidth}{Firma del Tutor:}%
+\hfill
+\parbox[t][1.8cm][t]{.4\textwidth}{Firma del Alumno:\par
+    \IfFileExists{Img/firma_alumno.png}{\includegraphics[height=1.2cm]{Img/firma_alumno.png}}{}}%
+\hspace*{.04\textwidth}
+
+\end{document}
