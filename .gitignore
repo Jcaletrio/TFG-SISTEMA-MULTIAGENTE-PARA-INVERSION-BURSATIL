@@ -1,0 +1,6 @@
+# Registros locales de Claude Code (contienen datos personales): nunca al repositorio
+.claude/
+# Entorno virtual de Python 3.12 del portátil
+.venv/
+# Metadatos que genera pip install -e
+*.egg-info/
