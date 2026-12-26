@@ -1,0 +1,18 @@
+# Entorno común del TFG (/srv/tfg/venv). Versiones con las que se validó el 22/12/2026: el congelado de
+# modelos_referencia.py exige la misma versión de scikit-learn para cargar el modelo de boosting.
+# Instalación: pip install -r requirements.txt && pip install -e ".[validacion,llm]" (lo hace instalar_vm.sh)
+# pytr NO va aquí: solo en el entorno del Back Office (trade_republic/requirements_tr.txt).
+# TradingAgents tampoco: tiene su propio entorno (/srv/tfg/venv-ta), fijado en maquina_virtual/entorno/restricciones_ta.txt.
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+matplotlib==3.11.2
+scikit-learn==1.9.1
+yfinance>=0.2.40
+# PDF diario de Telegram (n8n_telegram/pdf_diario.py)
+reportlab==5.0.1
+# Validación: retador GARCH-t del bloque D, y referencias independientes del bloque F (MCS, SPA y longitud de bloque
+# de arch; McNemar, Holm, Benjamini-Hochberg y MCO con Newey-West de statsmodels); clasificación con un modelo pequeño
+arch==9.0.0
+statsmodels==0.15.0
+anthropic==2.25.0

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tfg-sistema-multiagente"
+version = "1.0.0"
+description = "Sistema multiagente en apoyo a la inversión bursátil: scripts del TFG organizados por oficinas y líneas de defensa"
+requires-python = ">=3.11"
+authors = [{ name = "Javier Caletrio Misas" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "scikit-learn>=1.4",
+    "yfinance>=0.2.40",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+# Solo para el Back Office (trade_republic/tr_lectura.py): versión fijada y revisada de pytr y Key Vault
+# (trade_republic/requirements_tr.txt)
+trade_republic = ["pytr==0.4.10", "azure-identity>=1.15", "azure-keyvault-secrets>=4.8"]
+# Validación (validacion_lod2.py): retador GARCH(1,1)-t del bloque D y referencias independientes del bloque F
+validacion = ["arch>=6.3", "statsmodels>=0.14"]
+# Clasificación de posturas y prueba de memoria con un modelo pequeño (validación de agentes)
+llm = ["anthropic>=2.25"]
+
+[tool.setuptools.packages.find]
+include = ["tfg*", "api_key*", "trade_republic*", "n8n_telegram*", "maquina_virtual*"]
+
+[tool.setuptools.package-data]
+"tfg.lod1_front_office" = ["agentes/*"]
+"tfg.lod1_back_office" = ["plantillas/*"]
+"api_key" = ["*.env", "*.md"]
+"trade_republic" = ["*.txt", "*.md", "*.ps1", "*.sh"]
+"maquina_virtual" = ["bin/*", "systemd/*", "entorno/*", "azure/*", "portatil/*", "*.sh", "*.md"]
