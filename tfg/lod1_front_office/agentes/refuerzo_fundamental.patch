@@ -1,0 +1,1824 @@
+diff --git a/tests/test_anthropic_tfg.py b/tests/test_anthropic_tfg.py
+new file mode 100644
+index 0000000..ecc2c64
+--- /dev/null
++++ b/tests/test_anthropic_tfg.py
+@@ -0,0 +1,48 @@
++"""TFG patch: Claude Haiku 5.5 receives ``effort`` and structured output uses ``output_config.format``.
++
++Offline: the request payload is built locally (``_get_request_payload``) and never sent.
++"""
++
++from __future__ import annotations
++
++import pytest
++from pydantic import BaseModel, Field
++
++from tradingagents.llm_clients import anthropic_client as mod
++
++
++class _Rating(BaseModel):
++    rating: str = Field(description="Buy, Overweight, Hold, Underweight or Sell")
++    conviction: int = Field(ge=1, le=5)
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("model,expected", [
++    ("claude-haiku-5-5", True), ("claude-haiku-5-6", True), ("claude-haiku-6", True),
++    ("claude-haiku-5-0", False), ("claude-haiku-4-5", False), ("claude-haiku-4-5-20251001", False),
++    ("claude-sonnet-5-5", True), ("claude-opus-4-6", True),
++])
++def test_effort_gate_includes_haiku_5_5(model, expected):
++    assert mod._supports_effort(model) is expected
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("model", ["claude-haiku-5-5", "claude-sonnet-5-5"])
++def test_structured_output_defaults_to_native_json_schema(model):
++    llm = mod.AnthropicClient(model=model, effort="low", api_key="x", max_tokens=2048).get_llm()
++    structured = llm.with_structured_output(_Rating)
++    bound = structured.first if hasattr(structured, "first") else structured.steps[0]
++    payload = llm._get_request_payload("Rate NVDA.", **bound.kwargs)
++    fmt = payload.get("output_config", {}).get("format")
++    assert fmt and fmt.get("type") == "json_schema"
++    assert "tool_choice" not in payload and "tools" not in payload
++    assert payload["output_config"].get("effort") == "low"
++    assert "temperature" not in payload
++
++
++@pytest.mark.unit
++def test_explicit_method_is_honoured():
++    llm = mod.AnthropicClient(model="claude-haiku-5-5", api_key="x").get_llm()
++    structured = llm.with_structured_output(_Rating, method="function_calling")
++    bound = structured.first if hasattr(structured, "first") else structured.steps[0]
++    assert "tools" in bound.kwargs
+diff --git a/tests/test_fundamentals_plus.py b/tests/test_fundamentals_plus.py
+new file mode 100644
+index 0000000..c380487
+--- /dev/null
++++ b/tests/test_fundamentals_plus.py
+@@ -0,0 +1,212 @@
++"""Fundamental metrics, earnings events and bitcoin treasury computed by code, as of the run's date."""
++
++from __future__ import annotations
++
++import pandas as pd
++import pytest
++
++from tradingagents.dataflows.vendors import fundamentals_plus as fp, sec_edgar
++
++TICKERS = {"0": {"cik_str": 1907982, "ticker": "QBTS", "title": "D-Wave Quantum Inc."},
++           "1": {"cik_str": 1234567, "ticker": "QNC", "title": "Quantum eMotion Corp."}}
++
++
++def _f(end, val, filed, start=None, form="10-Q"):
++    fact = {"end": end, "val": val, "filed": filed, "form": form}
++    if start:
++        fact["start"] = start
++    return fact
++
++
++def _flow(rows):
++    return {"units": {"USD": rows}}
++
++
++# A calendar-year filer: quarters 2025 and 2026 reported, Q4 only inside the annual figure.
++REVENUE = [
++    _f("2025-03-31", 15e6, "2025-05-10", "2025-01-01"),
++    _f("2025-06-30", 3e6, "2025-08-08", "2025-04-01"), _f("2025-06-30", 18e6, "2025-08-08", "2025-01-01"),
++    _f("2025-09-30", 4e6, "2025-11-07", "2025-07-01"), _f("2025-09-30", 22e6, "2025-11-07", "2025-01-01"),
++    _f("2025-12-31", 30e6, "2026-03-12", "2025-01-01", form="10-K"),
++    _f("2026-03-31", 16e6, "2026-05-08", "2026-01-01"),
++    _f("2026-06-30", 5e6, "2026-08-07", "2026-04-01"), _f("2026-06-30", 21e6, "2026-08-07", "2026-01-01"),
++    _f("2026-09-30", 6e6, "2026-11-06", "2026-07-01"), _f("2026-09-30", 27e6, "2026-11-06", "2026-01-01"),
++]
++OCF = [  # cash flows filed only year to date, as many 10-Qs do
++    _f("2025-09-30", -60e6, "2025-11-07", "2025-01-01"),
++    _f("2025-12-31", -80e6, "2026-03-12", "2025-01-01", form="10-K"),
++    _f("2026-09-30", -90e6, "2026-11-06", "2026-01-01"),
++]
++CAPEX = [_f("2025-09-30", 3e6, "2025-11-07", "2025-01-01"), _f("2025-12-31", 4e6, "2026-03-12", "2025-01-01", form="10-K"),
++         _f("2026-09-30", 5e6, "2026-11-06", "2026-01-01")]
++FACTS_US = {"facts": {
++    "us-gaap": {
++        "Revenues": _flow(REVENUE),
++        "GrossProfit": _flow([_f("2026-09-30", 4.2e6, "2026-11-06", "2026-07-01")]),
++        "OperatingIncomeLoss": _flow([_f("2026-09-30", -30e6, "2026-11-06", "2026-07-01")]),
++        "NetCashProvidedByUsedInOperatingActivities": _flow(OCF),
++        "PaymentsToAcquirePropertyPlantAndEquipment": _flow(CAPEX),
++        "CashAndCashEquivalentsAtCarryingValue": _flow([_f("2026-06-30", 300e6, "2026-08-07"),
++                                                        _f("2026-09-30", 250e6, "2026-11-06")]),
++        "ShortTermInvestments": _flow([_f("2026-09-30", 550e6, "2026-11-06")]),
++    },
++    "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [
++        _f("2025-11-03", 300e6, "2025-11-07"), _f("2026-11-02", 360e6, "2026-11-06")]}}},
++}}
++FACTS_IFRS = {"facts": {"ifrs-full": {
++    "Revenue": {"units": {"CAD": [_f("2025-12-31", 2e6, "2026-03-30", "2025-01-01", form="40-F")]}},
++    "CashFlowsFromUsedInOperatingActivities": {"units": {"CAD": [
++        _f("2025-12-31", -8e6, "2026-03-30", "2025-01-01", form="40-F")]}},
++    "CashAndCashEquivalents": {"units": {"CAD": [_f("2025-12-31", 24e6, "2026-03-30", form="40-F")]}},
++}, "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [_f("2026-03-27", 180e6, "2026-03-30", form="40-F")]}}}}}
++
++PRICES = {
++    "QBTS": {"2026-11-20": 20.0, "2027-01-08": 25.0},
++    "QNC": {"2027-01-08": 2.0},
++    "CADUSD=X": {"2027-01-08": 0.70},
++    "3350.T": {"2027-01-08": 500.0},
++    "BTC-JPY": {"2027-01-08": 15_000_000.0},
++}
++
++
++def _ohlcv(symbol, as_of_date, fill_gaps=True):
++    data = PRICES.get(symbol, {})
++    rows = [(pd.Timestamp(d), v) for d, v in sorted(data.items()) if pd.Timestamp(d) <= pd.Timestamp(as_of_date)]
++    return pd.DataFrame({"Date": [r[0] for r in rows], "Close": [r[1] for r in rows]})
++
++
++@pytest.fixture(autouse=True)
++def _offline(tmp_path, monkeypatch):
++    monkeypatch.setattr(sec_edgar, "get_config", lambda: {"data_cache_dir": str(tmp_path)})
++    monkeypatch.setattr(sec_edgar, "_fetch_json", lambda url: TICKERS if "company_tickers" in url
++                        else FACTS_US if "1907982" in url else FACTS_IFRS)
++    monkeypatch.setattr(fp, "load_ohlcv", _ohlcv)
++    monkeypatch.setattr(fp, "get_config", lambda: {"holding_period_days": 5})
++    monkeypatch.setattr(fp, "is_historical", lambda d: True)
++
++
++def _value(report: str, metric: str) -> str:
++    for line in report.splitlines():
++        if line.startswith(f"| {metric} |"):
++            return line.split("|")[2].strip()
++    raise AssertionError(f"{metric} not in report:\n{report}")
++
++
++@pytest.mark.unit
++def test_quarter_growth_ttm_and_free_cash_flow_from_filings():
++    r = fp.get_fundamental_metrics("QBTS", "2027-01-08")
++    assert _value(r, "Revenue, latest quarter") == "6.0"
++    assert _value(r, "Revenue growth, year on year") == "+50.0%"            # 6 vs 4
++    assert _value(r, "Revenue, trailing 12 months") == "35.0"              # 30 + 27 − 22
++    assert _value(r, "Free cash flow, trailing 12 months") == "-116.0"     # (−80 − 90 + 60) − (4 + 5 − 3)
++    assert _value(r, "Cash and short-term investments") == "800.0"
++    assert _value(r, "Cash runway") == "27.6 quarters"                    # 800 ÷ (116 / 4)
++    assert _value(r, "Share count change, year on year") == "+20.0%"      # 360 vs 300
++    assert _value(r, "Market capitalisation") == "9,000.0"                 # 25 × 360 M
++    assert _value(r, "Gross margin, latest quarter") == "70.0%"
++
++
++@pytest.mark.unit
++def test_a_filing_made_after_the_date_is_not_used():
++    r = fp.get_fundamental_metrics("QBTS", "2026-11-05")                   # the Q3 10-Q was filed on 2026-11-06
++    assert "quarter ending 2026-06-30" in r
++    assert _value(r, "Revenue, trailing 12 months") == "33.0"              # 30 + 21 − 18
++    assert "Market capitalisation" not in r                                # no price on file by then
++
++
++@pytest.mark.unit
++def test_a_fourth_quarter_is_derived_from_the_annual_figure():
++    r = fp.get_fundamental_metrics("QBTS", "2026-04-01")                   # latest filing: the 10-K
++    assert _value(r, "Revenue, latest quarter") == "8.0"                    # 30 − 22
++    assert "derived" in r
++
++
++@pytest.mark.unit
++def test_an_ifrs_filer_in_another_currency_is_converted_for_valuation():
++    r = fp.get_fundamental_metrics("QNC", "2027-01-08")
++    assert "ifrs-full" in r and "CAD millions" in r
++    assert _value(r, "Revenue, trailing 12 months") == "2.0"
++    assert _value(r, "Market capitalisation") == "360.0"                   # 2 USD × 180 M shares
++    assert _value(r, "EV / revenue (TTM)") == "245.1x"                      # (360 − 24 × 0.70) ÷ (2 × 0.70)
++    assert "converted at 0.7000 USD per CAD" in r
++
++
++@pytest.mark.unit
++def test_a_company_without_sec_facts_is_withheld_for_a_past_date():
++    r = fp.get_fundamental_metrics("3350.T", "2027-01-08")
++    assert "Withheld" in r
++
++
++@pytest.mark.unit
++def test_a_company_without_sec_facts_uses_yahoo_in_a_live_run(monkeypatch):
++    monkeypatch.setattr(fp, "is_historical", lambda d: False)
++    ends = pd.to_datetime(["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31", "2025-09-30"])
++    income = pd.DataFrame({"Total Revenue": [10e9, 8e9, 6e9, 4e9, 2e9], "Operating Income": [5e9, 4e9, 3e9, 2e9, 1e9]},
++                          index=ends).T
++    balance = pd.DataFrame({"Ordinary Shares Number": [1.2e9, 1.1e9, 1.0e9, 0.9e9, 0.8e9],
++                            "Cash And Cash Equivalents": [50e9, 40e9, 30e9, 20e9, 10e9]}, index=ends).T
++    cash = pd.DataFrame({"Operating Cash Flow": [1e9] * 5, "Capital Expenditure": [-0.5e9] * 5}, index=ends).T
++
++    class Ticker:
++        def __init__(self, symbol):
++            self.quarterly_income_stmt, self.quarterly_balance_sheet, self.quarterly_cashflow = income, balance, cash
++            self.info = {"financialCurrency": "JPY"}
++
++    monkeypatch.setattr(fp.yf, "Ticker", Ticker)
++    r = fp.get_fundamental_metrics("3350.T", "2027-01-08")
++    assert "Yahoo" in r
++    assert _value(r, "Revenue growth, year on year") == "+400.0%"         # 10 vs 2
++    assert _value(r, "Revenue, trailing 12 months") == "28,000.0"
++    assert _value(r, "Free cash flow, trailing 12 months") == "2,000.0"
++    assert _value(r, "Share count change, year on year") == "+50.0%"
++    assert _value(r, "Market capitalisation") == "600,000.0"               # 500 JPY × 1.2 bn
++
++
++def _calendar(rows):
++    idx = pd.DatetimeIndex([pd.Timestamp(t) for t, *_ in rows], name="Earnings Date").tz_localize("America/New_York")
++    return pd.DataFrame({"EPS Estimate": [r[1] for r in rows], "Reported EPS": [r[2] for r in rows],
++                         "Surprise(%)": [r[3] for r in rows]}, index=idx)
++
++
++@pytest.mark.unit
++def test_earnings_reaction_is_measured_on_the_right_session(monkeypatch):
++    cal = _calendar([("2026-11-05 16:05", -0.10, -0.05, 50.0), ("2027-01-20 16:05", -0.08, None, None)])
++
++    class Ticker:
++        def __init__(self, symbol):
++            pass
++
++        def get_earnings_dates(self, limit=16):
++            return cal
++
++    monkeypatch.setattr(fp.yf, "Ticker", Ticker)
++    days = pd.bdate_range("2026-10-01", "2027-01-08")
++    PRICES["QBTS"] = {str(d.date()): 20.0 for d in days}
++    PRICES["QBTS"]["2026-11-06"] = 24.0                                    # the session after an after-close report
++    try:
++        r = fp.get_earnings_events("QBTS", "2027-01-08")
++        assert "| 2026-11-05 (after close) | -0.10 | -0.05 | +50.0% | +20.0% |" in r
++        assert "withheld for a past date" in r
++        monkeypatch.setattr(fp, "is_historical", lambda d: False)
++        live = fp.get_earnings_events("QBTS", "2027-01-08")
++        assert "Next earnings date: 2027-01-20 (after the close), about 8 trading sessions away" in live
++        assert "inside a 15-session horizon" in live and "5-session window" not in live
++    finally:
++        PRICES["QBTS"] = {"2026-11-20": 20.0, "2027-01-08": 25.0}
++
++
++@pytest.mark.unit
++def test_bitcoin_treasury_uses_only_announcements_on_or_before_the_date(tmp_path, monkeypatch):
++    path = tmp_path / "btc.csv"
++    path.write_text("ticker,date,btc_holdings,shares_outstanding,source\n"
++                    "3350.T,2026-10-01,30000,1000000000,TDnet\n"
++                    "3350.T,2026-12-01,35000,1100000000,TDnet\n"
++                    "3350.T,2027-01-20,40000,1100000000,TDnet\n", encoding="utf-8")
++    monkeypatch.setattr(fp, "get_config", lambda: {"bitcoin_treasury_csv": str(path)})
++    r = fp.get_bitcoin_treasury("3350.T", "2027-01-08")
++    assert "| Bitcoin held | 35,000 BTC | announced 2026-12-01 |" in r
++    assert "40,000" not in r
++    assert _value(r, "mNAV (market cap ÷ bitcoin NAV)") == "1.05x"         # 500 × 1.1 bn ÷ (35,000 × 15 m)
++    assert _value(r, "Holdings change, 90 days") == "+16.7%"
++    assert _value(r, "Bitcoin per share change ('BTC yield'), 90 days") == "+6.1%"
++    assert "not applicable" in fp.get_bitcoin_treasury("NVDA", "2027-01-08").lower()
+diff --git a/tests/test_registro_llamadas.py b/tests/test_registro_llamadas.py
+new file mode 100644
+index 0000000..7c13192
+--- /dev/null
++++ b/tests/test_registro_llamadas.py
+@@ -0,0 +1,138 @@
++"""Complete LLM call record (TFG patch): every call of a run is written, with no secrets."""
++
++from __future__ import annotations
++
++import json
++
++import pytest
++from langchain_core.messages import HumanMessage, SystemMessage
++
++from tests.test_graph_end_to_end import TRADE_DATE, ScriptedModel, _Client, offline  # noqa: F401
++from tradingagents.default_config import DEFAULT_CONFIG
++from tradingagents.graph import trading_graph
++from tradingagents.registro_llamadas import RegistroLlamadas
++
++
++def _lines(path):
++    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
++
++
++@pytest.mark.unit
++def test_a_call_is_recorded_with_its_messages_model_and_usage(tmp_path):
++    reg = RegistroLlamadas(tmp_path, {"temperature": 0.2})
++    path = reg.abrir("3350.T", "2027-01-05")
++    model = ScriptedModel(callbacks=[reg])
++
++    model.invoke([SystemMessage("You are the market analyst."), HumanMessage("Analyse NVDA.")])
++    reg.cerrar("Overweight")
++
++    lines = _lines(path)
++    assert [x["event"] for x in lines] == ["run", "start", "end", "summary"]
++    assert lines[0]["ticker"] == "3350.T" and lines[0]["settings"] == {"temperature": 0.2}
++    assert [m["type"] for m in lines[1]["messages"]] == ["system", "human"]
++    assert lines[1]["messages"][0]["content"] == "You are the market analyst."
++    assert "Rating" in lines[2]["content"]
++    assert lines[3]["calls"] == 1 and lines[3]["errors"] == 0 and lines[3]["rating"] == "Overweight"
++    assert path.parent.name == "2027-01-05"
++
++
++@pytest.mark.unit
++def test_a_failed_call_is_recorded_as_an_error(tmp_path):
++    reg = RegistroLlamadas(tmp_path)
++    path = reg.abrir("NVDA", TRADE_DATE)
++    model = ScriptedModel(callbacks=[reg], fail_at=1)
++
++    with pytest.raises(RuntimeError):
++        model.invoke("hello")
++    reg.cerrar()
++
++    lines = _lines(path)
++    assert lines[2]["event"] == "error" and lines[2]["error"] == "RuntimeError"
++    assert lines[-1]["errors"] == 1
++
++
++@pytest.mark.unit
++def test_no_secret_parameter_is_ever_written(tmp_path):
++    reg = RegistroLlamadas(tmp_path)
++    path = reg.abrir("NVDA", TRADE_DATE)
++    reg.on_chat_model_start({"kwargs": {"api_key": "sk-ant-secret", "model": "claude-x"}}, [[HumanMessage("x")]],
++                            run_id=__import__("uuid").uuid4(),
++                            invocation_params={"model": "claude-x", "temperature": 0.2, "anthropic_api_key": "sk-ant-2"})
++    reg.cerrar()
++
++    text = path.read_text(encoding="utf-8")
++    assert "sk-ant" not in text
++    assert _lines(path)[1]["params"] == {"model": "claude-x", "temperature": 0.2}
++
++
++@pytest.mark.unit
++def test_a_graph_run_writes_one_complete_record(tmp_path, monkeypatch, offline):  # noqa: F811
++    import copy
++
++    cfg = copy.deepcopy(DEFAULT_CONFIG)
++    cfg.update(results_dir=str(tmp_path / "results"), data_cache_dir=str(tmp_path / "cache"),
++               memory_log_path=str(tmp_path / "log.md"), call_log_dir=str(tmp_path / "calls"), temperature=0.2)
++    model = ScriptedModel()
++    monkeypatch.setattr(trading_graph, "create_tier_client",
++                        lambda config, tier, **k: _Client(model.model_copy(update={"callbacks": k.get("callbacks")})))
++    graph = trading_graph.TradingAgentsGraph(config=cfg)
++
++    _, signal = graph.propagate("NVDA", TRADE_DATE)
++
++    [path] = list((tmp_path / "calls" / TRADE_DATE).glob("NVDA_*.jsonl"))
++    lines = _lines(path)
++    assert lines[0]["event"] == "run" and lines[0]["settings"]["temperature"] == 0.2
++    assert lines[-1]["event"] == "summary" and lines[-1]["rating"] == signal == "Overweight"
++    starts = [x for x in lines if x["event"] == "start"]
++    assert len(starts) == lines[-1]["calls"] > 10
++    assert any(x["node"] for x in starts)                       # each call names its agent
++    assert any(m["type"] == "tool" for x in starts for m in x["messages"])   # the data the model saw
++
++
++@pytest.mark.unit
++def test_run_settings_name_the_sampling_settings():
++    graph = object.__new__(trading_graph.TradingAgentsGraph)
++    graph.selected_analysts = ("market",)
++    graph.config = {"temperature": 0.2, "max_tokens": 4096, "llm_max_retries": 3, "anthropic_effort": None,
++                    "call_log_dir": "/srv/x"}
++
++    s = graph.run_settings()
++
++    assert (s["temperature"], s["max_tokens"], s["llm_max_retries"], s["call_log"]) == (0.2, 4096, 3, True)
++    assert "/srv/x" not in str(s)
++
++
++@pytest.mark.unit
++def test_a_pinned_api_version_reaches_the_anthropic_client():
++    """The SDK's default version (2026-10-21) rejects any temperature; pinning
++    2023-06-01 is what lets a lowered temperature reach a model that takes it."""
++    from tradingagents.llm_clients.anthropic_client import AnthropicClient
++    from tradingagents.llm_clients.factory import build_llm_kwargs
++
++    cfg = {**DEFAULT_CONFIG, "llm_provider": "anthropic", "temperature": "0.2",
++           "anthropic_api_version": "2023-06-01"}
++    kwargs = build_llm_kwargs(cfg)
++    assert kwargs["temperature"] == 0.2
++    assert kwargs["default_headers"] == {"anthropic-version": "2023-06-01"}
++    llm = AnthropicClient("claude-sonnet-4-6", api_key="sk-test", **kwargs).get_llm()
++    assert llm.default_headers == {"anthropic-version": "2023-06-01"} and llm.temperature == 0.2
++    assert "default_headers" not in build_llm_kwargs({**cfg, "anthropic_api_version": None})
++
++
++@pytest.mark.unit
++def test_temperature_zero_is_not_dropped_on_its_way_to_the_request():
++    """0 is falsy: it must still be sent (from the TRADINGAGENTS_TEMPERATURE="0"
++    string to the request body), under the pinned API version."""
++    from tradingagents.llm_clients.anthropic_client import AnthropicClient
++    from tradingagents.llm_clients.factory import build_llm_kwargs
++
++    kwargs = build_llm_kwargs({**DEFAULT_CONFIG, "llm_provider": "anthropic", "temperature": "0",
++                               "anthropic_api_version": "2023-06-01"})
++    assert kwargs["temperature"] == 0.0
++    for model in ("claude-opus-4-6", "claude-sonnet-4-6"):
++        llm = AnthropicClient(model, api_key="sk-test", **kwargs).get_llm()
++        payload = llm._get_request_payload([HumanMessage("Analyse NVDA.")])
++        sent = payload.get("temperature", (payload.get("extra_body") or {}).get("temperature"))
++        assert sent == 0.0
++        assert llm._get_invocation_params()["temperature"] == 0.0      # what the call log records per call
++        assert llm._client.default_headers["anthropic-version"] == "2023-06-01"
+diff --git a/tests/test_thesis_fields.py b/tests/test_thesis_fields.py
+new file mode 100644
+index 0000000..608b620
+--- /dev/null
++++ b/tests/test_thesis_fields.py
+@@ -0,0 +1,65 @@
++"""Thesis fields of the Portfolio Manager's decision and the standing-thesis ledger."""
++
++from __future__ import annotations
++
++import json
++
++import pytest
++
++from tradingagents.agents import thesis_ledger
++from tradingagents.agents.schemas import PortfolioDecision, render_pm_decision
++
++
++@pytest.mark.unit
++def test_thesis_fields_are_rendered_and_named_when_absent():
++    d = PortfolioDecision(rating="Overweight", executive_summary="s", investment_thesis="t",
++                          horizon_sessions="10", thesis_pillars="- backlog growth\n- margin recovery",
++                          invalidation_conditions=["close below 118.50"],
++                          catalysts=["2027-01-27: Q4 earnings"], conviction="High")
++    md = render_pm_decision(d)
++    assert "**Horizon (sessions)**: 10" in md
++    assert "**Conviction**: high" in md
++    assert "**Thesis Pillars**:\n- backlog growth\n- margin recovery" in md
++    assert "**Invalidation Conditions**:\n- close below 118.50" in md
++    assert "**Catalysts**:\n- 2027-01-27: Q4 earnings" in md
++    empty = render_pm_decision(PortfolioDecision(rating="Hold", executive_summary="s", investment_thesis="t"))
++    assert "**Horizon (sessions)**: not provided" in empty and "**Catalysts**: not provided" in empty
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("raw", ["3-6 months", "N/A", 0, 500, None, True])
++def test_a_bad_horizon_nulls_the_field_not_the_decision(raw):
++    d = PortfolioDecision(rating="Buy", executive_summary="s", investment_thesis="t", horizon_sessions=raw)
++    assert d.horizon_sessions is None
++
++
++def _ledger(tmp_path, rows):
++    path = tmp_path / "ledger.jsonl"
++    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
++    return str(path)
++
++
++@pytest.mark.unit
++def test_the_ledger_serves_the_last_state_before_the_run_date(tmp_path):
++    rows = [
++        {"ticker": "NVDA", "status_date": "2027-01-07", "opened": "2027-01-05", "rating": "Overweight",
++         "entry_price": 180.0, "entry_date": "2027-01-06", "last_close": 183.6, "return_since_entry": 0.02,
++         "sessions_elapsed": 1, "horizon_sessions": 10, "target": 200.0, "stop": 170.0, "status": "open",
++         "invalidation_conditions": ["close below 170"], "catalysts": ["2027-02-24: Q4 earnings"]},
++        {"ticker": "NVDA", "status_date": "2027-01-08", "opened": "2027-01-05", "rating": "Overweight",
++         "return_since_entry": -0.06, "sessions_elapsed": 2, "status": "stop touched", "stop": 170.0},
++    ]
++    path = _ledger(tmp_path, rows)
++    text = thesis_ledger.open_thesis_context("NVDA", "2027-01-08", path)
++    assert "on 2027-01-07: +2.0% after 1 sessions of a 10-session horizon" in text
++    assert "stop touched" not in text                       # the 2027-01-08 close is not known yet
++    later = thesis_ledger.open_thesis_context("nvda", "2027-01-11", path)
++    assert "status: stop touched" in later
++    assert thesis_ledger.open_thesis_context("AMD", "2027-01-11", path) == ""
++    assert thesis_ledger.open_thesis_context("NVDA", "2027-01-11", str(tmp_path / "missing.jsonl")) == ""
++
++
++@pytest.mark.unit
++def test_without_a_ledger_the_prompt_is_unchanged(monkeypatch):
++    monkeypatch.setattr(thesis_ledger, "get_config", lambda: {})
++    assert thesis_ledger.open_thesis_context("NVDA", "2027-01-11") == ""
+diff --git a/tradingagents/agents/analysts/fundamentals_analyst.py b/tradingagents/agents/analysts/fundamentals_analyst.py
+index 961d582..3fb5336 100644
+--- a/tradingagents/agents/analysts/fundamentals_analyst.py
++++ b/tradingagents/agents/analysts/fundamentals_analyst.py
+@@ -4,7 +4,10 @@ from tradingagents.agents.analysts.turn import take_turn
+ from tradingagents.agents.context import get_instrument_context_from_state, get_language_instruction
+ from tradingagents.agents.tools import (
+     get_balance_sheet,
++    get_bitcoin_treasury,
+     get_cashflow,
++    get_earnings_events,
++    get_fundamental_metrics,
+     get_fundamentals,
+     get_income_statement,
+     get_insider_transactions,
+@@ -12,11 +15,14 @@ from tradingagents.agents.tools import (
+ 
+ # The tools this analyst is offered; its tool node is built from the same tuple.
+ TOOLS = (
++    get_fundamental_metrics,
++    get_earnings_events,
+     get_fundamentals,
+     get_balance_sheet,
+     get_cashflow,
+     get_income_statement,
+     get_insider_transactions,
++    get_bitcoin_treasury,
+ )
+ 
+ 
+@@ -29,6 +35,10 @@ def create_fundamentals_analyst(llm):
+             "You are a researcher tasked with analyzing fundamental information over the past week about a company. Please write a comprehensive report of the company's fundamental information such as financial documents, company profile, basic company financials, and company financial history to gain a full view of the company's fundamental information to inform traders. Make sure to include as much detail as possible. Provide specific, actionable insights with supporting evidence to help traders make informed decisions."
+             + " Make sure to append a Markdown table at the end of the report to organize key points in the report, organized and easy to read."
+             + " Use the available tools: `get_fundamentals` for comprehensive company analysis, `get_balance_sheet`, `get_cashflow`, and `get_income_statement` for specific financial statements, and `get_insider_transactions` for recent insider buying and selling."
++            + " Start with `get_fundamental_metrics` and `get_earnings_events`: their figures (growth, margins, free cash flow, cash runway, dilution, valuation, earnings surprises and the next earnings date) are computed by code from what was public on the analysis date, so quote them instead of recomputing from the statements, and say when one is unavailable."
++            + " If the company holds bitcoin as a treasury asset, call `get_bitcoin_treasury` and treat bitcoin per share and mNAV as its core fundamentals; a company profile may still describe its former business."
++            + " The decision you inform is judged over the next few weeks, not years: separate what can move the stock within about 15 trading sessions (a scheduled earnings report, a financing or share issuance, guidance, index or lock-up events) from long-term value, and say which of the two your evidence speaks to."
++            + " After the table, add a short 'Fundamental thesis' section: up to three pillars, each with the measurable fact that would invalidate it (a price level, a reported figure or a dated event), and the next dated catalyst if one is on file."
+             + get_language_instruction()
+         )
+ 
+diff --git a/tradingagents/agents/managers/portfolio_manager.py b/tradingagents/agents/managers/portfolio_manager.py
+index 0537b5e..e0cc2a2 100644
+--- a/tradingagents/agents/managers/portfolio_manager.py
++++ b/tradingagents/agents/managers/portfolio_manager.py
+@@ -18,6 +18,7 @@ from tradingagents.agents.context import (
+ from tradingagents.agents.rating import parse_rating
+ from tradingagents.agents.schemas import PortfolioDecision, render_pm_decision
+ from tradingagents.agents.structured import NO_EXTERNAL_TOOLS, bind_structured, invoke_structured
++from tradingagents.agents.thesis_ledger import open_thesis_context
+ 
+ 
+ def create_portfolio_manager(llm):
+@@ -38,6 +39,8 @@ def create_portfolio_manager(llm):
+             if past_context
+             else ""
+         )
++        thesis = open_thesis_context(state.get("company_of_interest", ""), state.get("trade_date", ""))
++        thesis_line = f"- Your standing thesis on this instrument:\n{thesis}\n" if thesis else ""
+ 
+         prompt = f"""As the Portfolio Manager, synthesize the risk analysts' debate and deliver the final trading decision.
+ 
+@@ -57,7 +60,7 @@ def create_portfolio_manager(llm):
+ **Context:**
+ - Research Manager's investment plan: **{research_plan}**
+ - Trader's transaction proposal: **{trader_plan}**
+-{lessons_line}
++{lessons_line}{thesis_line}
+ **Risk Analysts Debate History:**
+ {history}
+ 
+@@ -72,6 +75,9 @@ Write these sections, in this order, starting with the rating on its own line:
+ - **Rating**: exactly one of Buy / Overweight / Hold / Underweight / Sell
+ - **Executive Summary**: the call and how to act on it
+ - **Investment Thesis**: the evidence that decided it, and what would change it
++- **Horizon (sessions)**: the trading sessions over which the call should be judged
++- **Thesis Pillars**, **Invalidation Conditions** (each measurable: a price level, a reported figure or a dated event) and **Catalysts** (dated, only from the evidence)
++- **Conviction**: low, medium or high
+ 
+ {NO_EXTERNAL_TOOLS}{get_language_instruction()}"""
+ 
+diff --git a/tradingagents/agents/schemas.py b/tradingagents/agents/schemas.py
+index be561f2..bdafbf9 100644
+--- a/tradingagents/agents/schemas.py
++++ b/tradingagents/agents/schemas.py
+@@ -258,12 +258,71 @@ class PortfolioDecision(BaseModel):
+         default=None,
+         description="Optional recommended holding period, e.g. '3-6 months'.",
+     )
++    horizon_sessions: int | None = Field(
++        default=None,
++        description=(
++            "Trading sessions, counted from the first close after this decision, over which the call "
++            "should be judged (for example 5, 10 or 15). Give the horizon your evidence supports; the "
++            "call is evaluated over it."
++        ),
++    )
++    thesis_pillars: list[str] = Field(
++        default_factory=list,
++        description="Up to three short reasons the call should work, each tied to evidence in the debate.",
++    )
++    invalidation_conditions: list[str] = Field(
++        default_factory=list,
++        description=(
++            "Up to three measurable facts that would prove the thesis wrong, each with a price level, a "
++            "reported figure or a dated event (for example 'close below 118.50' or 'Q4 revenue under "
++            "1.2B in the report due 2027-01-27')."
++        ),
++    )
++    catalysts: list[str] = Field(
++        default_factory=list,
++        description=(
++            "Dated events that can move the stock within the horizon, each written 'YYYY-MM-DD: event'. "
++            "Only dates the analysts' evidence gives; leave empty otherwise."
++        ),
++    )
++    conviction: Literal["low", "medium", "high"] | None = Field(
++        default=None,
++        description="How decisively the winning case won the debate: low, medium or high.",
++    )
+ 
+     @field_validator("price_target", mode="before")
+     @classmethod
+     def _nullish_float_to_none(cls, v):
+         return _coerce_optional_float(v)
+ 
++    @field_validator("horizon_sessions", mode="before")
++    @classmethod
++    def _sessions(cls, v):
++        # A placeholder, a range or an out-of-range number nulls this one field, not the decision.
++        number = _coerce_optional_float(v)
++        if number is None or isinstance(number, bool):
++            return None
++        try:
++            number = float(number)
++        except (TypeError, ValueError):
++            return None
++        return int(round(number)) if 1 <= number <= 120 else None
++
++    @field_validator("thesis_pillars", "invalidation_conditions", "catalysts", mode="before")
++    @classmethod
++    def _short_list(cls, v):
++        if v is None:
++            return []
++        if isinstance(v, str):
++            v = [line.strip(" -•*\t") for line in v.splitlines()]
++        return [str(x).strip() for x in v if str(x).strip()][:5]
++
++    @field_validator("conviction", mode="before")
++    @classmethod
++    def _conviction(cls, v):
++        text = str(v).strip().lower() if v is not None else ""
++        return text if text in ("low", "medium", "high") else None
++
+ 
+ def render_pm_decision(decision: PortfolioDecision) -> str:
+     """Render a PortfolioDecision back to the markdown shape the rest of the system expects.
+@@ -285,6 +344,16 @@ def render_pm_decision(decision: PortfolioDecision) -> str:
+     target = decision.price_target if decision.price_target is not None else "not provided"
+     parts.extend(["", f"**Price Target**: {target}"])
+     parts.extend(["", f"**Time Horizon**: {decision.time_horizon or 'not provided'}"])
++    sessions = decision.horizon_sessions if decision.horizon_sessions is not None else "not provided"
++    parts.extend(["", f"**Horizon (sessions)**: {sessions}"])
++    parts.extend(["", f"**Conviction**: {decision.conviction or 'not provided'}"])
++    for label, items in (("Thesis Pillars", decision.thesis_pillars),
++                         ("Invalidation Conditions", decision.invalidation_conditions),
++                         ("Catalysts", decision.catalysts)):
++        if items:
++            parts.extend(["", f"**{label}**:", *(f"- {item}" for item in items)])
++        else:
++            parts.extend(["", f"**{label}**: not provided"])
+     return "\n".join(parts)
+ 
+ 
+diff --git a/tradingagents/agents/thesis_ledger.py b/tradingagents/agents/thesis_ledger.py
+new file mode 100644
+index 0000000..93bab10
+--- /dev/null
++++ b/tradingagents/agents/thesis_ledger.py
+@@ -0,0 +1,83 @@
++"""The Portfolio Manager's standing thesis on an instrument, read from an external ledger.
++
++The memory log judges each decision after a fixed number of sessions. A thesis has its
++own life instead: it opens with a direction, a target, a stop, invalidation conditions
++and catalysts, and it stays open while the following decisions keep its direction. An
++external job (``registro_tesis.py ledger`` in the TFG) writes one JSON object per line
++and per close with the state of every open thesis; this module serves the Portfolio
++Manager the latest state written before the run's date, so a run never reads a close
++it could not have seen. Without ``thesis_ledger_path`` nothing changes.
++"""
++
++from __future__ import annotations
++
++import json
++import logging
++from pathlib import Path
++
++from tradingagents.dataflows.config import get_config
++
++logger = logging.getLogger(__name__)
++
++
++def _latest_state(path: Path, ticker: str, trade_date: str) -> dict | None:
++    best = None
++    wanted = ticker.strip().upper()
++    with path.open(encoding="utf-8") as handle:
++        for line in handle:
++            line = line.strip()
++            if not line:
++                continue
++            try:
++                row = json.loads(line)
++            except json.JSONDecodeError:
++                continue
++            if str(row.get("ticker", "")).upper() != wanted:
++                continue
++            status_date = str(row.get("status_date", ""))[:10]
++            # Strictly before the run's date: the close of the run's own day may not have happened yet.
++            if not status_date or status_date >= trade_date[:10]:
++                continue
++            if best is None or status_date > best["status_date"]:
++                best = {**row, "status_date": status_date}
++    return best
++
++
++def _number(value) -> str:
++    return f"{value:,.2f}" if isinstance(value, (int, float)) else "not set"
++
++
++def open_thesis_context(ticker: str, trade_date: str, path: str | None = None) -> str:
++    """Text describing the standing thesis as of the last close before ``trade_date``, or ""."""
++    path = path or get_config().get("thesis_ledger_path")
++    if not path or not ticker or not trade_date:
++        return ""
++    ledger = Path(path).expanduser()
++    if not ledger.exists():
++        return ""
++    try:
++        row = _latest_state(ledger, ticker, trade_date)
++    except OSError as exc:
++        logger.warning("thesis ledger unreadable (%s); continuing without it", exc)
++        return ""
++    if row is None:
++        return ""
++    parts = [f"Opened {row.get('opened', '?')} as {row.get('rating', '?')}"]
++    if isinstance(row.get("entry_price"), (int, float)):
++        parts[0] += f" (entry {_number(row['entry_price'])} on {row.get('entry_date', '?')})"
++    if isinstance(row.get("return_since_entry"), (int, float)):
++        horizon = row.get("horizon_sessions")
++        parts.append(f"last close {_number(row.get('last_close'))} on {row['status_date']}: "
++                     f"{row['return_since_entry']:+.1%} after {row.get('sessions_elapsed', '?')} sessions"
++                     + (f" of a {horizon}-session horizon" if horizon else ""))
++    parts.append(f"target {_number(row.get('target'))}; stop {_number(row.get('stop'))}")
++    parts.append(f"status: {row.get('status', 'open')}")
++    text = "; ".join(parts) + "."
++    for label, key in (("Invalidation conditions you set", "invalidation_conditions"),
++                       ("Catalysts you named", "catalysts")):
++        items = [str(x) for x in (row.get(key) or [])][:5]
++        if items:
++            text += f" {label}: " + "; ".join(items) + "."
++    text += (" If your rating changes direction, name the condition or the new fact that changed it;"
++             " if it keeps the direction, say why the thesis still holds.")
++    return text
+diff --git a/tradingagents/agents/tools.py b/tradingagents/agents/tools.py
+index e2a7eb3..ff992b5 100644
+--- a/tradingagents/agents/tools.py
++++ b/tradingagents/agents/tools.py
+@@ -12,6 +12,7 @@ from langgraph.prebuilt import InjectedState
+ from tradingagents.dataflows.date_window import as_of, as_of_window
+ from tradingagents.dataflows.errors import NoMarketDataError, VendorUnavailableError
+ from tradingagents.dataflows.router import no_data_available, route_to_vendor, vendor_unavailable
++from tradingagents.dataflows.vendors import fundamentals_plus
+ from tradingagents.dataflows.vendors.yahoo.snapshot import build_verified_market_snapshot
+ 
+ 
+@@ -289,3 +290,70 @@ def get_prediction_markets(
+         str: A formatted markdown report of matching prediction markets
+     """
+     return route_to_vendor("get_prediction_markets", topic, limit, trade_date or None)
++
++
++def _computed(method: str, call) -> str:
++    """Run a computed-fundamentals call, turning vendor failures into the usual messages."""
++    try:
++        return call()
++    except VendorUnavailableError as exc:
++        return vendor_unavailable(method, exc)
++    except NoMarketDataError as exc:
++        return no_data_available(exc)
++
++
++@tool
++def get_fundamental_metrics(
++    ticker: Annotated[str, InjectedState("company_of_interest")],
++    curr_date: Annotated[str, "current date you are trading at, yyyy-mm-dd"] = None,
++    trade_date: Annotated[str, InjectedState("trade_date")] = "",
++) -> str:
++    """
++    Key fundamental metrics for the instrument under analysis, computed by code from the filings
++    on file by the analysis date: revenue growth, margins, trailing free cash flow, cash and
++    short-term investments, cash runway, share-count dilution, remaining performance obligations
++    and valuation multiples. Call it before the raw statements and quote its figures.
++    Args:
++        curr_date (str): Current date you are trading at, yyyy-mm-dd
++    Returns:
++        str: A table of metrics with the basis of each figure
++    """
++    date = as_of(curr_date, trade_date)
++    return _computed("get_fundamental_metrics", lambda: fundamentals_plus.get_fundamental_metrics(ticker, date))
++
++
++@tool
++def get_earnings_events(
++    ticker: Annotated[str, InjectedState("company_of_interest")],
++    curr_date: Annotated[str, "current date you are trading at, yyyy-mm-dd"] = None,
++    trade_date: Annotated[str, InjectedState("trade_date")] = "",
++) -> str:
++    """
++    Past earnings of the instrument under analysis (consensus EPS, reported EPS, surprise and the
++    price reaction) and, in a live run, the next scheduled earnings date and how many sessions away it is.
++    Args:
++        curr_date (str): Current date you are trading at, yyyy-mm-dd
++    Returns:
++        str: A table of past earnings events and the next one
++    """
++    date = as_of(curr_date, trade_date)
++    return _computed("get_earnings_events", lambda: fundamentals_plus.get_earnings_events(ticker, date))
++
++
++@tool
++def get_bitcoin_treasury(
++    ticker: Annotated[str, InjectedState("company_of_interest")],
++    curr_date: Annotated[str, "current date you are trading at, yyyy-mm-dd"] = None,
++    trade_date: Annotated[str, InjectedState("trade_date")] = "",
++) -> str:
++    """
++    Bitcoin held by the company under analysis, bitcoin per share, its change over 30 and 90 days
++    and mNAV (market capitalisation divided by the value of the coins), from dated company
++    announcements. Only for companies that hold bitcoin as a treasury asset.
++    Args:
++        curr_date (str): Current date you are trading at, yyyy-mm-dd
++    Returns:
++        str: A table of treasury metrics, or a note that none are on file
++    """
++    date = as_of(curr_date, trade_date)
++    return _computed("get_bitcoin_treasury", lambda: fundamentals_plus.get_bitcoin_treasury(ticker, date))
+diff --git a/tradingagents/dataflows/vendors/fundamentals_plus.py b/tradingagents/dataflows/vendors/fundamentals_plus.py
+new file mode 100644
+index 0000000..d68a170
+--- /dev/null
++++ b/tradingagents/dataflows/vendors/fundamentals_plus.py
+@@ -0,0 +1,596 @@
++"""Fundamental metrics, earnings events and bitcoin-treasury figures, computed by code.
++
++The fundamentals analyst used to read raw statements and do its own arithmetic. These
++functions do the arithmetic deterministically and serve the result, always as of the
++analysis date:
++
++* ``get_fundamental_metrics``: growth, margins, free cash flow, liquidity, cash runway,
++  share dilution, remaining performance obligations and valuation, from SEC EDGAR facts
++  filed on or before the date (US GAAP filers and IFRS filers such as 40-F issuers). A
++  company with nothing on EDGAR (a Tokyo listing, a new issuer before its first XBRL
++  report) falls back to Yahoo statements, which carry no filing date and are therefore
++  served only to a run dated today.
++* ``get_earnings_events``: past earnings with consensus, reported EPS, surprise and the
++  price reaction measured on the close series, plus the next scheduled date (live runs
++  only: a past run cannot know when the next date was announced).
++* ``get_bitcoin_treasury``: holdings per share and mNAV from a dated CSV the user keeps
++  (``bitcoin_treasury_csv``), for companies that hold bitcoin as a treasury asset.
++"""
++
++from __future__ import annotations
++
++import csv
++import math
++from datetime import date, timedelta
++from pathlib import Path
++
++import numpy as np
++import pandas as pd
++import yfinance as yf
++
++from tradingagents.dataflows.config import get_config
++from tradingagents.dataflows.date_window import is_historical
++from tradingagents.dataflows.errors import NoMarketDataError, VendorUnavailableError
++from tradingagents.dataflows.symbols import normalize_symbol
++from tradingagents.dataflows.vendors import sec_edgar
++from tradingagents.dataflows.vendors.yahoo.common import yf_retry
++from tradingagents.dataflows.vendors.yahoo.ohlcv import load_ohlcv
++
++# Concepts and the tags filers use for them, best first (first tag reporting a period wins).
++_CONCEPTS = {
++    "us-gaap": {
++        "revenue": ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
++                    "RevenueFromContractWithCustomerIncludingAssessedTax"),
++        "gross_profit": ("GrossProfit",),
++        "cost_of_revenue": ("CostOfRevenue", "CostOfGoodsAndServicesSold"),
++        "operating_income": ("OperatingIncomeLoss",),
++        "net_income": ("NetIncomeLoss",),
++        "operating_cash_flow": ("NetCashProvidedByUsedInOperatingActivities",
++                                "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
++        "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
++        "share_based_comp": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
++        "cash": ("CashAndCashEquivalentsAtCarryingValue",
++                 "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"),
++        "short_term_investments": ("ShortTermInvestments", "MarketableSecuritiesCurrent",
++                                   "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
++        "debt": ("LongTermDebt", "LongTermDebtNoncurrent", "ConvertibleNotesPayable"),
++        "rpo": ("RevenueRemainingPerformanceObligation",),
++        "diluted_shares": ("WeightedAverageNumberOfDilutedSharesOutstanding",),
++    },
++    "ifrs-full": {
++        "revenue": ("Revenue", "RevenueFromContractsWithCustomers"),
++        "gross_profit": ("GrossProfit",),
++        "cost_of_revenue": ("CostOfSales",),
++        "operating_income": ("ProfitLossFromOperatingActivities",),
++        "net_income": ("ProfitLoss", "ProfitLossAttributableToOwnersOfParent"),
++        "operating_cash_flow": ("CashFlowsFromUsedInOperatingActivities",),
++        "capex": ("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
++                  "PurchaseOfPropertyPlantAndEquipment"),
++        "share_based_comp": ("AdjustmentsForSharebasedPayments",
++                             "ExpenseFromSharebasedPaymentTransactionsWithEmployees"),
++        "cash": ("CashAndCashEquivalents",),
++        "short_term_investments": ("CurrentInvestments", "OtherCurrentFinancialAssets"),
++        "debt": ("Borrowings", "NoncurrentPortionOfNoncurrentBorrowings"),
++        "diluted_shares": ("WeightedAverageNumberOfSharesOutstandingBasicAndDiluted", "AdjustedWeightedAverageShares"),
++    },
++}
++_FLOWS = {"revenue", "gross_profit", "cost_of_revenue", "operating_income", "net_income",
++          "operating_cash_flow", "capex", "share_based_comp"}
++# Span indexes: 0 quarter, 1 six months to date, 2 nine months to date, 3 fiscal year
++_SPANS = ((60, 115), (150, 200), (240, 290), (300, 400))
++_YTD_INDEX = {3: 0, 6: 1, 9: 2}
++
++# Price currency by Yahoo suffix (US listings, including foreign issuers on NYSE American, quote in USD)
++_PRICE_CURRENCY = {".T": "JPY", ".TO": "CAD", ".V": "CAD", ".L": "GBP", ".HK": "HKD", ".DE": "EUR",
++                   ".PA": "EUR", ".MC": "EUR", ".AS": "EUR", ".MI": "EUR", ".SW": "CHF", ".AX": "AUD"}
++_CLOSE_HOUR = {".T": (15, 30), ".TO": (16, 0), ".V": (16, 0), ".L": (16, 30), ".HK": (16, 0)}
++
++
++def price_currency(ticker: str) -> str:
++    t = ticker.upper()
++    for suffix in sorted(_PRICE_CURRENCY, key=len, reverse=True):
++        if t.endswith(suffix):
++            return _PRICE_CURRENCY[suffix]
++    return "USD"
++
++
++def _d(text: str) -> date:
++    return date.fromisoformat(text[:10])
++
++
++def _close_on(symbol: str, as_of_date: str) -> tuple[float, str] | None:
++    """Last close on or before the date, with its date."""
++    data = load_ohlcv(symbol, as_of_date)
++    data = data[pd.to_datetime(data["Date"]) <= pd.Timestamp(as_of_date)].dropna(subset=["Close"])
++    if data.empty:
++        return None
++    row = data.iloc[-1]
++    return float(row["Close"]), str(pd.Timestamp(row["Date"]).date())
++
++
++def _fx(from_ccy: str, to_ccy: str, as_of_date: str) -> float | None:
++    """Units of ``to_ccy`` per unit of ``from_ccy`` at the date's close."""
++    if from_ccy.upper() == to_ccy.upper():
++        return 1.0
++    try:
++        found = _close_on(f"{from_ccy.upper()}{to_ccy.upper()}=X", as_of_date)
++    except (NoMarketDataError, VendorUnavailableError):
++        return None
++    return found[0] if found else None
++
++
++def _m(x: float | None, decimals: int = 1) -> str:
++    """A money amount in millions."""
++    if x is None or (isinstance(x, float) and math.isnan(x)):
++        return "n/a"
++    return f"{x / 1e6:,.{decimals}f}"
++
++
++def _pct(x: float | None) -> str:
++    return "n/a" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:+.1%}"
++
++
++def _ratio(a: float | None, b: float | None) -> float | None:
++    if a is None or b is None or b == 0 or (isinstance(b, float) and math.isnan(b)):
++        return None
++    return a / b
++
++
++# ---------------------------------------------------------------------------
++# Period arithmetic on EDGAR facts ({(period end, span index): value})
++# ---------------------------------------------------------------------------
++
++def _near(values: dict, target: date, index: int, tolerance: int = 15) -> tuple[str, float] | None:
++    best = None
++    for (end, i), v in values.items():
++        if i != index:
++            continue
++        gap = abs((_d(end) - target).days)
++        if gap <= tolerance and (best is None or gap < best[0]):
++            best = (gap, end, v)
++    return (best[1], best[2]) if best else None
++
++
++def _latest_end(values: dict) -> str | None:
++    return max((end for end, _ in values), default=None)
++
++
++def _quarter(values: dict, end: str) -> tuple[float | None, str]:
++    """The discrete quarter ending at ``end``: as reported, or a fourth quarter derived as FY − 9 months."""
++    if (end, 0) in values:
++        return values[(end, 0)], "reported"
++    if (end, 3) in values:
++        nine = _near(values, _d(end) - timedelta(days=92), 2, 20)
++        if nine:
++            return values[(end, 3)] - nine[1], "derived: fiscal year less nine months"
++    return None, ""
++
++
++def _ttm(values: dict) -> tuple[float | None, str]:
++    """Trailing twelve months to the latest period: FY, or FY + year to date − prior-year year to date."""
++    end = _latest_end(values)
++    if end is None:
++        return None, ""
++    if (end, 3) in values:
++        return values[(end, 3)], f"fiscal year ending {end}"
++    fiscal_ends = sorted(e for e, i in values if i == 3 and e < end)
++    if not fiscal_ends:
++        return None, ""
++    fy = fiscal_ends[-1]
++    months = round((_d(end) - _d(fy)).days / 30.44)
++    index = _YTD_INDEX.get(months)
++    if index is None or (end, index) not in values:
++        return None, ""
++    prior = _near(values, _d(end) - timedelta(days=365), index)
++    if prior is None:
++        return None, ""
++    return (values[(fy, 3)] + values[(end, index)] - prior[1],
++            f"FY {fy} + {months} months to {end} − same months a year earlier")
++
++
++def _instant(values: dict, before: date | None = None, tolerance: int = 45) -> tuple[str, float] | None:
++    """Latest balance, or the one closest to ``before`` (within ``tolerance`` days)."""
++    if not values:
++        return None
++    if before is None:
++        end = _latest_end(values)
++        return end, values[(end, 0)]
++    return _near(values, before, 0, tolerance)
++
++
++def _latest_filing(ns_facts: dict, as_of_date: str) -> tuple[str, str, str] | None:
++    """(filed, form, period end) of the latest filing on or before the date among a few core concepts."""
++    best = None
++    for concept in ("revenue", "net_income", "cash"):
++        for tag in _CONCEPTS.get("us-gaap", {}).get(concept, ()) + _CONCEPTS.get("ifrs-full", {}).get(concept, ()):
++            for unit_values in (ns_facts.get(tag) or {}).get("units", {}).values():
++                for fact in unit_values:
++                    if fact["filed"] <= as_of_date and (best is None or fact["filed"] > best[0]):
++                        best = (fact["filed"], fact.get("form", ""), fact["end"])
++    return best
++
++
++# ---------------------------------------------------------------------------
++# Fundamental metrics
++# ---------------------------------------------------------------------------
++
++def _from_edgar(ticker: str, as_of_date: str) -> dict | None:
++    cik = sec_edgar.cik_for(ticker)
++    if cik is None:
++        return None
++    facts = sec_edgar._cached_json(sec_edgar._FACTS_URL.format(cik=cik), f"CIK{cik}.json").get("facts") or {}
++    namespace = next((ns for ns in ("us-gaap", "ifrs-full") if facts.get(ns)), None)
++    if namespace is None:
++        return None
++    ns_facts = facts[namespace]
++    series, units = {}, {}
++    for concept, tags in _CONCEPTS[namespace].items():
++        series[concept], units[concept] = sec_edgar._as_of(ns_facts, tags, as_of_date, _SPANS)
++    if not series["revenue"] and not series["net_income"] and not series["cash"]:
++        return None
++    dei = sec_edgar._as_of(facts.get("dei") or {}, ("EntityCommonStockSharesOutstanding",), as_of_date, _SPANS)[0]
++    filing = _latest_filing(ns_facts, as_of_date)
++    return {"source": f"SEC EDGAR {namespace} facts filed on or before {as_of_date}", "series": series,
++            "currency": units["revenue"] if series["revenue"] else units["cash"], "dei_shares": dei,
++            "filing": filing}
++
++
++def _metrics_edgar(data: dict) -> tuple[list, list, dict]:
++    s = data["series"]
++    rows, notes = [], []
++    end = _latest_end(s["revenue"]) or _latest_end(s["net_income"])
++    if end:
++        rev_q, how = _quarter(s["revenue"], end)
++        rows.append(("Revenue, latest quarter", _m(rev_q), f"quarter ending {end}" + (f" ({how})" if how and how != "reported" else "")))
++        prior = _near(s["revenue"], _d(end) - timedelta(days=365), 0) or _near(s["revenue"], _d(end) - timedelta(days=365), 3)
++        rev_prior = _quarter(s["revenue"], prior[0])[0] if prior else None
++        growth = rev_q / rev_prior - 1 if rev_q is not None and rev_prior and rev_prior > 0 else None
++        rows.append(("Revenue growth, year on year", _pct(growth), f"vs quarter ending {prior[0]}" if prior else "no prior-year quarter on file"))
++        gp_q = _quarter(s["gross_profit"], end)[0]
++        if gp_q is None and rev_q is not None:
++            cogs = _quarter(s["cost_of_revenue"], end)[0]
++            gp_q = rev_q - cogs if cogs is not None else None
++        rows.append(("Gross margin, latest quarter", _pct(_ratio(gp_q, rev_q)).lstrip("+"), ""))
++        rows.append(("Operating margin, latest quarter", _pct(_ratio(_quarter(s["operating_income"], end)[0], rev_q)).lstrip("+"), ""))
++    rev_ttm, basis = _ttm(s["revenue"])
++    rows.append(("Revenue, trailing 12 months", _m(rev_ttm), basis or "not derivable from filings on file"))
++    ni_ttm, _ = _ttm(s["net_income"])
++    rows.append(("Net income, trailing 12 months", _m(ni_ttm), ""))
++    ocf, ocf_basis = _ttm(s["operating_cash_flow"])
++    capex, _ = _ttm(s["capex"])
++    fcf = ocf - (capex or 0.0) if ocf is not None else None
++    rows.append(("Free cash flow, trailing 12 months", _m(fcf), "operating cash flow − capital expenditure" if fcf is not None else "not derivable"))
++    sbc, _ = _ttm(s["share_based_comp"])
++    if sbc is not None:
++        rows.append(("Share-based compensation / revenue, TTM", _pct(_ratio(sbc, rev_ttm)).lstrip("+"), ""))
++    cash = _instant(s["cash"])
++    sti = _instant(s["short_term_investments"])
++    liquidity = (cash[1] if cash else 0.0) + (sti[1] if sti and cash and sti[0] == cash[0] else 0.0)
++    rows.append(("Cash and short-term investments", _m(liquidity if cash else None), f"balance at {cash[0]}" if cash else "not tagged"))
++    debt = _instant(s["debt"])
++    rows.append(("Debt", _m(debt[1] if debt else 0.0), f"balance at {debt[0]}" if debt else "no debt tagged"))
++    if fcf is not None and fcf < 0 and cash:
++        rows.append(("Cash runway", f"{liquidity / (-fcf / 4):.1f} quarters", "liquidity ÷ trailing quarterly cash burn"))
++    rpo = _instant(s.get("rpo", {}))
++    if rpo:
++        rpo_prior = _instant(s["rpo"], _d(rpo[0]) - timedelta(days=365))
++        rows.append(("Remaining performance obligations", _m(rpo[1]), f"at {rpo[0]}"
++                     + (f", {_pct(rpo[1] / rpo_prior[1] - 1)} year on year" if rpo_prior and rpo_prior[1] else "")))
++    shares = _instant(data["dei_shares"])
++    diluted_end = _latest_end(s["diluted_shares"])
++    diluted = None
++    if diluted_end:
++        diluted = s["diluted_shares"].get((diluted_end, 0)) or s["diluted_shares"].get((diluted_end, 3))
++    if shares:
++        prior = _instant(data["dei_shares"], _d(shares[0]) - timedelta(days=365), 60)
++        rows.append(("Shares outstanding", f"{shares[1] / 1e6:,.1f} M", f"cover page, {shares[0]}"))
++        rows.append(("Share count change, year on year", _pct(shares[1] / prior[1] - 1) if prior else "n/a",
++                     "dilution from issuance" if prior and shares[1] > prior[1] else ""))
++        if diluted and diluted > 1.2 * shares[1]:
++            notes.append("Weighted diluted shares exceed the cover-page count by more than 20%: there may be other "
++                         "share classes or recent issuance; market capitalisation below may be understated.")
++    elif diluted:
++        idx = 0 if (diluted_end, 0) in s["diluted_shares"] else 3
++        prior = _near(s["diluted_shares"], _d(diluted_end) - timedelta(days=365), idx)
++        rows.append(("Shares (weighted diluted)", f"{diluted / 1e6:,.1f} M", f"period ending {diluted_end}"))
++        rows.append(("Share count change, year on year", _pct(diluted / prior[1] - 1) if prior else "n/a", ""))
++    untagged = [k for k in ("revenue", "gross_profit", "operating_income", "operating_cash_flow", "cash") if not s.get(k)]
++    if untagged:
++        notes.append(f"No facts on file by this date for: {', '.join(untagged)}.")
++    return rows, notes, {"rev_ttm": rev_ttm, "fcf": fcf, "liquidity": liquidity if cash else None,
++                         "debt": debt[1] if debt else 0.0, "shares": shares[1] if shares else diluted}
++
++
++_YAHOO_ROWS = {
++    "revenue": ("Total Revenue", "Operating Revenue"),
++    "gross_profit": ("Gross Profit",),
++    "operating_income": ("Operating Income",),
++    "net_income": ("Net Income", "Net Income Common Stockholders"),
++    "operating_cash_flow": ("Operating Cash Flow",),
++    "capex": ("Capital Expenditure",),
++    "share_based_comp": ("Stock Based Compensation",),
++    "liquidity": ("Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"),
++    "debt": ("Total Debt",),
++    "shares": ("Ordinary Shares Number", "Share Issued"),
++}
++
++
++def _row(frame: pd.DataFrame | None, names: tuple) -> pd.Series:
++    if frame is None or frame.empty:
++        return pd.Series(dtype=float)
++    for name in names:
++        if name in frame.index:
++            return pd.to_numeric(frame.loc[name], errors="coerce").sort_index(ascending=False)
++    return pd.Series(dtype=float)
++
++
++def _metrics_yahoo(ticker: str) -> tuple[list, list, dict, str]:
++    symbol = normalize_symbol(ticker)
++    income = yf_retry(lambda: yf.Ticker(symbol).quarterly_income_stmt)
++    balance = yf_retry(lambda: yf.Ticker(symbol).quarterly_balance_sheet)
++    cashflow = yf_retry(lambda: yf.Ticker(symbol).quarterly_cashflow)
++    if all(f is None or f.empty for f in (income, balance, cashflow)):
++        raise NoMarketDataError(ticker, symbol, "no quarterly statements on Yahoo")
++    info = yf_retry(lambda: yf.Ticker(symbol).info) or {}
++    currency = info.get("financialCurrency") or price_currency(ticker)
++    r = {k: _row(income if k in ("revenue", "gross_profit", "operating_income", "net_income")
++                 else balance if k in ("liquidity", "debt", "shares") else cashflow, names)
++         for k, names in _YAHOO_ROWS.items()}
++    rows, notes = [], ["Yahoo statements carry no filing date: served because the run is dated today."]
++    rev = r["revenue"].dropna()
++
++    def ttm(series):
++        x = series.dropna()
++        return float(x.iloc[:4].sum()) if len(x) >= 4 else None
++
++    if len(rev):
++        end = rev.index[0]
++        rows.append(("Revenue, latest quarter", _m(float(rev.iloc[0])), f"quarter ending {end.date()}"))
++        growth = float(rev.iloc[0] / rev.iloc[4] - 1) if len(rev) >= 5 and rev.iloc[4] > 0 else None
++        rows.append(("Revenue growth, year on year", _pct(growth), "vs four quarters earlier" if growth is not None else "fewer than five quarters"))
++        gp, oi = r["gross_profit"].get(end), r["operating_income"].get(end)
++        rows.append(("Gross margin, latest quarter", _pct(_ratio(gp, float(rev.iloc[0]))).lstrip("+"), ""))
++        rows.append(("Operating margin, latest quarter", _pct(_ratio(oi, float(rev.iloc[0]))).lstrip("+"), ""))
++    rev_ttm = ttm(r["revenue"])
++    rows.append(("Revenue, trailing 12 months", _m(rev_ttm), "sum of the last four quarters" if rev_ttm is not None else "fewer than four quarters"))
++    rows.append(("Net income, trailing 12 months", _m(ttm(r["net_income"])), ""))
++    ocf, capex = ttm(r["operating_cash_flow"]), ttm(r["capex"])
++    fcf = ocf + (capex or 0.0) if ocf is not None else None          # Yahoo reports capex as a negative number
++    rows.append(("Free cash flow, trailing 12 months", _m(fcf), "operating cash flow + capital expenditure (negative)"))
++    liquidity = r["liquidity"].dropna()
++    debt = r["debt"].dropna()
++    liq = float(liquidity.iloc[0]) if len(liquidity) else None
++    rows.append(("Cash and short-term investments", _m(liq), f"balance at {liquidity.index[0].date()}" if len(liquidity) else "not reported"))
++    rows.append(("Debt", _m(float(debt.iloc[0]) if len(debt) else 0.0), f"balance at {debt.index[0].date()}" if len(debt) else "not reported"))
++    if fcf is not None and fcf < 0 and liq:
++        rows.append(("Cash runway", f"{liq / (-fcf / 4):.1f} quarters", "liquidity ÷ trailing quarterly cash burn"))
++    shares = r["shares"].dropna()
++    sh = float(shares.iloc[0]) if len(shares) else None
++    if sh:
++        rows.append(("Shares outstanding", f"{sh / 1e6:,.1f} M", f"balance sheet, {shares.index[0].date()}"))
++        if len(shares) >= 5 and shares.iloc[4] > 0:
++            rows.append(("Share count change, year on year", _pct(sh / float(shares.iloc[4]) - 1), ""))
++    return rows, notes, {"rev_ttm": rev_ttm, "fcf": fcf, "liquidity": liq,
++                         "debt": float(debt.iloc[0]) if len(debt) else 0.0, "shares": sh}, currency
++
++
++def _valuation(ticker: str, as_of_date: str, base: dict, currency: str) -> tuple[list, list]:
++    rows, notes = [], []
++    if not base.get("shares"):
++        return rows, ["No share count on file: valuation multiples not computed."]
++    try:
++        quote = _close_on(normalize_symbol(ticker), as_of_date)
++    except (NoMarketDataError, VendorUnavailableError):
++        quote = None
++    if quote is None:
++        return rows, ["No closing price on or before the date: valuation multiples not computed."]
++    price, price_date = quote
++    pccy = price_currency(ticker)
++    rate = _fx(currency, pccy, as_of_date)
++    if rate is None:
++        return rows, [f"No {currency}/{pccy} rate: valuation multiples not computed."]
++    mcap = price * base["shares"]
++    ev = mcap + rate * ((base.get("debt") or 0.0) - (base.get("liquidity") or 0.0))
++    label = f"{pccy} millions, close {price_date}"
++    rows.append(("Market capitalisation", _m(mcap), f"{label}: price {price:,.2f} × shares"))
++    rows.append(("Enterprise value", _m(ev), "market cap + debt − cash and short-term investments"))
++    rev = base.get("rev_ttm")
++    if rev:
++        rows.append(("EV / revenue (TTM)", f"{ev / (rev * rate):,.1f}x", ""))
++        rows.append(("Price / sales (TTM)", f"{mcap / (rev * rate):,.1f}x", ""))
++    if base.get("fcf") is not None and mcap > 0:
++        rows.append(("Free cash flow yield", _pct(base["fcf"] * rate / mcap), "TTM free cash flow ÷ market cap"))
++    if currency != pccy:
++        notes.append(f"Statements are in {currency}; converted at {rate:.4f} {pccy} per {currency} for valuation.")
++    return rows, notes
++
++
++def get_fundamental_metrics(ticker: str, as_of_date: str | None = None) -> str:
++    as_of_date = as_of_date or date.today().isoformat()
++    data = None
++    try:
++        data = _from_edgar(ticker, as_of_date)
++    except VendorUnavailableError:
++        data = None
++    if data is not None:
++        rows, notes, base = _metrics_edgar(data)
++        currency, source = data["currency"], data["source"]
++        if data["filing"]:
++            filed, form, end = data["filing"]
++            age = (_d(as_of_date) - _d(filed)).days
++            source += f"; latest filing used: {form} filed {filed} for the period ending {end} ({age} days before the date)"
++    else:
++        if is_historical(as_of_date):
++            return (f"# Fundamental metrics for {ticker.upper()} as of {as_of_date}\n\n"
++                    "Withheld: this company has no XBRL facts on SEC EDGAR, and the fallback vendor (Yahoo) "
++                    "dates statements by fiscal period, not by filing, so it cannot show what was public on "
++                    f"{as_of_date}. Report fundamental metrics as unavailable for this date.\n")
++        rows, notes, base, currency = _metrics_yahoo(ticker)
++        source = "Yahoo Finance quarterly statements (no SEC XBRL facts for this company)"
++    val_rows, val_notes = _valuation(ticker, as_of_date, base, currency)
++    lines = [f"# Fundamental metrics for {ticker.upper()} as of {as_of_date} (computed by code)",
++             f"# Source: {source}",
++             f"# Statement amounts in {currency} millions unless the basis says otherwise. Quote these figures; "
++             "do not recompute them.", "", "| Metric | Value | Basis |", "|---|---|---|"]
++    lines += [f"| {a} | {b} | {c} |" for a, b, c in rows + val_rows]
++    for note in notes + val_notes:
++        lines.append(f"\nNote: {note}")
++    return "\n".join(lines) + "\n"
++
++
++# ---------------------------------------------------------------------------
++# Earnings events
++# ---------------------------------------------------------------------------
++
++def _column(frame: pd.DataFrame, word: str) -> str | None:
++    return next((c for c in frame.columns if word in str(c).lower()), None)
++
++
++def _close_time(ticker: str) -> tuple[int, int]:
++    t = ticker.upper()
++    for suffix, hm in _CLOSE_HOUR.items():
++        if t.endswith(suffix):
++            return hm
++    return (16, 0)
++
++
++def get_earnings_events(ticker: str, as_of_date: str | None = None, holding_days: int | None = None) -> str:
++    as_of_date = as_of_date or date.today().isoformat()
++    holding_days = holding_days or int(get_config().get("holding_period_days", 5) or 5)
++    symbol = normalize_symbol(ticker)
++    frame = yf_retry(lambda: yf.Ticker(symbol).get_earnings_dates(limit=16))
++    if frame is None or frame.empty:
++        raise NoMarketDataError(ticker, symbol, "no earnings calendar on Yahoo")
++    est, rep, sur = _column(frame, "estimate"), _column(frame, "reported"), _column(frame, "surprise")
++    idx = pd.DatetimeIndex(frame.index)
++    if idx.tz is not None:
++        idx = idx.tz_localize(None)            # Yahoo gives the exchange's local time
++    frame = frame.set_axis(idx).sort_index()
++    as_of = pd.Timestamp(as_of_date)
++    close_h, close_m = _close_time(ticker)
++    after_close = [(t.hour, t.minute) >= (close_h, close_m) for t in frame.index]
++    frame = frame.assign(_after=after_close, _day=frame.index.normalize())
++    past = frame[frame["_day"] < as_of].tail(8)
++    upcoming = frame[frame["_day"] >= as_of]
++
++    prices = load_ohlcv(symbol, as_of_date)
++    closes = pd.Series(prices["Close"].to_numpy(), index=pd.to_datetime(prices["Date"]).dt.normalize()).dropna()
++    closes = closes[closes.index <= as_of]
++    daily = closes.pct_change().dropna().tail(250)
++    typical = float(daily.abs().median()) if len(daily) >= 20 else None
++
++    rows, reactions = [], []
++    def eps(value) -> str:
++        return f"{float(value):.2f}" if value is not None and pd.notna(value) else "n/a"
++
++    for _, r in past.iloc[::-1].iterrows():
++        day = r["_day"]
++        if r["_after"]:
++            before = closes[closes.index <= day]
++            after = closes[closes.index > day]
++        else:
++            before = closes[closes.index < day]
++            after = closes[closes.index >= day]
++        move = float(after.iloc[0] / before.iloc[-1] - 1) if len(before) and len(after) else None
++        if move is not None:
++            reactions.append(abs(move))
++        timing = "after close" if r["_after"] else "before open"
++        rows.append(f"| {day.date()} ({timing}) | {eps(r[est]) if est else 'n/a'} | {eps(r[rep]) if rep else 'n/a'} | "
++                    f"{(f'{float(r[sur]):+.1f}%' if sur and pd.notna(r[sur]) else 'n/a')} | {_pct(move)} |")
++    lines = [f"# Earnings events for {ticker.upper()} as of {as_of_date} (computed by code)", "",
++             "| Date | EPS estimate | Reported EPS | Surprise | Price reaction |", "|---|---|---|---|---|"]
++    lines += rows or ["| none on file before the date | | | | |"]
++    if reactions and typical:
++        lines.append(f"\nAverage absolute earnings-day move: {np.mean(reactions):.1%} vs a typical day's "
++                     f"{typical:.1%} ({np.mean(reactions) / typical:.1f} times).")
++    if is_historical(as_of_date):
++        lines.append("\nNext earnings date: withheld for a past date (when it was announced is not known).")
++    elif len(upcoming):
++        nxt = upcoming.iloc[0]
++        day = nxt["_day"]
++        sessions = int(np.busday_count(as_of.date(), day.date()))
++        timing = "after the close" if nxt["_after"] else "before the open"
++        flags = []
++        if sessions <= holding_days:
++            flags.append(f"inside the {holding_days}-session window over which the decision is first measured")
++        if sessions <= 15:
++            flags.append("inside a 15-session horizon")
++        lines.append(f"\nNext earnings date: {day.date()} ({timing}), about {sessions} trading sessions away"
++                     + (f" — {'; '.join(flags)}." if flags else "."))
++        if est and pd.notna(nxt.get(est)):
++            lines.append(f"Consensus EPS estimate for it: {eps(nxt[est])}.")
++    else:
++        lines.append("\nNext earnings date: none scheduled on Yahoo.")
++    return "\n".join(lines) + "\n"
++
++
++# ---------------------------------------------------------------------------
++# Bitcoin treasury
++# ---------------------------------------------------------------------------
++
++def _treasury_rows(ticker: str) -> list[dict]:
++    path = get_config().get("bitcoin_treasury_csv")
++    if not path or not Path(path).expanduser().exists():
++        return []
++    with Path(path).expanduser().open(newline="", encoding="utf-8") as handle:
++        rows = [{k.strip().lower(): (v or "").strip() for k, v in r.items()} for r in csv.DictReader(handle)]
++    wanted = ticker.strip().upper()
++    out = []
++    for r in rows:
++        if r.get("ticker", "").upper() != wanted:
++            continue
++        try:
++            out.append({"date": r["date"][:10], "btc": float(r["btc_holdings"]),
++                        "shares": float(r["shares_outstanding"]) if r.get("shares_outstanding") else None,
++                        "source": r.get("source", "")})
++        except (KeyError, ValueError):
++            continue
++    return sorted(out, key=lambda x: x["date"])
++
++
++def get_bitcoin_treasury(ticker: str, as_of_date: str | None = None) -> str:
++    as_of_date = as_of_date or date.today().isoformat()
++    rows = [r for r in _treasury_rows(ticker) if r["date"] <= as_of_date]
++    if not rows:
++        return (f"# Bitcoin treasury for {ticker.upper()} as of {as_of_date}\n\n"
++                "No dated holdings on file for this company (bitcoin_treasury_csv). Not applicable unless the company "
++                "holds bitcoin as a treasury asset; if it does, report the holdings as unavailable.\n")
++    last = rows[-1]
++    shares_row = next((r for r in reversed(rows) if r["shares"]), None)
++    ccy = price_currency(ticker)
++    lines = [f"# Bitcoin treasury for {ticker.upper()} as of {as_of_date} (computed by code from company announcements)",
++             "", "| Metric | Value | Basis |", "|---|---|---|",
++             f"| Bitcoin held | {last['btc']:,.0f} BTC | announced {last['date']} |"]
++
++    def back(days):
++        target = (_d(as_of_date) - timedelta(days=days)).isoformat()
++        older = [r for r in rows if r["date"] <= target]
++        return older[-1] if older else None
++
++    def shares_at(day):
++        known = [r for r in rows if r["date"] <= day and r["shares"]]
++        return known[-1]["shares"] if known else None
++
++    for days in (30, 90):
++        old = back(days)
++        if old and old["btc"] > 0:
++            lines.append(f"| Holdings change, {days} days | {last['btc'] / old['btc'] - 1:+.1%} | vs {old['date']} |")
++    btc = _close_on(f"BTC-{ccy}", as_of_date)
++    quote = _close_on(normalize_symbol(ticker), as_of_date)
++    if shares_row:
++        per_k = last["btc"] / shares_row["shares"] * 1000
++        lines.append(f"| Bitcoin per 1,000 shares | {per_k:.4f} | shares at {shares_row['date']} |")
++        for days in (30, 90):
++            old = back(days)
++            old_shares = shares_at(old["date"]) if old else None
++            if old and old_shares and old["btc"] > 0:
++                change = per_k / (old["btc"] / old_shares * 1000) - 1
++                lines.append(f"| Bitcoin per share change ('BTC yield'), {days} days | {change:+.1%} | vs {old['date']} |")
++    if btc and quote and shares_row:
++        nav = last["btc"] * btc[0]
++        mcap = quote[0] * shares_row["shares"]
++        lines.append(f"| Bitcoin NAV | {_m(nav)} {ccy} millions | BTC-{ccy} close {btc[1]} |")
++        lines.append(f"| Market capitalisation | {_m(mcap)} {ccy} millions | close {quote[1]} |")
++        lines.append(f"| mNAV (market cap ÷ bitcoin NAV) | {mcap / nav:.2f}x | above 1: the market pays a premium over the coins |")
++    lines.append("\nNote: preferred shares and debt are not netted out; mNAV here uses common shares only.")
++    return "\n".join(lines) + "\n"
+diff --git a/tradingagents/default_config.py b/tradingagents/default_config.py
+index 2ce4fad..bf69b13 100644
+--- a/tradingagents/default_config.py
++++ b/tradingagents/default_config.py
+@@ -24,6 +24,7 @@ _ENV_OVERRIDES = {
+     "TRADINGAGENTS_BENCHMARK_TICKER":     "benchmark_ticker",
+     "TRADINGAGENTS_TEMPERATURE":          "temperature",
+     "TRADINGAGENTS_LLM_MAX_RETRIES":      "llm_max_retries",
++    "TRADINGAGENTS_CALL_LOG_DIR":         "call_log_dir",
+     "TRADINGAGENTS_MAX_TOKENS":           "max_tokens",
+     # Provider-specific reasoning/thinking knobs (None = each provider's own
+     # default). Settable here for non-interactive runs; the CLI also offers an
+@@ -31,6 +32,7 @@ _ENV_OVERRIDES = {
+     "TRADINGAGENTS_GOOGLE_THINKING_LEVEL":   "google_thinking_level",
+     "TRADINGAGENTS_OPENAI_REASONING_EFFORT": "openai_reasoning_effort",
+     "TRADINGAGENTS_ANTHROPIC_EFFORT":        "anthropic_effort",
++    "TRADINGAGENTS_ANTHROPIC_API_VERSION":   "anthropic_api_version",
+ }
+ 
+ 
+@@ -84,6 +86,14 @@ def build_default_config() -> dict:
+         "results_dir": os.getenv("TRADINGAGENTS_RESULTS_DIR") or os.path.join(_TRADINGAGENTS_HOME, "logs"),
+         "data_cache_dir": os.getenv("TRADINGAGENTS_CACHE_DIR") or os.path.join(_TRADINGAGENTS_HOME, "cache"),
+         "memory_log_path": os.getenv("TRADINGAGENTS_MEMORY_LOG_PATH") or os.path.join(_TRADINGAGENTS_HOME, "memory", "trading_memory.md"),
++        # Open-thesis ledger written by an external job (one JSON object per line); when set, the
++        # Portfolio Manager is shown its standing thesis on the instrument as of the previous close.
++        "thesis_ledger_path": os.getenv("TRADINGAGENTS_THESIS_LEDGER_PATH") or None,
++        # Dated bitcoin holdings (ticker,date,btc_holdings,shares_outstanding,source) for treasury companies.
++        "bitcoin_treasury_csv": os.getenv("TRADINGAGENTS_BITCOIN_TREASURY_CSV") or None,
++        # Complete record of every LLM call (messages sent, response, model id, parameters, tokens,
++        # latency, errors) as JSON lines per run, for model-risk audit. None disables it.
++        "call_log_dir": None,
+         # Optional cap on the number of resolved memory log entries. When set,
+         # the oldest resolved entries are pruned once this limit is exceeded.
+         # Pending entries are never pruned. None disables rotation entirely.
+@@ -109,6 +119,12 @@ def build_default_config() -> dict:
+         "google_thinking_level": None,      # "high", "minimal", etc.
+         "openai_reasoning_effort": None,    # "medium", "high", "low"
+         "anthropic_effort": None,           # "high", "medium", "low"
++        # anthropic-version header. The SDK default (2026-10-21) rejects any
++        # temperature/top_p/top_k with a 400, so a run that pins a temperature
++        # on a model that still takes one (Claude 4.6 and earlier) must also
++        # pin "2023-06-01". Claude 4.7 and later reject non-default sampling
++        # parameters under every version.
++        "anthropic_api_version": None,
+         # Sampling temperature, forwarded to every provider when set. None leaves
+         # each provider at its own default. Lower values reduce run-to-run
+         # variation on models that honor it; reasoning models largely ignore it
+diff --git a/tradingagents/graph/trading_graph.py b/tradingagents/graph/trading_graph.py
+index 54c5d3f..b14ea17 100644
+--- a/tradingagents/graph/trading_graph.py
++++ b/tradingagents/graph/trading_graph.py
+@@ -17,6 +17,7 @@ from tradingagents.default_config import DEFAULT_CONFIG
+ from tradingagents.llm_clients import create_tier_client, tier_provider
+ from tradingagents.memory import TradingMemoryLog, settlement
+ from tradingagents.memory.reflection import Reflector
++from tradingagents.registro_llamadas import RegistroLlamadas
+ from tradingagents.reporting import write_report_tree
+ 
+ from .checkpointer import checkpoint_step, clear_checkpoint, get_checkpointer, thread_id
+@@ -68,7 +69,11 @@ class TradingAgentsGraph:
+         """
+         self.debug = debug
+         self.config = config or DEFAULT_CONFIG
+-        self.callbacks = callbacks or []
++        self.callbacks = list(callbacks or [])
++        self._registro = None
++        if self.config.get("call_log_dir"):
++            self._registro = RegistroLlamadas(self.config["call_log_dir"])
++            self.callbacks.append(self._registro)
+ 
+         set_config(self.config)
+ 
+@@ -111,6 +116,8 @@ class TradingAgentsGraph:
+         # Set up the graph: keep the workflow for recompilation with a checkpointer.
+         self.workflow = self.graph_setup.setup_graph(selected_analysts, memory_node=self._memory_step)
+         self.graph = self.workflow.compile()
++        if self._registro is not None:
++            self._registro.settings = self.run_settings()
+         self._checkpointer_ctx = None
+         self._resuming = False
+ 
+@@ -182,12 +189,22 @@ class TradingAgentsGraph:
+         """
+         trade_date = _validate_trade_date(trade_date)
+ 
+-        with run_config(self.config), \
+-                self.checkpoint_scope(company_name, trade_date, asset_type, portfolio) as thread_id_value:
+-            return self._run_graph(
+-                company_name, trade_date, asset_type=asset_type,
+-                checkpoint_thread_id=thread_id_value, portfolio=portfolio,
+-            )
++        registro = getattr(self, "_registro", None)    # graphs built without __init__ (tests) have none
++        if registro is not None:
++            registro.abrir(company_name, trade_date)
++        rating = None
++        try:
++            with run_config(self.config), \
++                    self.checkpoint_scope(company_name, trade_date, asset_type, portfolio) as thread_id_value:
++                result = self._run_graph(
++                    company_name, trade_date, asset_type=asset_type,
++                    checkpoint_thread_id=thread_id_value, portfolio=portfolio,
++                )
++            rating = result[1]
++            return result
++        finally:
++            if registro is not None:
++                registro.cerrar(rating)
+ 
+     def begin_checkpoint(self, company_name, trade_date, asset_type: str = "stock", portfolio=None) -> str | None:
+         """Recompile the graph with a per-ticker checkpointer and return the
+@@ -272,6 +289,13 @@ class TradingAgentsGraph:
+             "output_language": cfg.get("output_language"),
+             "data_vendors": dict(cfg.get("data_vendors") or {}),
+             "tool_vendors": dict(cfg.get("tool_vendors") or {}),
++            # Sampling settings that change the output (None = the provider's own default).
++            "temperature": cfg.get("temperature"),
++            "max_tokens": cfg.get("max_tokens"),
++            "llm_max_retries": cfg.get("llm_max_retries"),
++            "anthropic_effort": cfg.get("anthropic_effort"),
++            "anthropic_api_version": cfg.get("anthropic_api_version"),
++            "call_log": bool(cfg.get("call_log_dir")),
+         }
+ 
+     def save_reports(self, final_state, ticker, save_path=None, html=True) -> Path:
+diff --git a/tradingagents/llm_clients/anthropic_client.py b/tradingagents/llm_clients/anthropic_client.py
+index ab0a21c..afe54d4 100644
+--- a/tradingagents/llm_clients/anthropic_client.py
++++ b/tradingagents/llm_clients/anthropic_client.py
+@@ -8,12 +8,12 @@ from .validators import validate_model
+ 
+ _PASSTHROUGH_KWARGS = (
+     "timeout", "max_retries", "api_key", "max_tokens", "temperature",
+-    "callbacks", "http_client", "http_async_client", "effort",
++    "callbacks", "http_client", "http_async_client", "effort", "default_headers",
+ )
+ 
+ # Anthropic's extended-thinking ``effort`` parameter is accepted by Opus 4.5+,
+-# Sonnet 4.6+, and the Claude 5 family (Sonnet 5, Opus 5.5, Fable 5). Sonnet 4.5 and any
+-# Haiku version 400 with ``"This model does not support the effort parameter"``
++# Sonnet 4.6+, Haiku 5.5+ and the Claude 5 family (Sonnet 5, Opus 5.5, Fable 5). Sonnet 4.5
++# and Haiku 4.5 or earlier 400 with ``"This model does not support the effort parameter"``
+ # (#831). Versions may be dotted (``opus-4-8``) or single-number (``sonnet-5``,
+ # ``fable-5``), and a snapshot carries its date (``sonnet-4-20250514``), which is
+ # not a minor version; the per-family minimum below is forward-compatible.
+@@ -21,8 +21,9 @@ _EFFORT_EXACT = {
+     "claude-mythos-preview",  # non-standard preview name; effort-capable
+     "claude-mythos-5",        # Fable 5 twin (Project Glasswing); effort-capable
+ }
+-_EFFORT_MODEL = re.compile(r"^claude-(opus|sonnet|fable)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$")
+-_EFFORT_MIN_VERSION = {"opus": (4, 5), "sonnet": (4, 6), "fable": (5, 0)}
++_EFFORT_MODEL = re.compile(r"^claude-(opus|sonnet|fable|haiku)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$")
++# TFG patch: Claude Haiku 5.5 accepts ``effort`` (default medium); Haiku 4.5 and earlier still 400.
++_EFFORT_MIN_VERSION = {"opus": (4, 5), "sonnet": (4, 6), "fable": (5, 0), "haiku": (5, 5)}
+ 
+ 
+ def _supports_effort(model: str) -> bool:
+@@ -50,6 +51,19 @@ class NormalizedChatAnthropic(ChatAnthropic):
+     def invoke(self, input, config=None, **kwargs):
+         return normalize_content(super().invoke(input, config, **kwargs))
+ 
++    def with_structured_output(self, schema, *, method=None, **kwargs):
++        """Default to Anthropic's native structured outputs (``output_config.format``).
++
++        TFG patch. langchain-anthropic's default, ``function_calling``, forces the
++        tool with ``tool_choice`` only on models that accept a forced tool choice;
++        Claude Sonnet 5.5 (and Opus 5.5+, Fable, Mythos) reject it, so the model may
++        answer in prose, the parser raises and ``structured.py`` falls back to free
++        text, losing the typed thesis fields of the Portfolio Manager. ``json_schema``
++        constrains the final text to the schema on every current Claude model, with
++        or without adaptive thinking. An explicit ``method`` is still honoured.
++        """
++        return super().with_structured_output(schema, method=method or "json_schema", **kwargs)
++
+ 
+ class AnthropicClient(BaseLLMClient):
+     """Client for Anthropic Claude models."""
+diff --git a/tradingagents/llm_clients/factory.py b/tradingagents/llm_clients/factory.py
+index dde1001..253b940 100644
+--- a/tradingagents/llm_clients/factory.py
++++ b/tradingagents/llm_clients/factory.py
+@@ -110,6 +110,9 @@ def build_llm_kwargs(config: dict) -> dict[str, Any]:
+         effort = config.get("anthropic_effort")
+         if effort:
+             kwargs["effort"] = effort
++        api_version = config.get("anthropic_api_version")
++        if api_version:
++            kwargs["default_headers"] = {"anthropic-version": str(api_version)}
+ 
+     # Sampling temperature is cross-provider: forward it whenever set.
+     # float() here so a value coming from a TRADINGAGENTS_TEMPERATURE env
+diff --git a/tradingagents/llm_clients/model_catalog.py b/tradingagents/llm_clients/model_catalog.py
+index 52bceb8..296dd66 100644
+--- a/tradingagents/llm_clients/model_catalog.py
++++ b/tradingagents/llm_clients/model_catalog.py
+@@ -112,10 +112,12 @@ MODEL_OPTIONS: ProviderModeOptions = {
+     "anthropic": {
+         "quick": [
+             ("Claude Sonnet 5 - Best speed and intelligence balance", "claude-sonnet-5"),
++            ("Claude Haiku 5.5 - Fast and low-cost (TFG quick-thinking model)", "claude-haiku-5-5"),
+             ("Claude Haiku 4.5 - Fastest with near-frontier intelligence", "claude-haiku-4-5"),
+             ("Custom model ID", "custom"),
+         ],
+         "deep": [
++            ("Claude Sonnet 5.5 - Strong reasoning at Sonnet cost (TFG deep-thinking model)", "claude-sonnet-5-5"),
+             ("Claude Opus 5.5 - Frontier agentic and enterprise work", "claude-opus-5-5"),
+             ("Claude Fable 5.1 - Most capable, demanding long-horizon reasoning", "claude-fable-5-1"),
+             ("Claude Sonnet 5 - Near-frontier intelligence at Sonnet cost", "claude-sonnet-5"),
+diff --git a/tradingagents/registro_llamadas.py b/tradingagents/registro_llamadas.py
+new file mode 100644
+index 0000000..2375b90
+--- /dev/null
++++ b/tradingagents/registro_llamadas.py
+@@ -0,0 +1,175 @@
++"""Complete record of every LLM call, for model-risk audit (TFG patch).
++
++When ``call_log_dir`` is set (``TRADINGAGENTS_CALL_LOG_DIR``), every chat-model call made during
++``propagate`` is written as JSON lines to ``<call_log_dir>/<trade_date>/<ticker>_<UTC start>.jsonl``:
++
++* ``start``: the exact messages sent (system prompt, tool results = the data the model saw), the
++  graph node (agent role), the requested model and the sampling parameters actually used;
++* ``end``: the response text and tool calls, the model id the API reports, stop reason, token usage
++  and latency;
++* ``error``: the exception of a failed call (API failures, timeouts), with its latency;
++* ``summary`` (last line): calls, errors, tokens, models seen and duration of the run.
++
++Nothing secret is written: API keys live in the process environment, never in messages or
++invocation parameters (``api_key`` and any ``*key*``/``*secret*``/``*token*`` parameter are dropped).
++Each file is written once, line by line, and closed at the end of the run, so an auditor can hash it.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import re
++import threading
++import time
++from datetime import datetime, timezone
++from pathlib import Path
++from typing import Any
++from uuid import UUID
++
++from langchain_core.callbacks import BaseCallbackHandler
++
++_SECRET = re.compile(r"key|secret|token|password|authorization", re.IGNORECASE)
++_PARAMS = ("model", "model_name", "temperature", "max_tokens", "top_p", "top_k", "effort", "stop",
++           "max_retries", "timeout", "thinking")
++
++
++def _now() -> str:
++    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
++
++
++def _safe(value: Any) -> Any:
++    """JSON-serialisable copy (messages content can hold lists of typed blocks)."""
++    try:
++        json.dumps(value)
++        return value
++    except (TypeError, ValueError):
++        if isinstance(value, dict):
++            return {str(k): _safe(v) for k, v in value.items()}
++        if isinstance(value, (list, tuple)):
++            return [_safe(v) for v in value]
++        return repr(value)
++
++
++def _message(m: Any) -> dict:
++    out = {"type": getattr(m, "type", type(m).__name__), "content": _safe(getattr(m, "content", m))}
++    for attr in ("name", "tool_call_id"):
++        v = getattr(m, attr, None)
++        if v:
++            out[attr] = v
++    calls = getattr(m, "tool_calls", None)
++    if calls:
++        out["tool_calls"] = _safe(calls)
++    return out
++
++
++def _params(kwargs: dict, serialized: dict | None) -> dict:
++    params = dict(kwargs.get("invocation_params") or {})
++    if serialized and isinstance(serialized.get("kwargs"), dict):
++        for k, v in serialized["kwargs"].items():
++            params.setdefault(k, v)
++    return {k: _safe(v) for k, v in params.items() if (k in _PARAMS) and not _SECRET.search(k)}
++
++
++class RegistroLlamadas(BaseCallbackHandler):
++    """LangChain callback that writes one JSON line per LLM call event."""
++
++    raise_error = False          # a logging problem must never stop the run
++
++    def __init__(self, directory: str | os.PathLike, settings: dict | None = None):
++        self.directory = Path(directory).expanduser()
++        self.settings = settings or {}
++        self._lock = threading.Lock()
++        self._file = None
++        self._path: Path | None = None
++        self._starts: dict[UUID, float] = {}
++        self._totals: dict[str, Any] = {}
++        self._t0 = 0.0
++
++    # -- run scope -----------------------------------------------------------------------------
++    def abrir(self, ticker: str, trade_date: Any) -> Path:
++        """Open the record of one ``propagate`` run."""
++        self.cerrar()
++        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
++        safe = re.sub(r"[^A-Za-z0-9._-]", "_", str(ticker))
++        folder = self.directory / str(trade_date)[:10]
++        folder.mkdir(parents=True, exist_ok=True)
++        self._path = folder / f"{safe}_{stamp}.jsonl"
++        self._file = open(self._path, "x", encoding="utf-8")
++        self._t0 = time.monotonic()
++        self._totals = {"calls": 0, "errors": 0, "input_tokens": 0, "output_tokens": 0, "models": set()}
++        self._write({"event": "run", "time": _now(), "ticker": str(ticker), "trade_date": str(trade_date)[:10],
++                     "settings": _safe(self.settings)})
++        return self._path
++
++    def cerrar(self, rating: str | None = None) -> None:
++        with self._lock:
++            if self._file is None:
++                return
++            t = self._totals
++            self._file.write(json.dumps({"event": "summary", "time": _now(), "rating": rating, "calls": t["calls"],
++                                         "errors": t["errors"], "input_tokens": t["input_tokens"],
++                                         "output_tokens": t["output_tokens"], "models": sorted(t["models"]),
++                                         "seconds": round(time.monotonic() - self._t0, 3)},
++                                        ensure_ascii=False) + "\n")
++            self._file.close()
++            self._file = None
++
++    def _write(self, record: dict) -> None:
++        with self._lock:
++            if self._file is None:          # a call outside propagate (e.g. reflection): own file per day
++                folder = self.directory / datetime.now(timezone.utc).strftime("%Y-%m-%d")
++                folder.mkdir(parents=True, exist_ok=True)
++                with open(folder / "outside_runs.jsonl", "a", encoding="utf-8") as f:
++                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
++                return
++            self._file.write(json.dumps(record, ensure_ascii=False) + "\n")
++            self._file.flush()
++
++    # -- callbacks -----------------------------------------------------------------------------
++    def on_chat_model_start(self, serialized: dict, messages: list[list[Any]], *, run_id: UUID,
++                            parent_run_id: UUID | None = None, tags: list[str] | None = None,
++                            metadata: dict | None = None, **kwargs: Any) -> None:
++        self._starts[run_id] = time.monotonic()
++        meta = metadata or {}
++        self._write({"event": "start", "time": _now(), "run_id": str(run_id),
++                     "node": meta.get("langgraph_node"), "params": _params(kwargs, serialized),
++                     "messages": [_message(m) for batch in messages for m in batch]})
++
++    def on_llm_start(self, serialized: dict, prompts: list[str], *, run_id: UUID, **kwargs: Any) -> None:
++        self._starts[run_id] = time.monotonic()
++        self._write({"event": "start", "time": _now(), "run_id": str(run_id),
++                     "node": (kwargs.get("metadata") or {}).get("langgraph_node"),
++                     "params": _params(kwargs, serialized), "prompts": _safe(prompts)})
++
++    def on_llm_end(self, response: Any, *, run_id: UUID, **kwargs: Any) -> None:
++        seconds = round(time.monotonic() - self._starts.pop(run_id, time.monotonic()), 3)
++        gen = response.generations[0][0] if getattr(response, "generations", None) and response.generations[0] else None
++        msg = getattr(gen, "message", None)
++        meta = dict(getattr(msg, "response_metadata", {}) or {})
++        usage = dict(getattr(msg, "usage_metadata", {}) or {})
++        if not usage:
++            usage = dict(((getattr(response, "llm_output", None) or {}).get("usage")) or {})
++        model = meta.get("model") or meta.get("model_name") or (getattr(response, "llm_output", None) or {}).get("model")
++        n_in = int(usage.get("input_tokens", 0) or 0)
++        n_out = int(usage.get("output_tokens", 0) or 0)
++        with self._lock:
++            if self._totals:
++                self._totals["calls"] += 1
++                self._totals["input_tokens"] += n_in
++                self._totals["output_tokens"] += n_out
++                if model:
++                    self._totals["models"].add(str(model))
++        self._write({"event": "end", "time": _now(), "run_id": str(run_id), "seconds": seconds,
++                     "model": model, "stop_reason": meta.get("stop_reason"), "response_id": meta.get("id"),
++                     "usage": _safe(usage),
++                     "content": _safe(getattr(msg, "content", getattr(gen, "text", None))),
++                     "tool_calls": _safe(getattr(msg, "tool_calls", None) or [])})
++
++    def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
++        seconds = round(time.monotonic() - self._starts.pop(run_id, time.monotonic()), 3)
++        with self._lock:
++            if self._totals:
++                self._totals["errors"] += 1
++        self._write({"event": "error", "time": _now(), "run_id": str(run_id), "seconds": seconds,
++                     "error": type(error).__name__, "detail": str(error)[:2000]})
