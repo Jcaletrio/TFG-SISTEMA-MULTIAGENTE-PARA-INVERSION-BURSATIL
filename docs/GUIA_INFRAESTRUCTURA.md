@@ -2,7 +2,7 @@
 
 24 dic 2026 · @Javier Caletrio
 
-El Sistema 2 cumple ya los ocho principios de infraestructura: los scripts, las 21 unidades de systemd y la parte de Azure están en el repositorio y se han probado sin Azure el 24/12/2026. Queda lo que solo puedes hacer tú con tus cuentas: meter dinero, crear los recursos, rellenar los secretos y la prueba en vivo del 28 al 31/12.
+El Sistema 2 cumple ya los ocho principios de infraestructura: los scripts, las 28 unidades de systemd y la parte de Azure están en el repositorio y se han probado sin Azure el 24/12/2026. Queda lo que solo puedes hacer tú con tus cuentas: meter dinero, crear los recursos, rellenar los secretos y la prueba en vivo del 28 al 31/12.
 
 Esta guía sigue los puntos 0 a 8 de la guía del Sistema 1. Cada punto dice qué hacía el Sistema 1, qué hace el Sistema 2 y los pasos para montarlo y comprobarlo. Todo debe quedar hecho antes de la congelación del 27/12/2026.
 
@@ -76,14 +76,14 @@ Una corrección a la guía del Sistema 1: su código dice que Opus 4.6 ya rechaz
 
 ### 0.4 Mapa de ficheros
 
-La infraestructura vive en las cuatro carpetas que pediste: `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/` (sin acentos ni espacios, para que Python pueda importarlas y las rutas de Linux no fallen). Son 67 ficheros; todos existen, tienen pruebas sin red y entran en el sello de la LoD2. El repositorio completo tiene 148.
+La infraestructura vive en las cuatro carpetas que pediste: `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/` (sin acentos ni espacios, para que Python pueda importarlas y las rutas de Linux no fallen). Son 74 ficheros; todos existen, tienen pruebas sin red y entran en el sello de la LoD2. El repositorio completo tiene 164 (26/12/2026) y está en GitHub: `Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL` (rama `dev` para el trabajo, `main` para la versión buena).
 
 **Las cuatro carpetas**
 
 | Carpeta | Ficheros principales | Para qué | En el Sistema 1 |
 | --- | --- | --- | --- |
 | `maquina_virtual/azure/` | `crear_recursos.sh`, `cloud-init.yaml`, `logic_apps.json`, `rol.json`, `presupuesto.json`, `politica_versiones.json` | Crea en Azure el grupo, Key Vault, almacenamiento, la VM, los roles, el horario y el presupuesto, desde Cloud Shell | `cloud-init.yaml`, scripts de PowerShell y Logic Apps a mano |
-| `maquina_virtual/` | `instalar_vm.sh`, `systemd/` (21 unidades), `bin/rutina.sh`, `bin/ejecutar_agentes.sh`, `bin/bloquear_imds.sh` | Usuarios, carpetas con ACL, entornos de Python, unidades y la rutina de cada ventana; `--comprobar` prueba 87 permisos | `docker-compose.yml`, `01-roles.sh`, servicios `proy-*` |
+| `maquina_virtual/` | `instalar_vm.sh`, `systemd/` (28 unidades), `bin/rutina.sh`, `bin/ejecutar_agentes.sh`, `bin/bloquear_imds.sh` | Usuarios, carpetas con ACL, entornos de Python, unidades y la rutina de cada ventana; `--comprobar` prueba 87 permisos | `docker-compose.yml`, `01-roles.sh`, servicios `proy-*` |
 | `maquina_virtual/` | `secretos.py`, `azure_rest.py`, `diario_desde_blob.py`, `respaldo.py`, `gasto_azure.py` | Secretos a memoria en cada arranque, diario desde el portátil, copia a Blob y gasto de Azure, solo con la librería estándar | `generar_env.sh`, `respaldo.sh` |
 | `maquina_virtual/portatil/` | `diario.py`, `copiar_obsidian.ps1` y `.sh` | En tu portátil: anotar decisiones y subirlas; copiar Obsidian en solo lectura | No existía |
 | `maquina_virtual/entorno/` | `fo.env`, `bo.env` y `vm.env` de ejemplo; `restricciones_ta.txt` | Configuración sin secretos y versiones fijadas de las 90 dependencias de TradingAgents | `.env` y `Docker/restricciones.txt` |
@@ -304,10 +304,12 @@ ssh-keygen -t ed25519                      # solo si no tienes ~/.ssh/id_ed25519
 type $HOME\.ssh\id_ed25519.pub             # tu clave pública
 ```
 
-En portal.azure.com abre **Cloud Shell (Bash)**, sube el zip del repositorio (Administrar archivos → Cargar) y:
+En portal.azure.com abre **Cloud Shell (Bash)** y descarga el repositorio de GitHub (es público: no pide usuario ni contraseña). Usa la rama que tiene la versión que se va a sellar: `dev` hasta que la fusiones en `main`; después, `main`.
 
 ```bash
-unzip TFG_sistema_multiagente.zip && cd TFG_sistema_multiagente/maquina_virtual/azure
+RAMA=dev
+git clone -b $RAMA https://github.com/Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL.git
+cd TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL/maquina_virtual/azure
 bash crear_recursos.sh --mi-ip <tu IP> --clave-ssh "<tu clave pública>" --correo <tu correo>
 ```
 
@@ -338,15 +340,16 @@ El script los crea con el valor «pendiente» para que ningún secreto pase por 
 ### 2.5 Preparar la VM
 
 1. Desactiva `la-tfg2-apagar` en el portal (Logic Apps → Desactivar) mientras instalas, y enciende la VM (`az vm start -g rg-tfg-sistema2 -n vm-tfg2`).
-2. Copia el repositorio y entra: `scp TFG_sistema_multiagente.zip javier@<IP>:` y `ssh javier@<IP>`.
-3. En la VM:
+2. Entra en la VM: `ssh javier@<IP>`.
+3. En la VM (git ya viene instalado por `cloud-init.yaml`; usa la misma rama que en el paso 2.3):
 
    ```bash
-   sudo apt-get install -y unzip && unzip TFG_sistema_multiagente.zip
+   RAMA=dev
+   git clone -b $RAMA https://github.com/Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL.git ~/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL
    git clone https://github.com/TauricResearch/TradingAgents ~/TradingAgents
    cd ~/TradingAgents && git checkout c4544913
-   git apply --3way ~/TFG_sistema_multiagente/tfg/lod1_front_office/agentes/refuerzo_fundamental.patch
-   cd ~/TFG_sistema_multiagente
+   git apply --3way ~/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL/tfg/lod1_front_office/agentes/refuerzo_fundamental.patch
+   cd ~/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL
    sudo maquina_virtual/instalar_vm.sh --tradingagents ~/TradingAgents --humano javier --endurecer-ssh
    sudo nano /etc/tfg/vm.env /etc/tfg/bo.env     # los valores que imprimió crear_recursos.sh
    sudo nano /etc/tfg/fo.env                      # SEC_EDGAR_USER_AGENT con tu nombre y tu correo

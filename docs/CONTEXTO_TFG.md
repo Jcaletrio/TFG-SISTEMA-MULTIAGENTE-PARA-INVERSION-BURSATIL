@@ -1,6 +1,6 @@
 # TFG «Sistema Multiagente en apoyo a la inversión bursátil» — contexto completo para continuar en Claude Code
 
-**Autor del TFG:** Javier Caletrio Misas · **Documento redactado el 23/12/2026 y actualizado el 25/12/2026** · **Versión del código descrita:** `TFG_sistema_multiagente.zip` del 25/12/2026, entregado con este documento (163 archivos; su SHA-256, en `SHA256SUMS.txt`, que va aparte porque este archivo está dentro del zip). Respecto al del 23/12 (105 archivos), añade las carpetas de infraestructura `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/`, quita `vm/`, cambia los modelos, el presupuesto y la rutina (sección 14.0) y trae dentro `CLAUDE.md` y `docs/` con todos los documentos para seguir en Claude Code. **Plan pre-registrado:** revisión 116 del 24/12/2026. **Guía de infraestructura:** Claude Doc «Sistema 2 (TFG): infraestructura, conexiones y operación».
+**Autor del TFG:** Javier Caletrio Misas · **Documento redactado el 23/12/2026 y actualizado el 25/12/2026 y el 26/12/2026** · **Versión del código descrita:** `TFG_sistema_multiagente.zip` del 25/12/2026, entregado con este documento (163 archivos; su SHA-256, en `SHA256SUMS.txt`, que va aparte porque este archivo está dentro del zip). **Desde el 26/12/2026** el código vive en el repositorio de GitHub `Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL` (rama `dev` para el trabajo; `main` recibe la versión buena al fusionar): los 163 archivos del zip, subidos carpeta a carpeta, más `.gitignore` (164), con los cambios de la sección 14.0 bis. Respecto al del 23/12 (105 archivos), añade las carpetas de infraestructura `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/`, quita `vm/`, cambia los modelos, el presupuesto y la rutina (sección 14.0) y trae dentro `CLAUDE.md` y `docs/` con todos los documentos para seguir en Claude Code. **Plan pre-registrado:** revisión 116 del 24/12/2026. **Guía de infraestructura:** Claude Doc «Sistema 2 (TFG): infraestructura, conexiones y operación».
 
 Este documento reúne todo lo que se ha hecho y decidido en la conversación de varios días con Claude (del 16 al 25 de diciembre de 2026) para que Claude Code pueda seguir el trabajo sin perder nada. A partir de aquí empieza el estudio real: la máquina virtual de Azure, la cuenta de Trade Republic en solo lectura, Obsidian y Telegram (sin n8n desde el 24/12), con las recomendaciones y las validaciones de verdad.
 
@@ -19,11 +19,11 @@ Las referencias completas, con enlaces, están en el PDF que acompaña a este ar
 8. Métricas de riesgo de mercado
 9. Métricas de rendimiento y contraste de predicciones
 10. Validación, gobierno y riesgo de modelo
-11. Carpetas y scripts, uno a uno (los 163 archivos)
+11. Carpetas y scripts, uno a uno (los 164 archivos)
 12. Operación: Azure, las dos ventanas diarias, Telegram, el diario y Obsidian
 13. Calendario y pasos que quedan, en orden
 14. Pendientes, incoherencias detectadas y preguntas abiertas
-15. Estado de las pruebas a 24/12/2026
+15. Estado de las pruebas a 26/12/2026
 16. Glosario
 
 ---
@@ -32,7 +32,7 @@ Las referencias completas, con enlaces, están en el PDF que acompaña a este ar
 
 ### 0.1 Punto de partida
 
-1. Descomprime `TFG_sistema_multiagente.zip` en una carpeta de trabajo con git (por ejemplo `C:\TFG\TFG_sistema_multiagente`), haz `git init` y un primer commit «Estado del 25/12/2026 (entregado por Claude)». Así cada cambio que hagas en Claude Code queda en el historial que audita la LoD3. Comprueba antes el SHA-256 del zip con `SHA256SUMS.txt`.
+1. *Hecho el 26/12/2026:* el zip se descomprimió y se subió carpeta a carpeta al repositorio de GitHub `Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL`, un commit por carpeta. Desde entonces la versión de referencia es el historial de git (no hay `SHA256SUMS.txt`): cada cambio se hace en la rama `dev` y pasa a `main` al fusionar. La VM descarga el código de GitHub (guía, puntos 2.3 y 2.5).
 2. Este archivo ya está dentro como `docs/CONTEXTO_TFG.md`, junto con `docs/PLAN_PREREGISTRADO.md`, `docs/GUIA_INFRAESTRUCTURA.md`, `docs/PROMPT_DJANGO_APP.md`, `docs/REVISION_POR_PARES.md`, `docs/Referencias_TFG.pdf` y `docs/EMPIEZA_AQUI.md` (qué hacer ahora y los prompts de cada fase, en orden). **Ojo:** el repositorio se sella entero (`tfg/`, `pruebas/`, `maquina_virtual/`, `trade_republic/`, `n8n_telegram/`, `api_key/`, `pyproject.toml`, `requirements.txt`). `docs/`, `django_app/` y `CLAUDE.md` no están en la lista sellada, así que se pueden cambiar sin romper el sello.
 3. `CLAUDE.md`, en la raíz, es lo primero que lee Claude Code: dice qué documentos leer y las reglas que no se rompen nunca (las de la sección 0.2). Si cambias una regla, cámbiala allí también.
 
@@ -234,6 +234,10 @@ Con la guía del Sistema 1 como ejemplo, Javier pidió comprobar que los scripts
 8. **El orden propuesto**, sin mezclar sistemas, y el repositorio con las carpetas `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/`.
 
 Además: el diario del humano vive en el portátil y la VM lo trae al empezar cada ventana solo si amplía el anterior; los secretos (clave de la API, token de Telegram, sesión de Trade Republic) se copian en memoria en cada arranque; la sesión de Trade Republic se vigila por la caducidad de su JWT y se renueva desde el portátil; cada paso de la rutina es una unidad propia; y el gasto tiene topes duros en el lanzador (4 $ al día la rutina, 10 $ al día las pruebas, que nunca se comen el dinero de la rutina, y 35 $ al mes) y una regla que dice qué pruebas caben (sección 10.7). Cuentas del máximo: 35 $ × 1,21 de IVA / 1,07 ≈ 39,6 € de API más ≈ 9,6 € de Azure con IVA ≈ 49,2 € (aguanta hasta un euro a 1,05 $).
+
+### 2.18 26/12 — Repositorio en GitHub, Python 3.12 y puesta al día en Claude Code
+
+Javier subió el contenido del zip a GitHub carpeta a carpeta (un commit por carpeta, con cada archivo descrito) y trabaja en la rama `dev`; `main` recibe la versión buena al fusionar. Decidió usar **Python 3.12 en todo el proyecto** (el de Ubuntu 24.04 en la VM). Al pasar las pruebas en su portátil (Windows 11) y en un entorno limpio salieron tres fallos, corregidos (sección 14.0 bis): `import pwd` en `diario_desde_blob.py` (solo existe en Linux), una ruta comparada con barras normales en `pruebas_gobierno.py` y la dependencia `tabulate`, que faltaba en `requirements.txt` y sin la que el control nocturno de calidad de los datos fallaba. Con el prompt 1 de `docs/EMPIEZA_AQUI.md` se repitieron todas las pruebas de la sección 15 en el portátil y en un contenedor Ubuntu 24.04 que reproduce la instalación de la VM con red: pasan todas.
 
 ### 2.16 Tabla de hallazgos de la validación (H-01 a H-28)
 
@@ -496,7 +500,7 @@ Para que la comparación sea justa, cada modelo recibe la misma información (o 
 
 ### 6.3 Subcomandos de `modelos_referencia.py`
 
-`calibrar` (antes del 27/12: cortes, coeficientes y modelos → `congelado/` con copia de los datos y huellas) · `emitir` (cada noche laborable, a la hora de los agentes: descarga, guarda la copia con huella y emite → `vivo/<AAAA-MM-DD_HHMMZ>/`; nunca sobrescribe) · `exportar` (`--origen vivo`, la principal, o `--origen recalculado` con la copia del 24/02) · `comparar` · `escalera` · `comprobar` (huellas del congelado).
+`calibrar` (antes del 27/12: cortes, coeficientes y modelos → `congelado/` con copia de los datos y huellas) · `emitir` (cada noche laborable, a la hora de los agentes: descarga, guarda la copia con huella y emite → `vivo/<AAAA-MM-DD_HHMMZ>/`; nunca sobrescribe) · `exportar` (`--origen vivo`, la principal, o `--origen recalculado` con la copia del 24/02) · `comprobar` (huellas del congelado). La comparación de lo emitido con lo recalculado y la escalera de referencias no están aquí: desde el 22/12 son los subcomandos `comparar` y `escalera` de `tfg/lod2_validacion/hipotesis/escalera_referencias.py` (validación).
 
 ---
 
@@ -925,16 +929,17 @@ La auditoría no repite la validación: comprueba que la primera y la segunda l�
 
 ---
 
-## 11. Carpetas y scripts, uno a uno (los 163 archivos)
+## 11. Carpetas y scripts, uno a uno (los 164 archivos)
 
 Todos los scripts de Python se ejecutan como paquete (`python -m tfg.…`, `python -m api_key.…`, etc.) y empiezan con la cabecera estándar: **Oficina · Línea · Propietario · Cuándo corre · Lee · Escribe**. Abajo, para cada archivo: qué es, cuándo corre, qué lee y escribe, sus subcomandos y las decisiones de diseño que no se ven a primera vista. Las rutas de la VM son las de `/srv/tfg`.
 
-### 11.1 Raíz (4 archivos)
+### 11.1 Raíz (5 archivos)
 
+- **`.gitignore`** (26/12) — Deja fuera de git `.claude/` (registros locales de Claude Code, con datos personales), los entornos del portátil `.venv/` y `.venv-tr/` y los `*.egg-info/` que genera `pip install -e`. No está sellado.
 - **`CLAUDE.md`** — Lo primero que lee Claude Code: documentos de `docs/` que hay que leer, reglas que no se rompen y pruebas después de cada cambio. No está sellado.
 - **`README.md`** — Mapa del repositorio (también las cuatro carpetas de infraestructura), reglas de dependencia, rutina, instalación, topes de gasto, pruebas y sello. No está sellado.
-- **`pyproject.toml`** — Paquete `tfg-sistema-multiagente` 1.0.0, Python ≥ 3.11; paquetes `tfg`, `api_key`, `trade_republic`, `n8n_telegram` y `maquina_virtual`. Dependencias base: numpy, pandas, scipy, matplotlib, scikit-learn, yfinance y reportlab (PDF diario). Extras: `trade_republic` (pytr==0.4.10, azure-identity, azure-keyvault-secrets: solo Back Office), `validacion` (arch, statsmodels) y `llm` (anthropic ≥ 2.25). Sellado.
-- **`requirements.txt`** — Entorno común (`/srv/tfg/venv`): numpy 2.5.3, pandas 3.0.5, scipy 1.18.1, matplotlib 3.11.2, **scikit-learn 1.9.1** (el congelado de `modelos_referencia.py` exige la misma versión), yfinance ≥ 0.2.40, reportlab 5.0.1, arch 9.0.0, statsmodels 0.15.0, anthropic 2.25.0. pytr no va aquí. Sellado.
+- **`pyproject.toml`** — Paquete `tfg-sistema-multiagente` 1.0.0, Python ≥ 3.11; paquetes `tfg`, `api_key`, `trade_republic`, `n8n_telegram` y `maquina_virtual`. Dependencias base: numpy, pandas, scipy, matplotlib, scikit-learn, yfinance, tabulate (26/12) y reportlab (PDF diario). Extras: `trade_republic` (pytr==0.4.10, azure-identity, azure-keyvault-secrets: solo Back Office), `validacion` (arch, statsmodels) y `llm` (anthropic ≥ 2.25). Sellado.
+- **`requirements.txt`** — Entorno común (`/srv/tfg/venv`): numpy 2.5.3, pandas 3.0.5, scipy 1.18.1, matplotlib 3.11.2, **scikit-learn 1.9.1** (el congelado de `modelos_referencia.py` exige la misma versión), yfinance ≥ 0.2.40 (la única sin versión exacta), **tabulate 0.9.0** (26/12: `calidad_datos.py` escribe su informe con `DataFrame.to_markdown`, que lo necesita), reportlab 5.0.1, arch 9.0.0, statsmodels 0.15.0, anthropic 2.25.0. pytr no va aquí. Sellado.
 
 ### 11.2 `docs/` — documentos para Claude Code, no sellada (7 archivos)
 
@@ -964,7 +969,7 @@ Todos los scripts de Python se ejecutan como paquete (`python -m tfg.…`, `pyth
 - **`__init__.py`** — vacío.
 - **`fuentes.py`** — Lleva todas las fuentes de ratings a la misma escala para que una sola regla haga sus carteras: agentes (rating del PM), humano (diario), Investing (resumen técnico anotado), consenso de Yahoo, los cinco modelos de referencia, las siete reglas de FINSABER (invertido = B, fuera = S) y las constantes. Un rating del día d solo cuenta en reajustes posteriores a d. `historia_larga` genera hacia atrás solo las fuentes sin LLM ni calibración en la muestra.
 - **`carteras.py`** — **La regla única** de construcción, solo largos: 1/N entre los valores con rating alcista vigente (Buy u Overweight) y mínima varianza entre esos mismos (covarianza de Ledoit-Wolf 2004 a 252 sesiones, SLSQP, tope por valor; si el tope no cabe, se relaja a 1/n). Además, 1/N comprar y mantener y el índice. Parámetros del libro: tope 20 %, vigencia de un rating 7 días naturales, reajuste semanal, capital 10.000 €. Efectivo si no hay ningún alcista. Hasta el 22/12/2026 había tres construcciones distintas.
-- **`modelos_referencia.py`** — Siete modelos de referencia en las mismas condiciones que el PM (sección 6). Subcomandos `calibrar`, `emitir`, `exportar`, `comparar`, `escalera`, `comprobar`. Escribe `modelos_referencia/congelado/` y `modelos_referencia/vivo/<AAAA-MM-DD_HHMMZ>/`; `exportar --origen vivo` produce `referencias_5niveles_vivo.csv`, que lee el libro.
+- **`modelos_referencia.py`** — Siete modelos de referencia en las mismas condiciones que el PM (sección 6). Subcomandos `calibrar`, `emitir`, `exportar`, `comprobar` (`comparar` y `escalera` están en `escalera_referencias.py`). Escribe `modelos_referencia/congelado/` y `modelos_referencia/vivo/<AAAA-MM-DD_HHMMZ>/`; `exportar --origen vivo` produce `referencias_5niveles_vivo.csv`, que lee el libro.
 - **`limites.py`** — Límites en sombra: `cortacircuitos` (sobre un `diario_*.csv` del libro; `--historico DESDE` para calibrar) y `riesgo` (por propuesta del Trader). Escribe `limites/cortacircuitos/` y `limites/riesgo/`. Umbrales de partida en `REGLAS` (pérdida diaria 2 %, semanal 5 %, mensual 8 %, desde máximo 10 %, recupera 5 %).
 - **`memoria_a_obsidian.py`** — Copia de solo lectura de `trading_memory.md` a Obsidian: una nota por valor e índice. Las notas se regeneran: no se editan a mano.
 - **`antes_de_ejecutar.py`** — Comprobación previa a cada ejecución (sección 10.4). Escribe `intercambio/parada/fo/ultima.txt`. Códigos 0/10 (y 11 si la comprobación misma falla, desde `ejecutar_agentes.sh`).
@@ -1222,6 +1227,19 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 
 ## 14. Pendientes, incoherencias detectadas y preguntas abiertas
 
+### 14.0 bis Cambios del 26/12/2026 (GitHub, Python 3.12 y prompt 1)
+
+Lo decidido está en la sección 2.18 y en el §11 del plan (fila del 26/12). Cambios respecto al zip del 25/12, todos antes del sello:
+
+- **`maquina_virtual/diario_desde_blob.py`** (sellado): `import pwd` e `import grp` dentro de un `try/except ImportError`. En la VM (Linux) funciona igual; en Windows el módulo se puede importar, que es lo que comprueba la regla R1 de `prueba_estructura.py`.
+- **`pruebas/pruebas_gobierno.py`** (sellado): la ruta de la configuración fijada se compara con `as_posix()` (barras normales en cualquier sistema).
+- **`requirements.txt`** y **`pyproject.toml`** (sellados): `tabulate==0.9.0` y `tabulate>=0.9`. Lo usa `tfg/lod1_back_office/calidad_datos.py` (`DataFrame.to_markdown`). En un entorno limpio, sin él, el control nocturno de calidad de los datos fallaba, y nadie lo habría visto, porque ese paso de la rutina no para a los demás. El 24/12 pasaba porque el entorno de prueba ya lo tenía.
+- **`.gitignore`** (nuevo, no sellado): `.claude/`, `.venv/`, `.venv-tr/` y `*.egg-info/`.
+- **Entornos del portátil** con Python 3.12.10: `.venv` (`requirements.txt` y `pip install -e ".[validacion,llm]"`) y `.venv-tr` (pytr 0.4.10 comprobado por su hash y `trade_republic/requirements_tr.txt`), en la raíz del repositorio, donde lo espera `renovar_sesion.ps1`.
+- **Documentos:** recuentos (164 archivos, 28 unidades, 74 archivos de infraestructura), GitHub en lugar del zip en la guía (puntos 2.3 y 2.5) y el plan (§1, §3, §7, §11 y §12).
+
+**Rama:** los cambios están en `dev`. La VM tiene que descargar la rama que los tiene (`dev` hasta que se fusione en `main`); con `main` del 26/12 faltaría `tabulate`.
+
 ### 14.0 Cambios del 24/12/2026 (infraestructura del Sistema 2)
 
 Lo decidido está en la sección 2.17 y en el §11 del plan (cuatro filas del 24/12). Cambios en el código respecto al zip del 23/12:
@@ -1274,7 +1292,7 @@ Tras los cambios pasan `prueba_estructura`, `pruebas_auditoria_lod3`, `pruebas_c
 | m-9 | Fecha de la fila de umbrales del §11 | **Pendiente** (al calibrar) |
 | m-10 | Sesgo de selección del universo en el §13 | Hecho |
 | Recomendable | Intervalos coherentes con la prueba calibrada (efecto ± valor crítico calibrado × EE HAC) | **Pendiente**: hoy los IC salen del bootstrap estacionario |
-| Recomendable | `requirements.txt` con versiones exactas | Hecho para el entorno común; falta fijar las del entorno de TradingAgents (`pip freeze` de `venv-ta` al sellar) |
+| Recomendable | `requirements.txt` con versiones exactas | Hecho para el entorno común salvo `yfinance` (≥ 0.2.40, sin versión exacta; visto el 26/12); el entorno de TradingAgents ya va fijado con `maquina_virtual/entorno/restricciones_ta.txt` (90 versiones). En `trade_republic/requirements_tr.txt`, pandas va como ≥ 2.2 (el común fija 3.0.5) |
 | Recomendable | Análisis final con una sola orden y su salida con huella | **Pendiente** |
 | Opcional | Cobertura de Investing por valor junto a H3; decir en el §2 que el valor del mes está en la estimación y la validación operativa | Pendiente |
 
@@ -1290,8 +1308,9 @@ Los puntos 1 a 5 de la lista original se corrigieron el 23/12 (sección 14.1): f
 11. **Clave de la LoD2** — *Resuelto el 24/12:* `tfg-secretos` deja la misma clave en `/run/tfg-secretos/lod2.env` para las herramientas de la LoD2; su gasto cuenta en el mismo espacio de trabajo y tope.
 12. **Valores por rellenar**: `tesoreria_btc.csv`; tabla de MDE del §6; fila de umbrales de los cortacircuitos; hash del commit y versión del modelo en el §1; K y días de prueba en el §7 (28 y 31/12). Precios y presupuesto ya están (24/12).
 13. **Trade Republic real**: nada se ha probado contra la cuenta. La sesión web dura unas 24 horas: se renueva cada día desde el portátil y la VM avisa al empezar cada ventana; con el Sistema 1 apagado ya no hay una segunda sesión. Anotar la duración real del 28 al 31/12.
-14. **Sin probar aquí** (no hay Azure ni red en este entorno): `crear_recursos.sh`, las Logic Apps, `instalar_vm.sh` (solo `bash -n`, shellcheck y `--comprobar` en un sistema de prueba), Telegram real, la clave real y `validacion_lod2.py` completo (necesita yfinance y precios). Se prueban el 27/12 (guía, punto 8).
+14. **Sin probar aquí** (no hay Azure ni red en este entorno): `crear_recursos.sh`, las Logic Apps, `instalar_vm.sh` (solo `bash -n`, shellcheck y `--comprobar` en un sistema de prueba), Telegram real, la clave real y `validacion_lod2.py` completo (necesita yfinance y precios). Se prueban el 27/12 (guía, punto 8). *26/12:* `instalar_vm.sh` sí se ha ejecutado entero, con red y TradingAgents parcheado, en un contenedor Ubuntu 24.04 (solo sin systemd, con `--sin-systemd`): 87 de 87 (sección 15).
 15. **Diciembre es el mes caro:** las pruebas de los cuatro días llenan casi todo el tope de 35 $ (≈ 32 $ con 0,10 $ por análisis). Si Javier prefiere gastar menos, se pueden pedir menos perturbaciones; sería una desviación del §7 que se anota antes del sello.
+16. **Versiones sin fijar (visto el 26/12)**: `yfinance` (≥ 0.2.40) en `requirements.txt`, pandas (≥ 2.2) en `trade_republic/requirements_tr.txt` y `requires-python = ">=3.11"` en `pyproject.toml`, aunque el proyecto usa Python 3.12. La VM instalará las versiones del día del montaje. Si se fijan, tiene que ser antes del sello (con las que queden instaladas en la VM el 27/12) y anotarlo en el §11.
 
 ### 14.4 Preguntas para Javier (decidir en Claude Code antes de sellar)
 
@@ -1304,32 +1323,35 @@ Los puntos 1 a 5 de la lista original se corrigieron el 23/12 (sección 14.1): f
 
 ---
 
-## 15. Estado de las pruebas a 24/12/2026
+## 15. Estado de las pruebas a 26/12/2026
 
-| Prueba | Resultado | Fecha |
-|---|---|---|
-| `pruebas/prueba_estructura.py` (con las carpetas de infraestructura) | Todo correcto | 24/12 |
-| `pruebas/pruebas_auditoria_lod3.py` | Todo correcto | 24/12 |
-| `pruebas/pruebas_conciliacion.py` | Todo correcto | 24/12 |
-| `pruebas/pruebas_estr.py` | Todo correcto | 24/12 |
-| `pruebas/pruebas_limites.py` | 0 fallos | 24/12 |
-| `pruebas/pruebas_gobierno.py` | 0 fallos | 24/12 |
-| `pruebas/pruebas_lanzador.py` | Todo correcto | 24/12 |
-| `api_key/pruebas_api_key.py` (precios, topes, pruebas que no se comen la rutina, regla del §7 de 0,02 a 0,25 $) | Todo correcto | 24/12 |
-| `n8n_telegram/pruebas_telegram.py` (servidor falso de la Bot API) | Todo correcto | 24/12 |
-| `maquina_virtual/pruebas_maquina_virtual.py` | Todo correcto | 24/12 |
-| `trade_republic/pruebas_tr_lectura.py` (pytr 0.4.10) | Todo correcto | 24/12 |
-| `instalar_vm.sh --comprobar` en un sistema de prueba | 87 de 87 | 24/12 |
-| 28 unidades systemd | `systemd-analyze verify` sin errores; calendarios en hora de Madrid | 24/12 |
-| pyflakes, `bash -n` y shellcheck | Limpios | 24/12 |
-| TradingAgents con el parche del 24/12 | 1.447 passed, 1 skipped; aplica limpio sobre v0.7.1 | 24/12 |
-| `validacion_lod2.py` (datos de prueba) | «Apto con condiciones», 192 pruebas, 0 fallidas (del 22/12; el 24/12 solo se comprobó la lista de archivos sellados) | 22/12 |
-| Azure, Telegram real, la clave real, Trade Republic real | **Sin probar aquí**: el 27/12 | — |
+El 26/12 (prompt 1) se repitieron en dos sitios, con el commit `2d13625` de `dev`: el portátil de Javier (Windows 11, Python 3.12.10, entornos `.venv` y `.venv-tr`) y un contenedor Ubuntu 24.04 (Python 3.12.3) que reproduce la instalación de la VM con red (`instalar_vm.sh --tradingagents … --humano javier --sin-systemd`) y pasa las pruebas con los entornos que crea el instalador (`/srv/tfg/venv`, `venv-bo` y `venv-ta`).
 
-Cómo ejecutarlas:
+| Prueba | Portátil (Windows) | Ubuntu 24.04 (como la VM) | Fecha |
+|---|---|---|---|
+| `pruebas/prueba_estructura.py` (con las carpetas de infraestructura) | Todo correcto | Todo correcto | 26/12 |
+| `pruebas/pruebas_auditoria_lod3.py` | Todo correcto | Todo correcto | 26/12 |
+| `pruebas/pruebas_conciliacion.py` | Todo correcto | Todo correcto | 26/12 |
+| `pruebas/pruebas_estr.py` | Todo correcto | Todo correcto | 26/12 |
+| `pruebas/pruebas_limites.py` | 0 fallos | 0 fallos | 26/12 |
+| `pruebas/pruebas_gobierno.py` | 0 fallos | 0 fallos | 26/12 |
+| `pruebas/pruebas_lanzador.py` | No corre en Windows (usa `fork`) | Todo correcto | 26/12 |
+| `api_key/pruebas_api_key.py` (precios, topes, pruebas que no se comen la rutina, regla del §7 de 0,02 a 0,25 $) | Todo correcto | Todo correcto | 26/12 |
+| `n8n_telegram/pruebas_telegram.py` (servidor falso de la Bot API) | Todo correcto | Todo correcto | 26/12 |
+| `maquina_virtual/pruebas_maquina_virtual.py` | No corre en Windows (`os.getuid`) | Todo correcto | 26/12 |
+| `trade_republic/pruebas_tr_lectura.py` (pytr 0.4.10, eventos de prueba de la etiqueta v0.4.10) | Todo correcto salvo los permisos 0600/0700, que Windows no admite | Todo correcto | 26/12 |
+| `tr_lectura comprobar --codigo-agentes` (usuario `tfg-bo`) | — | «Control eficaz en diseño» | 26/12 |
+| `instalar_vm.sh` (con red, sin systemd) y `--comprobar` | — | 87 de 87; pytr solo en `venv-bo` | 26/12 |
+| 28 unidades systemd | — | `systemd-analyze verify` sin avisos; calendarios en hora de Madrid | 26/12 |
+| pyflakes, `bash -n` (7 guiones) y shellcheck | — | 0 avisos | 26/12 |
+| TradingAgents `c4544913` con el parche | — | Aplica limpio (16 archivos); 1.447 passed, 1 skipped (Bedrock, sin `langchain_aws`) | 26/12 |
+| `validacion_lod2.py` (datos de prueba) | «Apto con condiciones», 192 pruebas, 0 fallidas (del 22/12); con precios reales, en la congelación del 27/12 | | 22/12 |
+| Azure, Telegram real, la clave real, Trade Republic real | **Sin probar**: el 27/12 | | — |
+
+Cómo ejecutarlas (en Windows, con `PYTHONUTF8=1` para que salgan los ✔ y ✘):
 
 ```bash
-pip install -r requirements.txt && pip install -e .
+pip install -r requirements.txt && pip install -e ".[validacion,llm]"
 python pruebas/prueba_estructura.py
 python pruebas/pruebas_conciliacion.py
 python pruebas/pruebas_auditoria_lod3.py
@@ -1340,7 +1362,7 @@ python pruebas/pruebas_lanzador.py
 python -m api_key.pruebas_api_key
 python -m n8n_telegram.pruebas_telegram
 python -m maquina_virtual.pruebas_maquina_virtual
-/srv/tfg/venv-bo/bin/python -m trade_republic.pruebas_tr_lectura --eventos <pytr>/tests/all_events_test.json
+/srv/tfg/venv-bo/bin/python -m trade_republic.pruebas_tr_lectura --eventos <pytr>/tests/all_events_test.json   # en el portátil: .venv-tr\Scripts\python, con PYTHONPATH en la raíz del repositorio
 python -m tfg.lod2_validacion.riesgo_y_modelos.validacion_lod2 --csv precios
 ```
 

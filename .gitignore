@@ -2,5 +2,7 @@
 .claude/
 # Entorno virtual de Python 3.12 del portátil
 .venv/
+# Entorno aparte de Trade Republic del portátil (pytr; lo usa trade_republic/renovar_sesion.ps1)
+.venv-tr/
 # Metadatos que genera pip install -e
 *.egg-info/

@@ -10,7 +10,7 @@ Este documento es el prompt completo para que Claude Code construya `django_app`
 
 1. Exporta este documento a Markdown y guárdalo como `docs/PROMPT_DJANGO_APP.md` en el repositorio. `docs/` no está sellada, así que no rompe el sello.
 2. Pon también `docs/CONTEXTO_TFG.md` (el contexto completo del 24/12) y la guía de infraestructura exportada como `docs/GUIA_INFRAESTRUCTURA.md`.
-3. Abre Claude Code en la carpeta `TFG_sistema_multiagente` y escribe: «Lee docs/PROMPT\_DJANGO\_APP.md, docs/CONTEXTO\_TFG.md y docs/GUIA\_INFRAESTRUCTURA.md y sigue el prompt fase a fase. Para al final de las fases 1, 3 y 5 y enséñame capturas».
+3. Abre Claude Code en la carpeta del repositorio (`TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL`, antes `TFG_sistema_multiagente`) y escribe: «Lee docs/PROMPT\_DJANGO\_APP.md, docs/CONTEXTO\_TFG.md y docs/GUIA\_INFRAESTRUCTURA.md y sigue el prompt fase a fase. Para al final de las fases 1, 3 y 5 y enséñame capturas».
 
 **Decisiones ya tomadas** (Claude Code no las vuelve a preguntar)
 
