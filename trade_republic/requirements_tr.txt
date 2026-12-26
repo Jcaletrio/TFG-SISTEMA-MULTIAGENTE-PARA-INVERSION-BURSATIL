@@ -1,0 +1,28 @@
+# Entorno del Back Office (/srv/tfg/venv-bo): lo de requirements.txt + pip install -e . + esto.
+# Entorno aparte para tr_lectura.py. No lo mezcles con el de TradingAgents: así ningún agente
+# puede importar pytr aunque quisiera.
+#
+# 1) pytr, comprobado por su hash (el código de la rueda publicada es idéntico al de la etiqueta v0.4.10):
+#      pip download --no-deps pytr==0.4.10 -d ruedas
+#      echo "cfdd2a8f5426b28f59b21405916b0c348d10006f22ff4aefa715b34dfdaa5dd6  ruedas/pytr-0.4.10-py3-none-any.whl" | sha256sum -c
+#      pip install --no-deps ruedas/pytr-0.4.10-py3-none-any.whl
+#    No instales el extra «playwright»: la lectura no lo necesita y descarga un Chromium entero.
+#
+# 2) Lo demás:
+#      pip install -r requirements_tr.txt
+babel==2.19.0
+certifi==2026.11.20
+coloredlogs==15.0.1
+cryptography==51.0.1
+curl_cffi==0.17.1
+packaging==26.4
+pathvalidate==3.3.1
+Pygments==2.21.0
+requests==2.34.2
+requests-futures==1.1.0
+shtab==1.14.2
+websockets==17.4
+pandas>=2.2
+# Solo si guardas la sesión en Azure Key Vault:
+azure-identity==1.27.1
+azure-keyvault-secrets==4.12.0
