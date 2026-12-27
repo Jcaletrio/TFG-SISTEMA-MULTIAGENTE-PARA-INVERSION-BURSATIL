@@ -267,7 +267,9 @@ setfacl -m "u:$N8N:x" -m u:tfg-tg:x "$RAIZ/lod3"
 acl "$RAIZ/lod3/publico" "u:$N8N:rx" u:tfg-tg:rx
 # Intercambio: lo que llega al humano (Obsidian, Telegram), su diario y el estado de cada oficina
 acl "$RAIZ/intercambio" u:tfg-lod2:rx u:tfg-lod3:rx "u:$N8N:rx" u:tfg-fo:rx u:tfg-bo:rx u:tfg-tg:rx
-acl "$RAIZ/intercambio/obsidian" g:tfg-intercambio:rwx u:tfg-lod2:rx u:tfg-lod3:rx
+# Escriben aquí el Front Office (tfg-fo-memoria) y el Back Office (tfg-bo-fichas). La línea anterior les deja «rx» como
+# usuarios con nombre, que en las ACL pesa más que el rwx del grupo: hay que darles rwx también por nombre (27/12/2026).
+acl "$RAIZ/intercambio/obsidian" g:tfg-intercambio:rwx u:tfg-fo:rwx u:tfg-bo:rwx u:tfg-lod2:rx u:tfg-lod3:rx
 acl "$RAIZ/intercambio/telegram" u:tfg-lod3:rx u:tfg-lod2:rx "u:$N8N:rx" u:tfg-fo:rx
 acl "$RAIZ/intercambio/recomendaciones" u:tfg-tg:rx "u:$N8N:rx" u:tfg-lod2:rx u:tfg-lod3:rx u:tfg-bo:rx
 acl "$RAIZ/intercambio/estado/fo" u:tfg-tg:rx "u:$N8N:rx" u:tfg-lod2:rx u:tfg-lod3:rx

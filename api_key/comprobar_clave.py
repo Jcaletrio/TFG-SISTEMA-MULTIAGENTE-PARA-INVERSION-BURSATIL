@@ -84,7 +84,9 @@ def main(argv=None) -> int:
                 print(f"  ✘ {m}: {type(exc).__name__}: {getattr(exc, 'message', exc)}", file=sys.stderr)
                 codigo = 4
         try:
-            cliente.messages.create(model=modelos[0], max_tokens=16, temperature=0.0,
+            # La temperatura va en extra_body: el SDK fijado (anthropic 2.25.0) ya no admite el argumento
+            # temperature y fallaría en el cliente (TypeError) sin llegar a la API, que es lo que se quiere probar.
+            cliente.messages.create(model=modelos[0], max_tokens=16, extra_body={"temperature": 0.0},
                                     messages=[{"role": "user", "content": "OK"}])
             resultado["temperatura_rechazada"] = False
             print("  ✘ la API aceptó una temperatura: revisa la configuración (se esperaba un error 400)")

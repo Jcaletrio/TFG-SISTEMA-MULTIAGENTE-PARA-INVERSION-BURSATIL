@@ -250,7 +250,7 @@ Si a las 07:33 la sesión no está bien, la rutina espera a las 07:55 para leer 
 
 1. Crea en Key Vault los secretos `tr-telefono` y `tr-pin` con tus valores, desde el portátil (`crear_recursos.sh` los deja con «pendiente»): `az keyvault secret set --vault-name <kv> -n tr-telefono --value "+34…"`. No los escribas en ningún otro sitio.
 2. Prepara el portátil una vez: Python 3.12, la CLI de Azure (`winget install Microsoft.AzureCLI`), `az login`, el entorno `.venv-tr` con pytr 0.4.10 comprobado por su hash (`trade_republic/LEEME_TRADE_REPUBLIC.md`, apartado 2).
-3. Renueva la sesión: `.\trade_republic\renovar_sesion.ps1 -KeyVault https://<kv>.vault.azure.net`. Confirma en la app de Trade Republic. Verás «Sesión guardada en Key Vault; utilizable hasta dd/mm hh:mm».
+3. Renueva la sesión: `.\trade_republic\renovar_sesion.ps1 -KeyVault https://<kv>.vault.azure.net`. Confirma en la app de Trade Republic. Verás «Sesión guardada en Key Vault; utilizable hasta dd/mm hh:mm». Si Windows contesta que el script «no está firmado digitalmente» (directiva de ejecución de PowerShell), lánzalo con permiso solo para esa vez, sin cambiar la configuración del equipo: `powershell -ExecutionPolicy Bypass -File .\trade_republic\renovar_sesion.ps1 -KeyVault https://<kv>.vault.azure.net`. Duración medida el 27/12/2026: 24 horas (renovada a las 20:25, utilizable hasta las 20:25 del día siguiente).
 4. En la VM, comprueba el control y la lectura:
 
    ```bash
@@ -304,6 +304,16 @@ ssh-keygen -t ed25519                      # solo si no tienes ~/.ssh/id_ed25519
 type $HOME\.ssh\id_ed25519.pub             # tu clave pública
 ```
 
+**Antes, la cuota de la VM.** Una suscripción nueva de pago por uso tiene 10 vCPU por región, pero **0 para la familia «Standard Bsv2»**, la de `Standard_B2ls_v2`, y sin cuota `az vm create` falla. Pide que la suban a 2 en la región donde vayas a montar: portal.azure.com → **Cuotas** → **Proceso** → región → «Standard Bsv2 Family vCPUs» → **Nueva solicitud de cuota** → 2. También puede pedirse con `az rest` contra `Microsoft.Quota` (proveedor `Microsoft.Quota` registrado), que es como se hizo el 27/12/2026. Es gratis y una subida tan pequeña suele aprobarse sola en un minuto; si se rechaza, abre una petición al soporte (gratis con el soporte básico, pero revisada a mano). Lo que pasó el 27/12/2026 con la suscripción del TFG:
+
+| Región | Resultado |
+| --- | --- |
+| Spain Central | Cuota aprobada sola en un minuto: **es donde está montado el Sistema 2** |
+| Europa Occidental | Cuota aprobada, pero la región **no acepta clientes nuevos**: Azure rechaza crear el Key Vault (`RequestDisallowedByAzure`) |
+| Europa del Norte | Subida automática **rechazada** (habría hecho falta el soporte) |
+
+Para saber, sin crear nada, si una región acepta tu suscripción, valida una plantilla con un Key Vault, una cuenta de almacenamiento y una IP pública: `az deployment group validate -g <grupo> --template-file <plantilla> --parameters region=<región>`. Las restricciones de tipo «Zone» que muestra `az vm list-skus` no impiden nada: el script crea la VM sin zona.
+
 En portal.azure.com abre **Cloud Shell (Bash)** y descarga el repositorio de GitHub (es público: no pide usuario ni contraseña). Usa la rama que tiene la versión que se va a sellar: `dev` hasta que la fusiones en `main`; después, `main`.
 
 ```bash
@@ -322,7 +332,9 @@ bash crear_recursos.sh --mi-ip <tu IP> --clave-ssh "<tu clave pública>" --corre
 | Logic Apps | `la-tfg2-encender-noche`, `-manana`, `-mensual`, `la-tfg2-apagar`, `-mensual` | El horario (punto 5), con un rol que solo enciende y desasigna esta VM |
 | Presupuesto | `tfg-sistema2`, 12 € al mes | Correo al 80 % del gasto real y al 100 % del previsto |
 
-Al terminar, el script imprime la IP de la VM y los valores de `/etc/tfg/vm.env`. Guárdalos. Si falla a mitad, corrige y vuelve a lanzarlo: es repetible y recuerda los nombres en `.nombres`.
+Al terminar, el script imprime la IP de la VM y los valores de `/etc/tfg/vm.env`. Guárdalos. Si falla a mitad, corrige y vuelve a lanzarlo: es repetible y recuerda los nombres en `.nombres`. Cloud Shell se cierra a los 20 minutos sin tocarlo y pierde los archivos: si falla, copia antes la salida de `cat .nombres`, y en una sesión nueva vuelve a crear `.nombres` con esos dos valores antes de relanzarlo, para no duplicar el Key Vault y el almacenamiento.
+
+El 27/12/2026 el script tenía dos fallos, ya corregidos (§11 del plan): se cortaba sin mensaje al generar el sufijo de los nombres, y se paraba en el paso 3 porque la CLI no encontraba la cuenta de almacenamiento al buscar su clave (ahora los contenedores se crean por el plano de administración, sin claves). Ese día se terminó de lanzar desde el portátil, en Git Bash, con la CLI de Windows. Si lo haces así, ten en cuenta tres cosas: `MSYS_NO_PATHCONV=1`, para que Git Bash no convierta los ámbitos `/subscriptions/…` en rutas de archivo; quitar el `\r` de cada respuesta de `az`; y pasar las rutas de archivo (`@/ruta`, `--custom-data`) en formato Windows (`cygpath -w`).
 
 ### 2.4 Rellenar los secretos desde el portátil
 
@@ -335,7 +347,15 @@ El script los crea con el valor «pendiente» para que ningún secreto pase por 
 | `tr-telefono`, `tr-pin` | Tu teléfono (+34…) y tu PIN de Trade Republic | 1 |
 | `tr-sesion` | No se escribe a mano: lo guarda `renovar_sesion.ps1` | 1 |
 
-`az keyvault secret set --vault-name kv-tfg2-xxxxxx -n <secreto> --value "<valor>"`. Nunca los pegues en un chat ni en un archivo.
+`az keyvault secret set --vault-name kv-tfg2-xxxxxx -n <secreto> --value "<valor>"`. Nunca los pegues en un chat ni en un archivo. Escrito así, el valor queda en el historial de PowerShell (PSReadLine); para que no quede, pídelo sin mostrarlo:
+
+```powershell
+$s = Read-Host -AsSecureString "Valor"
+az keyvault secret set --vault-name kv-tfg2-xxxxxx -n <secreto> --value ([Net.NetworkCredential]::new('', $s).Password) -o none
+Remove-Variable s
+```
+
+El 27/12/2026 se guardaron los cinco con un ayudante de un solo uso que los pedía con `getpass` y los escribía con el SDK de Key Vault del entorno `.venv-tr` (`AzureCliCredential`). Para comprobar que ya no están en «pendiente» sin ver su valor, cuenta sus versiones: `az keyvault secret list-versions --vault-name kv-tfg2-xxxxxx -n <secreto>` (dos o más: rellenado).
 
 ### 2.5 Preparar la VM
 
@@ -350,14 +370,16 @@ El script los crea con el valor «pendiente» para que ningún secreto pase por 
    cd ~/TradingAgents && git checkout c4544913
    git apply --3way ~/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL/tfg/lod1_front_office/agentes/refuerzo_fundamental.patch
    cd ~/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL
-   sudo maquina_virtual/instalar_vm.sh --tradingagents ~/TradingAgents --humano javier --endurecer-ssh
+   sudo bash maquina_virtual/instalar_vm.sh --tradingagents ~/TradingAgents --humano javier --endurecer-ssh
    sudo nano /etc/tfg/vm.env /etc/tfg/bo.env     # los valores que imprimió crear_recursos.sh
    sudo nano /etc/tfg/fo.env                      # SEC_EDGAR_USER_AGENT con tu nombre y tu correo
    sudo systemctl start tfg-secretos && sudo ls -l /run/tfg-secretos   # fo.env, lod2.env y tg.env
-   sudo maquina_virtual/instalar_vm.sh --comprobar --humano javier     # 87 permisos
+   sudo bash maquina_virtual/instalar_vm.sh --comprobar --humano javier     # 87 permisos
    ```
 
    El sello guarda el commit de TradingAgents y la huella del parche aplicado encima, así que no hace falta hacer commit del parche.
+
+   Los scripts no tienen el bit de ejecución en el repositorio (se subieron desde Windows), así que `instalar_vm.sh` se lanza con `sudo bash`; él mismo da permiso de ejecución a los de `maquina_virtual/bin/` que usa systemd. Es repetible: si cambias algo del repositorio, vuelve a lanzarlo y conserva `/etc/tfg/*.env` y los secretos. Para pasar las 1.447 pruebas de TradingAgents sin tocar `venv-ta` (es el sistema evaluado), hazlo en un entorno aparte con las mismas versiones: `python3 -m venv ~/venv-pruebas-ta`, copia `/srv/tfg/tradingagents` a `~/ta-pruebas`, `pip install -c /srv/tfg/repo/maquina_virtual/entorno/restricciones_ta.txt ~/ta-pruebas pytest pytest-subtests` y `python -m pytest -q -p no:cacheprovider` dentro de la copia.
 4. Comprueba la clave (punto 3), Telegram (punto 6) y Trade Republic (punto 1).
 5. Lanza una rutina de prueba a mano: `sudo /srv/tfg/repo/maquina_virtual/bin/rutina.sh noche --forzar` y mira el PDF en tu móvil y `/srv/tfg/intercambio/estado/vm/`.
 6. Sella con la validación (como `tfg-lod2`, la orden de `maquina_virtual/LEEME_MAQUINA_VIRTUAL.md`) y vuelve a activar `la-tfg2-apagar`.
@@ -395,7 +417,7 @@ Además, `antes_de_ejecutar.py` no lanza los agentes si la configuración no cum
 1. **Settings → Billing → Buy credits: 40 $** (más el IVA si eres particular en España). Cubre las pruebas del 28 al 31/12 y el arranque de enero, y deja historial de pago, que ayuda a salir del nivel de evaluación con el que puede empezar una organización nueva.
 2. **Auto reload**: cuando el saldo baje de 10 $, recargar 20 $. Así ninguna noche se queda sin analizar por falta de saldo; el gasto lo limitan los topes, no el saldo.
 3. **Settings → Workspaces → Create** `sistema2-tfg`, con límite de gasto mensual de **35 $**.
-4. **API keys → Create key** en ese espacio, nombre `vm-tfg2`. Cópiala una sola vez a Key Vault desde el portátil: `az keyvault secret set --vault-name <kv> -n anthropic-api-key --value "<clave>"`.
+4. **API keys → Create key**. Si la consola pregunta «Where does your code run?», elige **Somewhere else** (la única opción que da una clave). Rellena: **Name** `vm-tfg2`; **Expires** **1 year** (la opción por defecto, 30 días, la caducaría a mitad de enero y los agentes dejarían de funcionar); **Linked account** tú; **Scope** **`sistema2-tfg`** (por defecto sale «Default workspace», que no tiene el límite de 35 $). Cópiala una sola vez a Key Vault desde el portátil, sin que quede en el historial (punto 2.4).
 5. En la VM, compruébala (cuesta menos de 2 céntimos):
 
    ```bash
@@ -405,7 +427,7 @@ Además, `antes_de_ejecutar.py` no lanza los agentes si la configuración no cum
         /srv/tfg/venv-ta/bin/python -m api_key.comprobar_clave --llamada
    ```
 
-**Comprobación**: los dos modelos salen disponibles, cada llamada mínima contesta «OK» con su coste, y la llamada con temperatura se rechaza con un error 400, como prevé la configuración. Si sale «SIN SALDO» o un límite de velocidad, revisa Billing y Limits en la consola.
+**Comprobación**: los dos modelos salen disponibles, cada llamada mínima contesta «OK» con su coste, y la llamada con temperatura se rechaza con un error 400, como prevé la configuración. Si sale «SIN SALDO» o un límite de velocidad, revisa Billing y Limits en la consola. El 27/12/2026: «Resultado: bien» (la prueba de la temperatura manda el parámetro en `extra_body`, porque el SDK fijado, anthropic 2.25.0, ya no lo admite como argumento; §11 del plan).
 
 El lanzador de cada noche es `tfg/lod1_front_office/ejecutar_universo.py`: los 10 valores con la fecha del día, dos a la vez, cada uno aislado (un valor que falla no para a los demás), sin empezar ninguno después de las 23:05 ni si no cabe en los topes. Deja cada recomendación para el PDF y el gasto del día y del mes para los avisos.
 
@@ -528,7 +550,7 @@ Cada aviso sale una sola vez (los que piden actuar cada día, como la sesión ca
 
 ## 7. Trampas conocidas y cómo se evitan
 
-Veintidós trampas, las del Sistema 1 que siguen valiendo y las que han salido al montar el Sistema 2; todas están evitadas en el código o en los pasos.
+Veintiocho trampas, las del Sistema 1 que siguen valiendo y las que han salido al preparar y montar el Sistema 2 (de la 23 a la 28, el 26 y el 27/12/2026); todas están evitadas en el código o en los pasos.
 
 | # | Trampa | Qué pasaría | Cómo se evita |
 | --- | --- | --- | --- |
@@ -554,6 +576,12 @@ Veintidós trampas, las del Sistema 1 que siguen valiendo y las que han salido a
 | 20 | Una dependencia de TradingAgents cambia de versión | El sistema evaluado cambia sin tocar el repositorio | `restricciones_ta.txt` con las 90 versiones exactas |
 | 21 | Una clave escrita en el disco de la VM | Copias sin control | Solo en memoria (`/run`); `instalar_vm.sh` avisa si encuentra una en `fo.env` |
 | 22 | Un texto de un modelo o de Trade Republic con formato o instrucciones | Formato roto o inyección en el PDF o en los avisos | Texto plano en Telegram, escape en el PDF, limpieza en Trade Republic; nunca llega al contexto de otro modelo |
+| 23 | Un antivirus del portátil que analiza HTTPS (Avast) | La CLI de Azure y Python fallan con `CERTIFICATE_VERIFY_FAILED` contra Key Vault, Graph y Blob | Excepciones para `https://*.vault.azure.net/*`, `https://graph.microsoft.com/*` y `https://*.blob.core.windows.net/*` (o desactivar su análisis de HTTPS) antes del montaje; el emisor del certificado tiene que ser Microsoft |
+| 24 | Suscripción nueva sin cuota para la familia de la VM | `az vm create` falla a mitad del script | Pedir antes la cuota de «Standard Bsv2» a 2 vCPU en la región (punto 2.3) |
+| 25 | Región que no acepta clientes nuevos (Europa Occidental, 27/12/2026) | Azure rechaza el Key Vault con `RequestDisallowedByAzure` | Validar la región sin crear nada antes de lanzar el script (punto 2.3); el Sistema 2 está en Spain Central |
+| 26 | Clave de la API con la caducidad y el espacio por defecto de la consola | Caducaría a los 30 días (a mitad de enero) y sin el límite de 35 $ | Caducidad de 1 año y espacio `sistema2-tfg` al crearla (punto 3) |
+| 27 | Scripts sin bit de ejecución (subidos desde Windows) y directiva de ejecución de PowerShell | «Permission denied» en la VM y «no está firmado digitalmente» en el portátil | `sudo bash maquina_virtual/instalar_vm.sh` (punto 2.5); `powershell -ExecutionPolicy Bypass -File …` solo para esa vez (punto 1) |
+| 28 | ACL de usuario con nombre que pesa más que la del grupo | El Front Office y el Back Office no podían escribir en `intercambio/obsidian` (memoria de los agentes y fichas de tesis) | `instalar_vm.sh` les da rwx por nombre en esa carpeta (corregido el 27/12/2026, §11 del plan) |
 
 ## 8. Lista de comprobación del montaje
 
@@ -561,26 +589,26 @@ Márcala a medida que avances. Lo del 24 al 27/12 tiene que estar hecho antes de
 
 **Del 24 al 26/12: cuentas y dinero**
 
-- [ ] Apagar el Sistema 1: Logic Apps desactivadas y VM desasignada (punto 2.1)
-- [ ] Azure: cuenta personal con tarjeta y actualizada a pago por uso (punto 2.2)
-- [ ] Anthropic: 40 $ de crédito, recarga automática, espacio `sistema2-tfg` con límite de 35 $ y clave `vm-tfg2` (punto 3)
-- [ ] Bot de Telegram creado y probado con `chat_telegram --prueba` (punto 6)
-- [ ] Portátil: Python 3.12, CLI de Azure, entorno `.venv-tr` con pytr comprobado por su hash (punto 1)
+- [x] Apagar el Sistema 1: Logic Apps desactivadas y VM desasignada (punto 2.1). Hecho el 26/12: borrado entero (grupo, Key Vault purgado, rol, presupuesto, Docker y `~/.pytr`)
+- [x] Azure: cuenta personal con tarjeta y actualizada a pago por uso (punto 2.2)
+- [x] Anthropic: 40 $ de crédito, recarga automática, espacio `sistema2-tfg` con límite de 35 $ y clave `vm-tfg2` (punto 3; la clave, el 27/12, con caducidad de 1 año)
+- [x] Bot de Telegram creado y probado con `chat_telegram --prueba` (punto 6)
+- [x] Portátil: Python 3.12, CLI de Azure, entorno `.venv-tr` con pytr comprobado por su hash (punto 1)
 
 **27/12: montaje**
 
-- [ ] `crear_recursos.sh` en Cloud Shell sin errores; guardados la IP y los valores de `vm.env` (punto 2.3)
-- [ ] Los seis secretos rellenados desde el portátil; `tr-sesion` con `renovar_sesion.ps1` (puntos 1 y 2.4)
-- [ ] `la-tfg2-apagar` desactivada mientras instalas
-- [ ] TradingAgents en `c4544913` con el parche aplicado limpio; `instalar_vm.sh` sin errores (punto 2.5)
-- [ ] `/etc/tfg/vm.env`, `bo.env` y `fo.env` rellenados; `/run/tfg-secretos` con `fo.env`, `lod2.env` y `tg.env`
-- [ ] `instalar_vm.sh --comprobar`: 87 de 87 permisos
-- [ ] `comprobar_clave --llamada`: dos modelos, «OK» y la temperatura rechazada (punto 3)
-- [ ] `tr_lectura comprobar`: «control eficaz en diseño»; `tfg-bo-tr` deja tu cartera (punto 1)
-- [ ] Rutina de prueba a mano: PDF en el móvil y todos los pasos «bien» en `estado/vm/` (punto 2.5)
-- [ ] Copia de seguridad: blobs en `respaldo` y `obsidian`; `copiar_obsidian.ps1` baja las notas en solo lectura (punto 6)
-- [ ] Diario: una decisión de prueba con `portatil/diario.py`, subida y traída por la VM
-- [ ] `la-tfg2-apagar` activada otra vez
+- [x] `crear_recursos.sh` en Cloud Shell sin errores; guardados la IP y los valores de `vm.env` (punto 2.3). El 27/12, en Spain Central, terminado desde el portátil tras corregir dos fallos del script
+- [x] Los seis secretos rellenados desde el portátil; `tr-sesion` con `renovar_sesion.ps1` (puntos 1 y 2.4)
+- [x] `la-tfg2-apagar` desactivada mientras instalas
+- [x] TradingAgents en `c4544913` con el parche aplicado limpio (16 archivos; 1.447 pruebas pasadas); `instalar_vm.sh` sin errores (punto 2.5)
+- [x] `/etc/tfg/vm.env`, `bo.env` y `fo.env` rellenados; `/run/tfg-secretos` con `fo.env`, `lod2.env` y `tg.env`
+- [x] `instalar_vm.sh --comprobar`: 87 de 87 permisos
+- [x] `comprobar_clave --llamada`: dos modelos, «OK» y la temperatura rechazada (punto 3)
+- [x] `tr_lectura comprobar`: «control eficaz en diseño»; `tfg-bo-tr` deja tu cartera (punto 1)
+- [x] Rutina de prueba a mano: PDF en el móvil y todos los pasos «bien» en `estado/vm/` (punto 2.5). El 27/12: 10 de 10 valores, 0,080 $ por análisis y PDF enviado; `tfg-fo-memoria` falló por la ACL de Obsidian (corregida y repetida, «bien») y `tfg-fo-referencias` falla hasta que se calibren los modelos de referencia en la congelación
+- [x] Copia de seguridad: blobs en `respaldo` y `obsidian`; `copiar_obsidian.ps1` baja las notas en solo lectura (punto 6)
+- [x] Diario: una decisión de prueba con `portatil/diario.py`, subida y traída por la VM
+- [x] `la-tfg2-apagar` activada otra vez
 
 **Del 28 al 31/12: prueba en vivo**
 

@@ -69,7 +69,9 @@ echo "Suscripción $SUSCRIPCION · usuario $(az account show --query user.name -
 NOMBRES="$AQUI/.nombres"
 # shellcheck disable=SC1090
 if [ -f "$NOMBRES" ]; then . "$NOMBRES"; else
-    SUFIJO=$(tr -dc 'a-z0-9' </dev/urandom | head -c 6)
+    # 3 bytes aleatorios en hexadecimal (6 caracteres a-f0-9). No usar «tr </dev/urandom | head»: con pipefail, tr
+    # muere por SIGPIPE (código 141) y set -e corta el script sin mensaje (pasó el 27/12/2026 en Cloud Shell).
+    SUFIJO=$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
     KV="kv-tfg2-$SUFIJO"; ST="sttfg2$SUFIJO"
     printf 'KV=%s\nST=%s\n' "$KV" "$ST" > "$NOMBRES"
 fi
@@ -103,7 +105,9 @@ az storage account blob-service-properties update --account-name "$ST" -g "$GRUP
 az storage account management-policy create --account-name "$ST" -g "$GRUPO" \
     --policy "@$AQUI/politica_versiones.json" -o none
 for c in respaldo obsidian diario; do
-    az storage container create --account-name "$ST" -n "$c" --auth-mode key -o none
+    # Por el plano de administración (ARM): no usa las claves de la cuenta y es repetible. Con «storage container
+    # create --auth-mode key» la CLI no encontraba la cuenta al buscar su clave (27/12/2026, Cloud Shell y portátil).
+    az storage container-rm create --storage-account "$ST" -g "$GRUPO" -n "$c" -o none
 done
 az role assignment create --assignee-object-id "$YO" --assignee-principal-type User \
     --role "Storage Blob Data Contributor" --scope "$ST_ID/blobServices/default/containers/diario" -o none 2>/dev/null || true
