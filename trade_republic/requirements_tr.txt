@@ -22,7 +22,8 @@ requests==2.34.2
 requests-futures==1.1.0
 shtab==1.14.2
 websockets==17.4
-pandas>=2.2
+# La misma pandas que requirements.txt (antes «>=2.2»: el entorno del Back Office acababa con otra versión)
+pandas==3.0.5
 # Solo si guardas la sesión en Azure Key Vault:
 azure-identity==1.27.1
 azure-keyvault-secrets==4.12.0

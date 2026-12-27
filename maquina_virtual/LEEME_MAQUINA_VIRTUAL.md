@@ -137,11 +137,12 @@ Las ACL se ponen también **por defecto**, así que lo que cada oficina cree des
 | Secreto (Key Vault) | Lo lee | Cómo llega |
 |---|---|---|
 | `anthropic-api-key` | la VM (root) | `tfg-secretos` lo deja en `/run/tfg-secretos/fo.env` y `lod2.env` (memoria, root, 0600); systemd lo pasa solo al proceso de los agentes |
+| `fred-api-key` (opcional) | la VM (root) | `/run/tfg-secretos/fo.env`, solo para los agentes (`FRED_API_KEY`: datos macro del analista de noticias). Si falta o vale «pendiente», se avisa y los agentes siguen sin datos macro; la clave de Claude no depende de ella |
 | `telegram-token`, `telegram-chat` | la VM (root) | `/run/tfg-secretos/tg.env`, solo para las unidades de Telegram |
 | `tr-sesion` | la VM (tfg-bo) | `tr_lectura` lo copia a un directorio temporal privado que borra al salir |
 | `tr-telefono`, `tr-pin` | solo tú, desde el portátil | al renovar la sesión |
 
-La identidad de la VM solo tiene «Key Vault Secrets User» sobre esos cuatro secretos, «Storage Blob Data Contributor»
+La identidad de la VM solo tiene «Key Vault Secrets User» sobre esos cinco secretos, «Storage Blob Data Contributor»
 sobre los contenedores `respaldo` y `obsidian`, «Storage Blob Data Reader» sobre `diario` y «Cost Management Reader»
 sobre el grupo. `tfg-imds` impide que nadie salvo root y tfg-bo pida tokens a esa identidad. Riesgo residual
 declarado: tfg-bo, que sí puede pedir tokens, podría técnicamente leer también la clave de la API y el token de

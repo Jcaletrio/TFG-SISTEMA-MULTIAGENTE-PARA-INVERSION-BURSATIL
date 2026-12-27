@@ -35,13 +35,15 @@ import tfg.comun.etiquetado as et
 from tfg.comun.rendimiento import kappa_cuadratica
 
 
-def dm_hac(d: np.ndarray, h: int) -> tuple[float, float]:
-    """Diebold-Mariano con varianza HAC (Bartlett, h−1 retardos) y corrección HLN; prueba bilateral."""
+def _dm_partes(d: np.ndarray, h: int) -> tuple[float, float, float, int]:
+    """Media, raíz de la varianza HAC de la media (Bartlett, h−1 retardos), corrección HLN y número de
+    observaciones. El estadístico de Diebold-Mariano es media / raíz × corrección, y su error típico, raíz /
+    corrección; con menos de 6 observaciones o una serie constante, NaN."""
     d = np.asarray(d, dtype=float)
     d = d[~np.isnan(d)]
     T = len(d)
     if T < 6 or np.allclose(d, d[0]):
-        return np.nan, np.nan
+        return np.nan, np.nan, np.nan, T
     L = max(0, min(h - 1, T // 3))
     dc = d - d.mean()
     g0 = dc @ dc / T
@@ -50,8 +52,27 @@ def dm_hac(d: np.ndarray, h: int) -> tuple[float, float]:
         V = g0
     hh = L + 1
     corr = np.sqrt(max((T + 1 - 2 * hh + hh * (hh - 1) / T) / T, 1e-6))
-    est = d.mean() / np.sqrt(V / T) * corr
+    return float(d.mean()), float(np.sqrt(V / T)), float(corr), T
+
+
+def dm_hac(d: np.ndarray, h: int) -> tuple[float, float]:
+    """Diebold-Mariano con varianza HAC (Bartlett, h−1 retardos) y corrección HLN; prueba bilateral."""
+    media, raiz, corr, T = _dm_partes(d, h)
+    if not np.isfinite(raiz):
+        return np.nan, np.nan
+    est = media / raiz * corr
     return float(est), float(2 * stats.t.sf(abs(est), T - 1))
+
+
+def ic_calibrado(d, h: int, critico: float) -> tuple[float, float]:
+    """IC de la media coherente con el p calibrado: media ± valor crítico calibrado × error típico HAC de
+    Diebold-Mariano (el mismo error del estadístico). Con el valor crítico de la nula calibrada al 5 % (potencia.py),
+    el intervalo excluye el cero si y solo si el contraste calibrado rechaza al 5 % (revisión por pares, 27/12/2026)."""
+    media, raiz, corr, _ = _dm_partes(d, h)
+    if not (np.isfinite(raiz) and np.isfinite(critico)):
+        return np.nan, np.nan
+    error = raiz / corr
+    return float(media - critico * error), float(media + critico * error)
 
 
 # ---------------------------------------------------------------------------

@@ -7,8 +7,8 @@
 # Azure y no cuesta nada más que unos céntimos de su almacenamiento.
 #
 # Qué crea (todo en el grupo GRUPO, región REGION):
-#   1. Key Vault con permisos RBAC: secretos anthropic-api-key, telegram-token, telegram-chat y tr-sesion (la VM solo
-#      puede leer estos cuatro) y tr-telefono y tr-pin (solo tú). Se crean con el valor «pendiente»: los rellenas tú
+#   1. Key Vault con permisos RBAC: secretos anthropic-api-key, fred-api-key (opcional: datos macro de FRED),
+#      telegram-token, telegram-chat y tr-sesion (la VM solo puede leer estos cinco) y tr-telefono y tr-pin (solo tú). Se crean con el valor «pendiente»: los rellenas tú
 #      después (punto 3 de la guía), así ningún secreto pasa por este script ni por el historial de Cloud Shell.
 #   2. Cuenta de almacenamiento (LRS, sin acceso público, TLS 1.2, versiones de blobs 90 días) con tres contenedores:
 #      respaldo (copia de la VM; tú no tienes rol de lectura: en sombra durante enero), obsidian (tus notas, que
@@ -16,7 +16,7 @@
 #      (AuditEvent) también va aquí, para la auditoría (LoD3).
 #   3. Máquina virtual Standard_B2ls_v2 (2 vCPU, 4 GiB) con Ubuntu 24.04, disco StandardSSD de 32 GiB, IP pública
 #      estática Standard, SSH solo desde tu IP, arranque seguro (Trusted Launch) e identidad administrada.
-#   4. Roles mínimos de la identidad de la VM: leer esos cuatro secretos, escribir en respaldo y obsidian, leer diario y
+#   4. Roles mínimos de la identidad de la VM: leer esos cinco secretos, escribir en respaldo y obsidian, leer diario y
 #      leer el coste del grupo (Cost Management Reader).
 #   5. Cinco Logic Apps (horario: 22:30–23:30 de lunes a viernes, 07:30–08:30 de martes a sábado y el día 1 de 09:00 a
 #      13:30) con un rol propio que solo puede leer, encender y desasignar esta VM.
@@ -91,7 +91,7 @@ az keyvault show -n "$KV" -o none 2>/dev/null || \
 KV_ID=$(az keyvault show -n "$KV" --query id -o tsv)
 az role assignment create --assignee-object-id "$YO" --assignee-principal-type User \
     --role "Key Vault Secrets Officer" --scope "$KV_ID" -o none 2>/dev/null || true
-for s in anthropic-api-key telegram-token telegram-chat tr-sesion tr-telefono tr-pin; do
+for s in anthropic-api-key fred-api-key telegram-token telegram-chat tr-sesion tr-telefono tr-pin; do
     reintentar bash -c "az keyvault secret show --vault-name '$KV' -n '$s' -o none 2>/dev/null || \
                          az keyvault secret set --vault-name '$KV' -n '$s' --value pendiente -o none"
 done
@@ -136,7 +136,7 @@ IP=$(az vm show -d -g "$GRUPO" -n "$VM" --query publicIps -o tsv)
 paso "5. Roles mínimos de la identidad de la VM"
 asignar() { az role assignment create --assignee-object-id "$VM_MI" --assignee-principal-type ServicePrincipal \
                 --role "$1" --scope "$2" -o none 2>/dev/null || true; }
-for s in anthropic-api-key telegram-token telegram-chat tr-sesion; do
+for s in anthropic-api-key fred-api-key telegram-token telegram-chat tr-sesion; do
     asignar "Key Vault Secrets User" "$KV_ID/secrets/$s"          # tr-telefono y tr-pin, no
 done
 asignar "Storage Blob Data Contributor" "$ST_ID/blobServices/default/containers/respaldo"

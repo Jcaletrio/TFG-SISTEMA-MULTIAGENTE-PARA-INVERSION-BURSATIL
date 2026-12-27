@@ -77,7 +77,8 @@ def _tabla(df) -> list | None:
         return None
     d = df.reset_index()
     for c in d.columns:
-        if np.issubdtype(d[c].dtype, np.datetime64):
+        # Con pandas 3, las columnas de texto son StringDtype y np.issubdtype da TypeError (27/12/2026).
+        if pd.api.types.is_datetime64_any_dtype(d[c]):
             d[c] = d[c].astype(str)
     return json.loads(d.to_json(orient="records", date_format="iso"))
 
@@ -266,8 +267,9 @@ def main() -> None:
     e.add_argument("--permutaciones", type=int, default=4999)
     e.add_argument("--semilla", type=int, default=20270101)
     args = ap.parse_args()
-    if args.paso == "capturar" and args.fecha and not args.simulado:
-        raise SystemExit("--fecha solo vale con --simulado: una captura real lleva la fecha del día.")
+    # La comprobación de --fecha en una captura en vivo está en capturar(): solo la sesión de hoy o una de los tres
+    # días anteriores (la noche de los agentes). La de aquí, anterior al 24/12, la rechazaba siempre y paraba la
+    # captura de cada mañana (visto el 27/12/2026).
     {"capturar": capturar, "evaluar": evaluar}[args.paso](args)
 
 

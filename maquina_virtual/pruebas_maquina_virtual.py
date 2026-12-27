@@ -8,7 +8,8 @@ Lee: un Azure falso (se sustituyen las llamadas de azure_rest) y archivos fabric
 Escribe: carpeta temporal (sale con 1 si algo falla)
 
 Comprueba:
-  · secretos: cada archivo de /run solo con lo suyo, 0600, y un valor con forma rara no se usa;
+  · secretos: cada archivo de /run solo con lo suyo, 0600, y un valor con forma rara no se usa; la clave de FRED
+    es opcional (sin ella, fo.env se escribe igual y la de Claude no depende de ella);
   · diario: una versión que solo añade filas se acepta (también guardada desde Windows: CRLF, BOM, ANSI); una que
     cambia o borra filas se rechaza, se guarda aparte y no sustituye a la actual;
   · ayudante del portátil: valida la escala, el universo y «aprueba», añade sin tocar lo anterior, y lo que escribe
@@ -40,6 +41,7 @@ from maquina_virtual.portatil import diario as pd_
 AQUI = Path(__file__).resolve().parent
 CLAVE = "sk-ant-api03-" + "A" * 80
 TOKEN = "123456789:" + "B" * 35
+FRED = "0123456789abcdef" * 2
 
 
 def main() -> int:
@@ -53,13 +55,29 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         # Secretos
-        valores = {"anthropic-api-key": CLAVE, "telegram-token": TOKEN, "telegram-chat": "987654321"}
-        az.secreto = lambda vault, nombre: valores[nombre]
+        valores = {"anthropic-api-key": CLAVE, "telegram-token": TOKEN, "telegram-chat": "987654321", "fred-api-key": FRED}
+
+        def secreto(vault, nombre):
+            if nombre not in valores:
+                raise az.ErrorAzure(f"{nombre}: 404 SecretNotFound")
+            return valores[nombre]
+        az.secreto = secreto
         destino = t / "run"
         rc = sc.main(["--destino", str(destino), "--key-vault", "https://kv-x.vault.azure.net"])
         fo, tgf = (destino / "fo.env").read_text(), (destino / "tg.env").read_text()
-        ok(rc == 0 and fo == f"ANTHROPIC_API_KEY={CLAVE}\n" and TOKEN not in fo and CLAVE not in tgf
-           and "TFG_TELEGRAM_CHAT=987654321" in tgf, "secretos: cada archivo solo con lo suyo")
+        lod2 = (destino / "lod2.env").read_text()
+        ok(rc == 0 and fo == f"ANTHROPIC_API_KEY={CLAVE}\nFRED_API_KEY={FRED}\n" and TOKEN not in fo and CLAVE not in tgf
+           and FRED not in tgf and FRED not in lod2 and "TFG_TELEGRAM_CHAT=987654321" in tgf,
+           "secretos: cada archivo solo con lo suyo (la clave de FRED, solo en fo.env)")
+        for caso, valor in (("sin la clave de FRED", None), ("con la de FRED aún en «pendiente»", "pendiente")):
+            if valor is None:
+                valores.pop("fred-api-key")
+            else:
+                valores["fred-api-key"] = valor
+            rc = sc.main(["--destino", str(destino), "--key-vault", "https://kv-x.vault.azure.net"])
+            ok(rc == 0 and (destino / "fo.env").read_text() == f"ANTHROPIC_API_KEY={CLAVE}\n",
+               f"secretos: {caso}, fo.env se escribe igual con la clave de Claude (FRED es opcional)")
+        valores["fred-api-key"] = FRED
         ok(all(stat.S_IMODE(os.stat(p).st_mode) == 0o600 for p in destino.iterdir())
            and stat.S_IMODE(os.stat(destino).st_mode) == 0o700, "secretos: 0600 en memoria (/run), carpeta 0700")
         valores["telegram-token"] = "no es un token\nTFG_TELEGRAM_CHAT=1"

@@ -10,7 +10,9 @@ User=tfg-fo
 Group=tfg-fo
 WorkingDirectory=/srv/tfg/fo
 Environment=HOME=/srv/tfg/fo
-ExecStart=/srv/tfg/venv/bin/python -m tfg.lod1_front_office.limites --carpeta /srv/tfg/fo/limites cortacircuitos --diario /srv/tfg/bo/libro_carteras/resultados/diario_agentes_1_n.csv
+# Umbrales calibrados el 27/12/2026 con «cortacircuitos --historico 2023-01-01» (regla del §9 del plan: los de partida
+# saltaban 63 veces al año; estos dan unos 2 al año por regla). Anotados en el §11 del plan.
+ExecStart=/srv/tfg/venv/bin/python -m tfg.lod1_front_office.limites --carpeta /srv/tfg/fo/limites cortacircuitos --diario /srv/tfg/bo/libro_carteras/resultados/diario_agentes_1_n.csv --perdida-diaria 0.078 --semanal 0.114 --mensual 0.137 --desde-maximo 0.14
 TimeoutStartSec=5min
 ReadWritePaths=/srv/tfg/fo
 ReadOnlyPaths=/srv/tfg/repo /srv/tfg/venv /srv/tfg/bo/libro_carteras

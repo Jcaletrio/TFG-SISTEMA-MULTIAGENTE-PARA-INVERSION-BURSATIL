@@ -158,7 +158,7 @@ Todo corre en una sola VM, con un usuario de Linux por oficina, y la VM solo est
 | tfg-bo | Es el único usuario de oficina que puede pedir tokens a la identidad de la VM; lee `tr-sesion`; pytr solo está en su entorno | iptables sobre 169.254.169.254 (`tfg-imds`) y permisos de `venv-bo` |
 | tfg-tg (Telegram) | Lee las recomendaciones, el estado sin secretos, la parada y la cabeza de la LoD3; escribe solo en `intercambio/telegram/`; no puede leer nada en sombra | ACL (la matriz lo prueba) y la regla R2: no importa nada del paquete |
 | root | Secretos de cada arranque, rutina, diario desde el portátil, copia de seguridad y gasto de Azure; cada unidad de root, endurecida y con las capacidades justas | Código sellado; cada uso de sudo humano queda en `auth.log` |
-| Identidad de la VM en Azure | Leer 4 secretos (`anthropic-api-key`, `telegram-token`, `telegram-chat`, `tr-sesion`), escribir en `respaldo` y `obsidian`, leer `diario` y el coste del grupo | RBAC de Azure con alcance de secreto, de contenedor y de grupo (`crear_recursos.sh`) |
+| Identidad de la VM en Azure | Leer 5 secretos (`anthropic-api-key`, `fred-api-key`, `telegram-token`, `telegram-chat`, `tr-sesion`), escribir en `respaldo` y `obsidian`, leer `diario` y el coste del grupo | RBAC de Azure con alcance de secreto, de contenedor y de grupo (`crear_recursos.sh`) |
 | Conector de Trade Republic | Solo lectura | Las tres capas de `tr_lectura.py` y su prueba de diseño |
 | n8n | Se conserva con sus permisos de lectura (diario, parada, recomendaciones, cabeza de la LoD3); no arranca nada ni tiene sudo | ACL; su antiguo permiso de sudo se borra al instalar |
 | tfg-mo, tfg-lod2 y tfg-lod3 | Cada uno escribe solo en su carpeta; la auditoría lo lee todo | ACL |
@@ -343,6 +343,7 @@ El script los crea con el valor «pendiente» para que ningún secreto pase por 
 | Secreto | Valor | Punto |
 | --- | --- | --- |
 | `anthropic-api-key` | La clave del espacio de trabajo `sistema2-tfg` | 3 |
+| `fred-api-key` | La clave gratuita de FRED (datos macro de los agentes; opcional: si falta, los agentes siguen sin datos macro). Añadido el 27/12 | 3 |
 | `telegram-token`, `telegram-chat` | El token de tu bot y el identificador de tu chat | 6 |
 | `tr-telefono`, `tr-pin` | Tu teléfono (+34…) y tu PIN de Trade Republic | 1 |
 | `tr-sesion` | No se escribe a mano: lo guarda `renovar_sesion.ps1` | 1 |
@@ -609,6 +610,17 @@ Márcala a medida que avances. Lo del 24 al 27/12 tiene que estar hecho antes de
 - [x] Copia de seguridad: blobs en `respaldo` y `obsidian`; `copiar_obsidian.ps1` baja las notas en solo lectura (punto 6)
 - [x] Diario: una decisión de prueba con `portatil/diario.py`, subida y traída por la VM
 - [x] `la-tfg2-apagar` activada otra vez
+
+**27/12: congelación (prompt 4)**
+
+- [x] `tesoreria_btc.csv` en `/srv/tfg/fo/datos/` con las compras de bitcoin de Metaplanet de 2026, sacadas de sus avisos oficiales (Javier lo revisa)
+- [x] `limites.py cortacircuitos --historico 2023-01-01` y umbrales fijados en `tfg-fo-limites.service` (§9 del plan)
+- [x] Instantánea de la amplitud de tradermonty con su SHA-256; `modelos_referencia.py calibrar`; `potencia.py` con tres persistencias y tabla del §6; `calendario_macro.py congelar`
+- [x] Libro con libro largo, `backtesting_var.py`, `validacion_lod2.py` (dictamen y sello) e `inventario_modelos.py fichas` (30 modelos)
+- [x] Entorno del Back Office con las mismas versiones fijadas que el común (`requirements.txt`)
+- [x] Clave gratuita de FRED en Key Vault (`fred-api-key`) y comprobada en la VM (IPC, tipo de la Fed y bono a 10 años llegan a los agentes; la clave no aparece en la salida); StockTwits y Reddit, anotados como limitación (bloquean Azure)
+- [ ] Horquillas con la bolsa abierta: Tokio la noche del 27 al 28/12 y Nueva York la tarde del 28/12, con temporizadores de un solo uso en la VM (`systemctl list-timers 'horquilla-*'`). La VM sigue encendida y `la-tfg2-apagar` desactivada hasta terminar las pruebas de la noche del 28/12
+- [ ] 31/12: `costes_liquidez.py estimar --hasta 2026-12-31`, con los cierres del 30/12 (tabla de costes con su SHA-256)
 
 **Del 28 al 31/12: prueba en vivo**
 

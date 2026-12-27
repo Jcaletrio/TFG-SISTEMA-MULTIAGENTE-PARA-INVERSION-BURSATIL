@@ -39,6 +39,11 @@ Unidad de inferencia: la media diaria, entre valores, de las diferencias emparej
 p de H1, H2 y H4: el estadístico de Diebold-Mariano se compara con su distribución sin efecto en ventanas
 históricas de 19 sesiones (potencia.py, nula_calibrada.json, congelada con el plan), porque con la t de
 Student rechaza de más; se informa también el p nominal.
+IC 95 % de H1, H2 y H4: media ± valor crítico calibrado al 5 % × error típico HAC de Diebold-Mariano
+(estadistica.ic_calibrado), coherente con el p calibrado: excluye el cero si y solo si se rechaza al 5 % sin Holm. El
+del bootstrap estacionario se informa como robustez (revisión por pares, 27/12/2026).
+Sensibilidad sin decisiones fallidas (m-6, fuera de Holm, sensibilidad_sin_fallidas.csv): H1a, H1b y H4 sin los
+pares (valor, día) en que el PM o la otra fuente no dio un rating legible y valió −1,5 (etiquetado.SIN_DECISION).
 Menos de 15 sesiones con resultado → descriptiva (fuera de Holm). H4 con menos de 30 decisiones
 humanas → descriptiva. Si no se rechaza, «no concluyente», nunca «no hay efecto».
 
@@ -77,13 +82,43 @@ ALFA = 0.05
 SMA, ARIMA, LOGIT = F_SMA, F_ARIMA, F_LOGIT
 
 
-def diferencias_recompensa(senales: pd.DataFrame, a: str, b: str) -> tuple[pd.Series, int]:
-    """Media diaria entre valores de recompensa(a) − recompensa(b), emparejadas por valor y fecha."""
+def diferencias_recompensa(senales: pd.DataFrame, a: str, b: str,
+                           sin_fallidas: bool = False) -> tuple[pd.Series, int]:
+    """Media diaria entre valores de recompensa(a) − recompensa(b), emparejadas por valor y fecha. Con
+    sin_fallidas, sin los pares en que a o b no dio un rating legible (valió −1,5; sensibilidad m-6)."""
     piv = senales.pivot_table(index=["valor", "fecha"], columns="fuente", values="recompensa")
     if a not in piv or b not in piv:
         return pd.Series(dtype=float), 0
-    y = piv.dropna(subset=[a, b]).reset_index()
+    y = piv.dropna(subset=[a, b])
+    if sin_fallidas:
+        leg = (senales.assign(legible=senales["clase"].isin(et.CLASES))
+               .pivot_table(index=["valor", "fecha"], columns="fuente", values="legible", aggfunc="max"))
+        ok = leg.reindex(y.index)[[a, b]].fillna(False).astype(bool).all(axis=1)
+        y = y[ok]
+    y = y.reset_index()
     return (y[a] - y[b]).groupby(y["fecha"]).mean().sort_index(), len(y)
+
+
+def critico(nula: dict | None, clave: str, alfa: float = ALFA) -> float:
+    """Valor crítico de |t| al nivel alfa de la nula calibrada (potencia.py); NaN si no está."""
+    if not nula or clave not in nula or "criticos" not in nula[clave]:
+        return np.nan
+    c = nula[clave]["criticos"]
+    v = c.get(str(alfa), c.get(alfa))
+    return float(v) if v is not None else np.nan
+
+
+def calibrar(r: dict, d, h: int, nula: dict | None, clave: str, nominal_si_falta: bool = False) -> dict:
+    """Pasa el resultado de contraste_dm al p calibrado y al IC calibrado; guarda el p nominal y el IC del bootstrap
+    como robustez. Sin nula calibrada, quedan los nominales; con nula pero sin esa clave, p NaN (como hasta ahora),
+    salvo con nominal_si_falta (H1c)."""
+    r["p_nominal"], r["ic_bootstrap"] = r["p"], r["ic"]
+    if nula and clave in nula:
+        r["p"] = p_calibrado(r["est"], nula, clave)
+        r["ic"] = es.ic_calibrado(d, h, critico(nula, clave))
+    elif nula and not nominal_si_falta:
+        r["p"] = np.nan
+    return r
 
 
 def p_calibrado(est: float, nula: dict | None, clave: str) -> float:
@@ -175,6 +210,22 @@ def contraste_h6(r_h: pd.Series, r_a: pd.Series, rng, n: int) -> dict:
 
 # ---------------------------------------------------------------------------
 
+def sensibilidad_sin_fallidas(sen: pd.DataFrame, nula: dict | None, rng) -> pd.DataFrame:
+    """m-6: H1a, H1b y H4 sin las decisiones fallidas (−1,5) de una u otra fuente, con el p y el IC calibrados."""
+    filas = []
+    for hid, a, b, nombre in (("H1a", F_AGENTES, SMA, "PM − SMA 10/20"), ("H1b", F_AGENTES, ARIMA, "PM − ARIMA(5,1,0)"),
+                              ("H4", F_HUMANO, F_AGENTES, "Humano − PM")):
+        d_todo, n_todo = diferencias_recompensa(sen, a, b)
+        d, n = diferencias_recompensa(sen, a, b, sin_fallidas=True)
+        clave = _clave_h4(nula, n) if hid == "H4" else hid
+        r = calibrar(contraste_dm(d, H_RECOMPENSA, rng), d, H_RECOMPENSA, nula, clave)
+        filas.append({"": hid, "Comparación": nombre, "n": n, "Pares quitados": n_todo - n, "Sesiones": r["sesiones"],
+                      "Efecto": f"{r['efecto']:+.4f}" if np.isfinite(r["efecto"]) else "-",
+                      "IC 95 %": f"[{r['ic'][0]:+.4f}, {r['ic'][1]:+.4f}]" if np.isfinite(r["ic"][0]) else "-",
+                      "p": f"{r['p']:.4f}" if np.isfinite(r["p"]) else "-"})
+    return pd.DataFrame(filas)
+
+
 def principal(args) -> None:
     import json
     rng = np.random.default_rng(args.semilla)
@@ -193,14 +244,12 @@ def principal(args) -> None:
             if ref not in set(sen["fuente"]):
                 print(f"  aviso: {ref} no está en las señales: ejecuta referencias_finsaber.py vivo con --referencias")
             d, n = diferencias_recompensa(sen, F_AGENTES, ref)
-            r = contraste_dm(d, H_RECOMPENSA, rng)
-            r["p_nominal"], r["p"] = r["p"], p_calibrado(r["est"], nula, hid) if nula else r["p"]
+            r = calibrar(contraste_dm(d, H_RECOMPENSA, rng), d, H_RECOMPENSA, nula, hid)
             filas.append({"id": hid, "Hipótesis": nombre, "n": n, **r,
                           "desc": None if r["sesiones"] >= MIN_SESIONES else f"{r['sesiones']} sesiones con resultado"})
         complementos += complementos_h1(sen)
         d, n = diferencias_recompensa(sen, F_HUMANO, F_AGENTES)
-        r = contraste_dm(d, H_RECOMPENSA, rng)
-        r["p_nominal"], r["p"] = r["p"], p_calibrado(r["est"], nula, _clave_h4(nula, n)) if nula else r["p"]
+        r = calibrar(contraste_dm(d, H_RECOMPENSA, rng), d, H_RECOMPENSA, nula, _clave_h4(nula, n))
         desc = None
         if n < MIN_HUMANAS:
             desc = f"{n} decisiones humanas, menos de {MIN_HUMANAS}"
@@ -217,8 +266,7 @@ def principal(args) -> None:
             r_ag = retorno_realizado(libro[AGENTES])
             r_ag = r_ag[(r_ag.index >= pd.Timestamp(args.inicio)) & (r_ag.index <= pd.Timestamp(args.fin))]   # el periodo
             d = (r_ag - ref.reindex(r_ag.index)).dropna()
-            r = contraste_dm(d, 1, rng)
-            r["p_nominal"], r["p"] = r["p"], p_calibrado(r["est"], nula, "H2") if nula else r["p"]
+            r = calibrar(contraste_dm(d, 1, rng), d, 1, nula, "H2")
             filas.append({"id": "H2", "Hipótesis": "Agentes 1/N − 1/N comprar y mantener (rentabilidad diaria, EUR)",
                           "n": len(d), **r, "desc": None if r["sesiones"] >= MIN_SESIONES else f"{r['sesiones']} sesiones"})
             ref_p = ref.reindex(r_ag.index).dropna()
@@ -253,6 +301,8 @@ def principal(args) -> None:
     tabla = pd.DataFrame([{"": f["id"], "Comparación": f["Hipótesis"], "n": f["n"], "Sesiones": f["sesiones"],
                            "Efecto": f"{f['efecto']:+.4f}" if np.isfinite(f["efecto"]) else "-",
                            "IC 95 %": f"[{f['ic'][0]:+.4f}, {f['ic'][1]:+.4f}]" if np.isfinite(f["ic"][0]) else "-",
+                           "IC bootstrap (robustez)": (f"[{f['ic_bootstrap'][0]:+.4f}, {f['ic_bootstrap'][1]:+.4f}]"
+                                                       if "ic_bootstrap" in f and np.isfinite(f["ic_bootstrap"][0]) else "-"),
                            "p nominal": f"{f['p_nominal']:.4f}" if np.isfinite(f.get("p_nominal", np.nan)) else "-",
                            "p": f"{f['p']:.4f}" if np.isfinite(f["p"]) else "-",
                            "p Holm": f"{f['p_holm']:.4f}" if np.isfinite(f["p_holm"]) else "-",
@@ -264,7 +314,9 @@ def principal(args) -> None:
          f"Holm al {ALFA:.0%} sobre las hipótesis contrastables; las descriptivas quedan fuera de la corrección.\n",
          _tabla_md(tabla),
          "\nEfecto: H1a, H1b y H4 en puntos de recompensa de Trading-R1 por decisión (media diaria entre valores); "
-         "H2 en rentabilidad diaria; H3 es la kappa. IC por bootstrap estacionario (H1, H2, H4); H3 no lleva IC: "
+         "H2 en rentabilidad diaria; H3 es la kappa. IC 95 % de H1, H2 y H4: efecto ± valor crítico calibrado × error "
+         "típico HAC, coherente con el p calibrado (sin nula calibrada, el del bootstrap); el del bootstrap estacionario "
+         "va como robustez. H3 no lleva IC: "
          "su p sale de la permutación de valores. " + (
              f"Sin acuerdo propio de cada valor, la kappa de los emparejamientos cruzados queda entre "
              f"{nula_h3[0]:+.3f} y {nula_h3[1]:+.3f} (95 %). " if nula_h3 else "") + "Un resultado no significativo es no concluyente, no prueba de que no haya efecto."]
@@ -276,6 +328,12 @@ def principal(args) -> None:
               f"unilateral). McNemar: aciertos de dirección emparejados del PM y de la referencia (p bilateral exacta). "
               f"Ledoit-Wolf: diferencia de Sharpe anualizada con bootstrap studentizado (al menos 20 sesiones). Tipo libre "
               f"de riesgo: {origen_rf}."]
+    if sen is not None:
+        sens = sensibilidad_sin_fallidas(sen, nula, rng)
+        sens.to_csv(dir_ / "sensibilidad_sin_fallidas.csv", index=False)
+        L += ["\n## Sensibilidad sin decisiones fallidas (m-6, fuera de Holm)\n", _tabla_md(sens),
+              "\nLas mismas comparaciones sin los pares (valor, día) en que una de las dos fuentes no dio un rating "
+              "legible (−1,5). El contraste principal es el de arriba, que las cuenta."]
     (dir_ / "familia_principal.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     print(tabla.to_string(index=False))
     print(f"\nInforme en {dir_ / 'familia_principal.md'}")
@@ -300,8 +358,7 @@ def secundaria(args, sen, nula, rng, dir_: Path, rf: float) -> None:
                           "desc": None if h6["sesiones"] >= MIN_SESIONES else f"{h6['sesiones']} sesiones"})
     if sen is not None and LOGIT in set(sen["fuente"]):
         d, n = diferencias_recompensa(sen, F_AGENTES, LOGIT)
-        r = contraste_dm(d, H_RECOMPENSA, rng)
-        r["p_nominal"], r["p"] = r["p"], p_calibrado(r["est"], nula, "H1c") if nula and "H1c" in nula else r["p"]
+        r = calibrar(contraste_dm(d, H_RECOMPENSA, rng), d, H_RECOMPENSA, nula, "H1c", nominal_si_falta=True)
         filas.append({"id": "H1c", "Comparación": "PM − regresión logística (recompensa)", "n": n,
                       "Sesiones": r["sesiones"], "Efecto": r["efecto"], "ic": r["ic"], "p nominal": r["p_nominal"],
                       "p": r["p"], "desc": None if r["sesiones"] >= MIN_SESIONES else f"{r['sesiones']} sesiones con resultado"})

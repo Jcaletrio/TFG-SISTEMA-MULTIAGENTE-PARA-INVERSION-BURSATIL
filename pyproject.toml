@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "tfg-sistema-multiagente"
 version = "1.0.0"
 description = "Sistema multiagente en apoyo a la inversión bursátil: scripts del TFG organizados por oficinas y líneas de defensa"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.13"
 authors = [{ name = "Javier Caletrio Misas" }]
 dependencies = [
     "numpy>=1.26",

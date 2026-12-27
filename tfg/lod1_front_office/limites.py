@@ -204,7 +204,10 @@ def paso_cortacircuitos(args) -> None:
                 w_sn.iloc[i] = np.minimum(w.iloc[i], tope)
             else:
                 tope = None
-        out["Con cortacircuitos, sin nuevas entradas"] = r - ((w - w_sn) * rets.reindex(columns=w.columns).fillna(0.0)).sum(axis=1)
+        # Mismas fechas que r: en la calibración, rets conserva los días sin ningún precio que r quita, y la resta
+        # alinearía por la unión de fechas (una serie más larga, con huecos; pasó el 27/12/2026).
+        out["Con cortacircuitos, sin nuevas entradas"] = r - ((w - w_sn) * rets.reindex(index=r.index, columns=w.columns)
+                                                              .fillna(0.0)).sum(axis=1)
     pd.DataFrame(out).to_csv(carpeta / "rentabilidades_con_y_sin.csv")
     ev.to_csv(carpeta / "disparos.csv", index=False)
     tabla = pd.DataFrame([{"Cartera": k, **_metricas(v)} for k, v in out.items()])

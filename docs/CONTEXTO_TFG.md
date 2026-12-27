@@ -1,6 +1,6 @@
 # TFG «Sistema Multiagente en apoyo a la inversión bursátil» — contexto completo para continuar en Claude Code
 
-**Autor del TFG:** Javier Caletrio Misas · **Documento redactado el 23/12/2026 y actualizado el 25/12/2026 y el 26/12/2026** · **Versión del código descrita:** `TFG_sistema_multiagente.zip` del 25/12/2026, entregado con este documento (163 archivos; su SHA-256, en `SHA256SUMS.txt`, que va aparte porque este archivo está dentro del zip). **Desde el 26/12/2026** el código vive en el repositorio de GitHub `Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL` (rama `dev` para el trabajo; `main` recibe la versión buena al fusionar): los 163 archivos del zip, subidos carpeta a carpeta, más `.gitignore` (164), con los cambios de la sección 14.0 bis. Respecto al del 23/12 (105 archivos), añade las carpetas de infraestructura `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/`, quita `vm/`, cambia los modelos, el presupuesto y la rutina (sección 14.0) y trae dentro `CLAUDE.md` y `docs/` con todos los documentos para seguir en Claude Code. **Plan pre-registrado:** revisión 116 del 24/12/2026. **Guía de infraestructura:** Claude Doc «Sistema 2 (TFG): infraestructura, conexiones y operación».
+**Autor del TFG:** Javier Caletrio Misas · **Documento redactado el 23/12/2026 y actualizado el 25/12/2026, el 26/12/2026 y el 27/12/2026** · **Versión del código descrita:** `TFG_sistema_multiagente.zip` del 25/12/2026, entregado con este documento (163 archivos; su SHA-256, en `SHA256SUMS.txt`, que va aparte porque este archivo está dentro del zip). **Desde el 26/12/2026** el código vive en el repositorio de GitHub `Jcaletrio/TFG-SISTEMA-MULTIAGENTE-PARA-INVERSION-BURSATIL` (rama `dev` para el trabajo; `main` recibe la versión buena al fusionar): los 163 archivos del zip, subidos carpeta a carpeta, más `.gitignore` (164), con los cambios de la sección 14.0 bis; el 27/12, `analisis_final.py` (165) y los cambios de la sección 14.0 ter. Respecto al del 23/12 (105 archivos), añade las carpetas de infraestructura `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/`, quita `vm/`, cambia los modelos, el presupuesto y la rutina (sección 14.0) y trae dentro `CLAUDE.md` y `docs/` con todos los documentos para seguir en Claude Code. **Plan pre-registrado:** revisión 116 del 24/12/2026. **Guía de infraestructura:** Claude Doc «Sistema 2 (TFG): infraestructura, conexiones y operación».
 
 Este documento reúne todo lo que se ha hecho y decidido en la conversación de varios días con Claude (del 16 al 25 de diciembre de 2026) para que Claude Code pueda seguir el trabajo sin perder nada. A partir de aquí empieza el estudio real: la máquina virtual de Azure, la cuenta de Trade Republic en solo lectura, Obsidian y Telegram (sin n8n desde el 24/12), con las recomendaciones y las validaciones de verdad.
 
@@ -451,6 +451,8 @@ Las skills **no son fuentes académicas**: son software. Se citan en la metodolo
 |---|---|---|---|
 | Yahoo Finance (yfinance, https://github.com/ranaroussi/yfinance) | Precios OHLCV, divisas (EURUSD=X, EURJPY=X, EURCAD=X), índices, BTC-USD/BTC-JPY, consenso de analistas, estados de Metaplanet | `comun/precios.py`, casi todo | Copia nocturna con huella; instantánea única del 24/02/2027 para el análisis |
 | SEC EDGAR (APIs de data.sec.gov) | Fundamentales a fecha de presentación (US GAAP y NIIF de los 40-F) | Parche (`fundamentals_plus.py`, `sec_edgar`) | La SEC pide un `User-Agent` con nombre y correo reales (`SEC_EDGAR_USER_AGENT`) |
+| FRED (St. Louis Fed, https://fred.stlouisfed.org) | Datos macro (tipos, inflación, empleo, curva) para el analista de noticias | TradingAgents (`get_macro_indicators`) | Clave gratuita `fred-api-key` en Key Vault (opcional; desde el 27/12); la VM la pasa como `FRED_API_KEY` |
+| StockTwits y Reddit | Sentimiento de inversores particulares para el analista de sentimiento | TradingAgents | Bloquean las direcciones de Azure (403, 429/404): en la VM el sentimiento sale solo de los titulares de Yahoo (§13 del plan) |
 | Investing.com (pestaña «Técnico») | Resumen técnico diario, anotado a mano en `investing.csv` | H3, libro, `replica_investing.py` | Metodología opaca; la réplica usa los umbrales publicados de TradingView |
 | Consenso de Yahoo | Comparación exploratoria | `consenso_yahoo.py` | No guarda histórico: se captura cada día |
 | BCE, €STR (API del portal de datos) | Tipo libre de riesgo | `estr_bce.py` | Serie `EST.B.EU000A2X2A25.WT`, desde el 1/10/2019 |
@@ -578,7 +580,7 @@ Todas: `User=` de su oficina, `ProtectSystem=strict`, `ReadWritePaths` solo su c
 
 ### 7.6 Credenciales
 
-- **Key Vault** (RBAC, roles con alcance de un secreto): `anthropic-api-key`, `telegram-token`, `telegram-chat`, `tr-sesion` y la del almacenamiento. Se rellenan desde el portátil (`az keyvault secret set`), nunca desde Cloud Shell ni en un chat. Teléfono y PIN de Trade Republic: en Key Vault (`tr-telefono`, `tr-pin`), que solo lee el usuario de Javier desde su portátil al renovar la sesión; la identidad de la VM no puede leerlos y **nunca** están en la VM.
+- **Key Vault** (RBAC, roles con alcance de un secreto): `anthropic-api-key`, `fred-api-key` (opcional, desde el 27/12), `telegram-token`, `telegram-chat`, `tr-sesion` y la del almacenamiento. Se rellenan desde el portátil (`az keyvault secret set`), nunca desde Cloud Shell ni en un chat. Teléfono y PIN de Trade Republic: en Key Vault (`tr-telefono`, `tr-pin`), que solo lee el usuario de Javier desde su portátil al renovar la sesión; la identidad de la VM no puede leerlos y **nunca** están en la VM.
 - **En cada arranque**, `tfg-secretos.service` (root) lee con la identidad de la VM la clave de la API y el token de Telegram y los deja en `/run/tfg-secretos/` (memoria, 0600, root); systemd los pasa por `EnvironmentFile` solo a la unidad que los necesita (`fo.env` a los agentes, `lod2.env` a las herramientas de la LoD2, `tg.env` a Telegram). Nada se escribe en el disco; `instalar_vm.sh` avisa si encuentra una clave en `/etc/tfg/fo.env`.
 - **Sesión de Trade Republic:** `tr-sesion` en Key Vault; solo `tfg-bo` puede pedirla (`tfg-imds.service` restringe la identidad de la VM a root y `tfg-bo`). La renueva el humano cada día desde el portátil (`trade_republic/renovar_sesion.ps1`, login web con confirmación en la app); la VM la vigila por la caducidad del JWT y avisa al empezar cada ventana.
 - Los agentes no tienen herramientas para leer archivos ni ejecutar órdenes: la clave va en el entorno del proceso de TradingAgents, nunca en su contexto.
@@ -929,7 +931,7 @@ La auditoría no repite la validación: comprueba que la primera y la segunda l�
 
 ---
 
-## 11. Carpetas y scripts, uno a uno (los 164 archivos)
+## 11. Carpetas y scripts, uno a uno (los 165 archivos)
 
 Todos los scripts de Python se ejecutan como paquete (`python -m tfg.…`, `python -m api_key.…`, etc.) y empiezan con la cabecera estándar: **Oficina · Línea · Propietario · Cuándo corre · Lee · Escribe**. Abajo, para cada archivo: qué es, cuándo corre, qué lee y escribe, sus subcomandos y las decisiones de diseño que no se ven a primera vista. Las rutas de la VM son las de `/srv/tfg`.
 
@@ -1007,10 +1009,10 @@ No hay Python ejecutable en `agentes/` (regla R6).
 - **`motor_riesgo.py`** (1.601 líneas) — Los cuatro planos de cada cartera del libro (sección 8). Subcomandos `diario` (cada noche, en sombra: `motor_riesgo/sombra/<fecha>.md/.json`, `registro.csv`) y `periodo` (al cerrar cada periodo: `motor_riesgo/periodo/`). Funciones que usan otros: `medir_cartera` (también para la cartera real) y `riesgo_libro` (riesgo previsto por fila con cinco métodos). Lee el sello y avisa si no coincide.
 - **`backtesting_var.py`** — Backtesting del VaR y del ES de todas las carteras del libro (sección 8.5). Día 1 de cada mes (06:30), al cerrar el periodo y antes de cada sello. Escribe `backtesting_var/resultados/`.
 - **`alerta_cartera_real.py`** — Riesgo diario de la cartera real (de `tr_lectura`) y de la híbrida con `medir_cartera`; registro de VaR/ES previstos y P&L hipotético y real; backtesting; alertas. En sombra: no imprime nada hasta `--sombra-hasta` (o `--mostrar`). Nunca llega a los agentes.
-- **`costes_liquidez.py`** — `horquilla` (capturas de la horquilla cotizada del 22 al 24/12 con la bolsa abierta), `estimar` (250 sesiones hasta el 31/12: volumen en euros, Amihud, Roll, Corwin-Schultz, Abdi-Ranaldo, impacto por raíz cuadrada; coste de ida = mitad del diferencial + impacto; tramos líquido < 0,10 %, medio, ilíquido > 0,30 %; tabla congelada con SHA-256) y `sensibilidad` (febrero: H2 con coste por valor ×1 y ×2). Los estimadores de precios diarios fallan cuando la volatilidad supera con creces al diferencial (NVIDIA o AMD; prueba A31), por eso manda la horquilla cotizada.
+- **`costes_liquidez.py`** — `horquilla` (capturas de la horquilla cotizada con la bolsa abierta, el 28/12/2026 en Nueva York y en Tokio; desde el 27/12 solo guarda los valores con su bolsa en sesión), `estimar` (250 sesiones hasta el 31/12: volumen en euros, Amihud, Roll, Corwin-Schultz, Abdi-Ranaldo, impacto por raíz cuadrada; coste de ida = mitad del diferencial + impacto; tramos líquido < 0,10 %, medio, ilíquido > 0,30 %; tabla congelada con SHA-256) y `sensibilidad` (febrero: H2 con coste por valor ×1 y ×2). Los estimadores de precios diarios fallan cuando la volatilidad supera con creces al diferencial (NVIDIA o AMD; prueba A31), por eso manda la horquilla cotizada.
 - **`atribucion_factores.py`** — `senal` (etiqueta bruta, relativa y residual; timing frente a selección; H10) y `cartera` (descomposición diaria de cada cartera del libro en rf, mercado, estilos, divisa, selección y costes, con betas de las 252 sesiones previas, enlace de Cariño, CAPM/Fama-French con alfa Newey-West, inclinaciones de estilo). Con menos de 120 sesiones solo beta de mercado; con menos de 20, β = 1.
 
-### 11.7 `tfg/lod2_validacion/` — Validación independiente, segunda línea, usuario `tfg-lod2` (28 archivos)
+### 11.7 `tfg/lod2_validacion/` — Validación independiente, segunda línea, usuario `tfg-lod2` (29 archivos)
 
 `__init__.py` en la carpeta y en cada subcarpeta (5 archivos vacíos).
 
@@ -1023,6 +1025,7 @@ No hay Python ejecutable en `agentes/` (regla R6).
 
 - **`potencia.py`** — MDE y tamaño real de H1a/H1b/H1c, H2, H3 y H4 sobre ventanas reales de 19 sesiones con el congelado de los modelos de referencia (sección 9.4). Escribe `potencia/` y `nula_calibrada.json`. **Pendiente con precios reales antes del 27/12.**
 - **`contrastes_principales.py`** — Familia principal (H1a, H1b, H2, H3, H4 con Holm al 5 %) y secundaria (H1c y H6 calculadas aquí; H5, H9 y H10 por `--p-secundarias`), complementos y reglas mínimas. Lee `senales_puntuadas.csv`, el libro e `investing.csv`. 24/02/2027.
+- **`analisis_final.py`** (27/12) — El análisis final con una sola orden (revisión por pares): comprueba el sello y encadena `referencias_finsaber vivo`, `contrastes_principales`, `rendimiento_fuentes`, `humano_en_el_bucle` y `adecuacion_modelos --momento final` con las rutas de la VM; se para en el primer paso que falla (salvo `--seguir`) y escribe en `lod2/analisis_final/<fecha>/` el registro de cada paso, `manifiesto.json` (huella de cada entrada y de cada salida) y `manifiesto.sha256`. Imprime la huella del manifiesto, que se guarda antes de redactar. 24/02/2027 (y 3/03).
 - **`referencias_finsaber.py`** — `historico` (FINSABER 2008–2025 por régimen anual) y `vivo` (tabla única `senales_puntuadas.csv`; carteras del libro; H8; exporta `referencias_externas.csv` para el concurso). ANT y QNC no entran en el histórico.
 - **`rendimiento_fuentes.py`** (671 líneas) — Informe de rendimiento de todas las fuentes y carteras con una sola forma de medir (sección 9.5). En sombra hasta `--sombra-hasta`. 24/02 (y 3/03 para las etiquetas a 21 sesiones).
 - **`escalera_referencias.py`** — `escalera` (recompensa media con IC del PM, de cada modelo, azar exacto y PM barajado) y `comparar` (vivo frente a recalculado).
@@ -1119,7 +1122,7 @@ git rev-parse HEAD                                    # anotar en el plan (§1)
 
 1. **Apagar el Sistema 1** (Logic Apps desactivadas, VM desasignada o grupo de recursos borrado).
 2. **Azure** con la cuenta personal de Javier: tarjeta y paso a pago por uso el primer día (la cuenta gratuita se desactiva a los 30 días). En Cloud Shell, `maquina_virtual/azure/crear_recursos.sh` crea en unos 15 minutos el grupo `rg-tfg-sistema2` (Spain Central): VM Standard_B2ls_v2 con Ubuntu 24.04, disco StandardSSD de 32 GiB, IP Standard estática, identidad del sistema, Key Vault con RBAC (secretos con «pendiente» para que existan los alcances), almacenamiento con contenedores `respaldo`, `obsidian` y `diario` y versiones a 90 días, diagnóstico de Key Vault, las cinco Logic Apps, el rol propio y el presupuesto de 12 €.
-3. **Secretos** desde el portátil (`az keyvault secret set`): `anthropic-api-key`, `telegram-token`, `telegram-chat`, `tr-sesion` (con `trade_republic/renovar_sesion.ps1`).
+3. **Secretos** desde el portátil (`az keyvault secret set`): `anthropic-api-key`, `fred-api-key`, `telegram-token`, `telegram-chat`, `tr-sesion` (con `trade_republic/renovar_sesion.ps1`).
 4. **Anthropic** (console.anthropic.com, cuenta personal): 40 $ de crédito, recarga automática de 20 $ por debajo de 10 $, espacio de trabajo `sistema2-tfg` con límite de 35 $ al mes y clave `vm-tfg2` en ese espacio.
 5. **Telegram:** bot con @BotFather; `python -m n8n_telegram.chat_telegram` da el identificador del chat.
 6. **En la VM**, con `la-tfg2-apagar` desactivada mientras se instala: TradingAgents con el parche (12.1), `sudo maquina_virtual/instalar_vm.sh …`, `/etc/tfg/vm.env`, `bo.env` y `fo.env`, `instalar_vm.sh --comprobar` (87 de 87), `python -m api_key.comprobar_clave --llamada`, `tr_lectura comprobar` («control eficaz en diseño») y una rutina de prueba a mano (PDF en el móvil). Después, `la-tfg2-apagar` activada otra vez.
@@ -1153,14 +1156,22 @@ Con la VM encendida a mano desde las 21:45 y `la-tfg2-apagar` desactivada esas n
 
 ### 12.7 Cierre del periodo (como `tfg-lod2`, 24/02/2027)
 
+Desde el 27/12/2026, con una sola orden, que comprueba antes el sello y guarda un manifiesto con la huella de cada entrada y salida:
+
+```bash
+python -m tfg.lod2_validacion.hipotesis.analisis_final --p-secundarias H5=…,H9=…,H10=… [--csv <instantánea de precios>]
+```
+
+Lo que encadena, paso a paso (en `referencias_finsaber`, `--carpeta` y `--estr` van **antes** de `vivo`: son del script, no del subcomando; la orden de abajo los ponía detrás y habría fallado, visto el 27/12):
+
 ```bash
 D=/srv/tfg/intercambio/diario; B=/srv/tfg/bo; F=/srv/tfg/fo; L=/srv/tfg/lod2
-python -m tfg.lod2_validacion.hipotesis.referencias_finsaber vivo --carpeta $L/referencias_finsaber \
+python -m tfg.lod2_validacion.hipotesis.referencias_finsaber --carpeta $L/referencias_finsaber --estr $B/estr/estr.csv vivo \
     --logs $F/.tradingagents/logs --humano $D/diario_decisiones.csv --referencias $F/modelos_referencia/referencias_5niveles_vivo.csv \
-    --investing $D/investing.csv --consenso $B/consenso_yahoo/consenso.csv --carteras $B/libro_carteras/resultados --estr $B/estr/estr.csv
+    --investing $D/investing.csv --consenso $B/consenso_yahoo/consenso.csv --carteras $B/libro_carteras/resultados
 python -m tfg.lod2_validacion.hipotesis.contrastes_principales --senales $L/referencias_finsaber/vivo/senales_puntuadas.csv \
     --carteras $B/libro_carteras/resultados --investing $D/investing.csv --estr $B/estr/estr.csv --carpeta $L/contrastes_principales \
-    --p-secundarias H5=…,H9=…,H10=…
+    --nula $L/potencia/nula_calibrada.json --p-secundarias H5=…,H9=…,H10=…
 python -m tfg.lod2_validacion.hipotesis.rendimiento_fuentes --senales $L/referencias_finsaber/vivo/senales_puntuadas.csv \
     --carteras $B/libro_carteras/resultados --fichas $B/registro_tesis/fichas.csv --estr $B/estr/estr.csv --carpeta $L/rendimiento_fuentes
 python -m tfg.lod2_validacion.agentes.humano_en_el_bucle --humano $D/diario_decisiones.csv \
@@ -1170,7 +1181,7 @@ python -m tfg.lod2_validacion.agentes.humano_en_el_bucle --humano $D/diario_deci
 python -m tfg.lod2_validacion.gobierno.adecuacion_modelos --momento final --lod2 /srv/tfg/lod2 --bo /srv/tfg/bo --mo /srv/tfg/mo
 ```
 
-La VM está apagada fuera de sus ventanas: el cierre se hace con la VM encendida a mano (y `la-tfg2-apagar` desactivada ese día). Más los exploratorios del apartado 9.5 y el informe final de la LoD3. La revisión por pares recomienda encadenar el análisis final en **una sola orden** y guardar su salida con su huella antes de redactar (sección 14).
+La VM está apagada fuera de sus ventanas: el cierre se hace con la VM encendida a mano (y `la-tfg2-apagar` desactivada ese día). Más los exploratorios del apartado 9.5 y el informe final de la LoD3. La revisión por pares recomendaba encadenar el análisis final en **una sola orden** y guardar su salida con su huella antes de redactar: es `analisis_final.py` (sección 14.0 ter).
 
 ## 13. Calendario y pasos que quedan, en orden
 
@@ -1178,20 +1189,20 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 
 ### Del 24 al 26/12: cuentas y dinero
 
-- [ ] Apagar el Sistema 1.
-- [ ] Azure: cuenta personal con tarjeta y pago por uso.
-- [ ] Anthropic: 40 $ de crédito, recarga automática, espacio `sistema2-tfg` con límite de 35 $ y clave `vm-tfg2`.
-- [ ] Bot de Telegram creado y probado.
-- [ ] Portátil: Python 3.12, CLI de Azure, entorno con pytr comprobado por su hash.
-- [ ] `costes_liquidez.py horquilla` con la bolsa abierta (el 24/12 Nueva York cierra a las 19:00 de Madrid); si no, la mediana de Corwin-Schultz y Abdi-Ranaldo, marcada como sesgada.
+- [x] Apagar el Sistema 1 (26/12: Azure del CEU, Docker, sesión de Trade Republic y `.pytr` borrados).
+- [x] Azure: cuenta personal con tarjeta y pago por uso.
+- [x] Anthropic: 40 $ de crédito, recarga automática, espacio `sistema2-tfg` con límite de 35 $ y clave `vm-tfg2` (creada el 27/12, caduca en un año).
+- [x] Bot de Telegram creado y probado («TFG SISTEMA MULTIAGENTE»).
+- [x] Portátil: Python 3.12, CLI de Azure, entorno con pytr comprobado por su hash.
+- [ ] `costes_liquidez.py horquilla` con la bolsa abierta: **el 28/12** (sesión de Nueva York) y en una sesión de Tokio para Metaplanet, porque la VM que las captura se montó el 27/12 (decisión de Javier, sin desviación: el plan no estaba sellado); después, `costes_liquidez.py estimar --hasta 2026-12-31`.
 
 ### 27/12: montaje y congelación
 
-- [ ] `crear_recursos.sh`, secretos, `instalar_vm.sh`, `--comprobar` (87/87), `comprobar_clave --llamada`, `tr_lectura comprobar`, rutina de prueba con PDF en el móvil, copia de seguridad y diario de prueba (12.2).
-- [ ] TradingAgents con el parche: 1.447 pruebas y commit anotado.
-- [ ] Una ejecución de prueba: en el registro de llamadas, `claude-sonnet-5-5` y `claude-haiku-5-5`, esfuerzo low, ninguna temperatura; **coste por análisis medido**.
-- [ ] `tesoreria_btc.csv`; `limites.py cortacircuitos --historico 2023-01-01`; instantánea de la amplitud de tradermonty; `modelos_referencia.py calibrar`; `potencia.py` y su tabla del §6; `costes_liquidez.py estimar --hasta 2026-12-31`; `calendario_macro.py congelar`; libro con libro largo, `backtesting_var.py` y `validacion_lod2.py` → dictamen y sello; `inventario_modelos.py fichas`.
-- [ ] Decidir los puntos abiertos de la revisión por pares (14.2).
+- [x] `crear_recursos.sh`, secretos, `instalar_vm.sh`, `--comprobar` (87/87), `comprobar_clave --llamada`, `tr_lectura comprobar`, rutina de prueba con PDF en el móvil, copia de seguridad y diario de prueba (12.2).
+- [x] TradingAgents con el parche: 1.447 pruebas y commit anotado.
+- [x] Una ejecución de prueba: en el registro de llamadas, `claude-sonnet-5-5` y `claude-haiku-5-5`, esfuerzo low, ninguna temperatura; **coste por análisis medido**.
+- [x] `tesoreria_btc.csv`; `limites.py cortacircuitos --historico 2023-01-01` (umbrales fijados, §9 y §11 del plan); instantánea de la amplitud de tradermonty; `modelos_referencia.py calibrar`; `potencia.py` y su tabla del §6 (tres persistencias, I-5); `calendario_macro.py congelar`; libro con libro largo, `backtesting_var.py` y `validacion_lod2.py` → dictamen y sello; `inventario_modelos.py fichas`. `costes_liquidez.py estimar`, tras las horquillas del 28/12.
+- [x] Decidir los puntos abiertos de la revisión por pares (14.2): Javier aceptó las recomendaciones el 27/12.
 
 ### Del 28 al 31/12: prueba en vivo
 
@@ -1207,7 +1218,7 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 
 ### 31/12/2026 — Sellado
 
-- [ ] Exportar el plan a PDF; zip del código; SHA-256 de ambos y del commit de TradingAgents; enviarlo **al tutor** y registrar el PDF y su huella con fecha pública (OSF Registries, embargado, u OpenTimestamps) — I-7.
+- [ ] Exportar el plan a PDF; zip del código; SHA-256 de ambos y del commit de TradingAgents; enviarlo **al tutor** y registrar el PDF y su huella con fecha pública en **OpenTimestamps** (elegido el 27/12) — I-7.
 - [ ] Anotar en el §1 la versión y los hashes, y la segunda lectura del plan si la hubo (I-8).
 
 ### Enero de 2027
@@ -1221,11 +1232,30 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 ### Febrero y marzo de 2027
 
 - [ ] 01/02: backtesting mensual (ventana de 09:00); informe de la LoD3 con la exportación de Telegram y el registro de Key Vault; publicar el último eslabón de enero; motor `periodo` (fin de la sombra).
-- [ ] 23/02: últimas etiquetas de EE. UU.; 24/02: de Japón. Con la VM encendida a mano: instantánea de precios con SHA-256; comprobar el sello; informe final de la LoD3; contrastes; exploratorios; **dictamen final**.
+- [ ] 23/02: últimas etiquetas de EE. UU.; 24/02: de Japón. Con la VM encendida a mano: instantánea de precios con SHA-256; informe final de la LoD3; `analisis_final.py` (sello, contrastes y **dictamen final**, con manifiesto); exploratorios.
 - [ ] 03–04/03: etiquetas a 21 sesiones (tres clases de `rendimiento_fuentes.py`).
 - [ ] Desde el 01/02, el día 1 de cada mes: backtesting con historia larga. Decidir después si se borra `rg-tfg-sistema2`.
 
 ## 14. Pendientes, incoherencias detectadas y preguntas abiertas
+
+### 14.0 ter Cambios del 27/12/2026 (prompts 3 y 4: montaje y congelación)
+
+Todos antes del sello y anotados en el §11 del plan:
+
+- **Montaje (prompt 3):** Azure en Spain Central (Europa Occidental no acepta suscripciones nuevas y en Europa del Norte Azure no subió la cuota de la familia Bsv2). Cuatro correcciones: `crear_recursos.sh` (dos fallos), `comprobar_clave.py` (la prueba de la temperatura) e `instalar_vm.sh` (escritura en Obsidian). Detalle en la guía de infraestructura (trampas 23 a 28).
+- **`tfg/lod1_front_office/limites.py`:** en la calibración histórica, las rentabilidades se alinean con las fechas de la cartera (la resta salía con un día de más y paraba la calibración).
+- **`maquina_virtual/systemd/tfg-fo-limites.service`:** los umbrales calibrados (7,8 %, 11,4 %, 13,7 % y 14 %; racha 2).
+- **`tfg/lod1_back_office/consenso_yahoo.py`:** fuera una comprobación antigua que rechazaba siempre `--fecha` (la captura de cada mañana fallaba y, sin `consenso.csv`, tampoco arrancaban el libro, el motor ni el backtesting) y columnas de fecha reconocidas con `pd.api.types` (con pandas 3, `np.issubdtype` fallaba con las de texto).
+- **`tfg/lod2_validacion/hipotesis/potencia.py`:** tres persistencias (I-5).
+- **`tfg/comun/estadistica.py`:** `ic_calibrado` (media ± valor crítico calibrado × error típico HAC); `dm_hac` da exactamente lo mismo que antes (comprobado bit a bit en 6.300 series).
+- **`tfg/lod2_validacion/hipotesis/contrastes_principales.py`:** IC calibrado como principal y el del bootstrap como robustez; sensibilidad sin decisiones fallidas (m-6).
+- **`tfg/lod2_validacion/hipotesis/analisis_final.py`** (nuevo): el análisis final con una sola orden y manifiesto con huellas.
+- **`tfg/lod2_middle_office/costes_liquidez.py`:** `horquilla` solo guarda los valores con su bolsa en sesión regular (Nueva York, 9:30–16:00; Tokio, 9:00–11:30 y 12:30–15:30): fuera de horario, Yahoo da cero o una cotización vieja que sesgaría la mediana, y las capturas del 28/12 se hacen en dos sesiones distintas.
+- **`tfg/lod2_validacion/riesgo_y_modelos/validacion_lod2.py`:** en el bloque C, sin `--csv`, el corte recibe el volumen hasta t (la caché de yfinance guarda solo el cierre). C01 fallaba sin que hubiera anticipación.
+- **FRED y redes sociales:** clave gratuita de FRED (`fred-api-key`, opcional) para los datos macro del analista de noticias; `maquina_virtual/secretos.py` la pasa a los agentes como `FRED_API_KEY` y, si falta, avisa sin tocar la clave de Claude (con `crear_recursos.sh`, `pruebas_maquina_virtual.py` y el LEEME). StockTwits y Reddit bloquean Azure: el analista de sentimiento usa solo los titulares de Yahoo y lo dice; limitación en el §13 del plan.
+- **Versiones:** `yfinance==1.9.0`, `pandas==3.0.5` en `requirements_tr.txt`, `requires-python` 3.12 e `instalar_vm.sh` con `requirements.txt` también en el entorno del Back Office.
+- **Plan:** §1 (OpenTimestamps y segunda lectura), §2 (I-1, I-2), §3 (reglas de las carteras), §4 (Investing), §6 (nulas, IC, m-4, I-6 y tabla de MDE), §9 (umbrales fijados), §10 (Investing, consenso y m-6), §11 (filas del 27/12) y §12 (horquillas el 28/12 y OpenTimestamps).
+- **Datos congelados en la VM:** `tesoreria_btc.csv` (tres compras de Metaplanet de 2026, de sus avisos oficiales), umbrales, amplitud de tradermonty, congelado de los modelos de referencia, nula calibrada, calendario macro, libro con libro largo, backtesting, inventario de 30 modelos y sello de la validación.
 
 ### 14.0 bis Cambios del 26/12/2026 (GitHub, Python 3.12 y prompt 1)
 
@@ -1271,29 +1301,29 @@ Tras los cambios pasan `prueba_estructura`, `pruebas_auditoria_lod3`, `pruebas_c
 
 ### 14.2 Revisión por pares del plan (21/12/2026): estado de cada punto
 
-| Punto | Propuesta | Estado a 23/12 |
+| Punto | Propuesta | Estado a 27/12 |
 |---|---|---|
-| I-1 | H1 dice «dirección» y «mejor» pero mide recompensa con prueba bilateral: reformular como «la recompensa media del PM no difiere de la de la referencia», con dirección como complemento | **Pendiente** (el §6 sigue diciendo «dirección»; los complementos ya existen) |
-| I-2 | H2 no está ajustada por riesgo: reformular la pregunta del §2 como «neta de costes» y dejar Sharpe, caída y ES como complementos | **Pendiente** en el texto del §2 (los complementos ya existen) |
-| I-3 | Escribir en el plan las reglas de Agentes 1/N e Híbrida (Buy y Overweight; reajuste semanal; vigencia de 7 días; solo ratings anteriores; tope 20 %; efectivo si no hay compras) | **Parcial**: el §3 describe el libro único, pero no la vigencia de 7 días, el tope del 20 % ni el efectivo |
-| I-4 | Fijar la hora de la rutina del PM y capturar Investing y Yahoo justo antes, hacia las 22:15 de Madrid | **Pendiente** (decisión de Javier). Hoy: Investing «antes del cierre europeo», consenso con ejemplo a las 17:15, PM después del cierre de Nueva York |
-| I-5 | Calibrar con persistencias del 60, 80 y 95 % y fijar el valor crítico más alto | **Pendiente** (se puede con `potencia.py --persistencia`) |
-| I-6 | Escala y emparejamiento del diario | **Hecho en buena parte**: escala del PM, rechazo de otras palabras, columnas `rating_pm`, `accion`, `motivo`. Falta escribir que un valor sin anotación ese día no entra en H4 |
-| I-7 | Sello independiente: al tutor y con fecha pública (OSF u OpenTimestamps) | **Parcial**: el §1 y el §12 dicen ya «al tutor»; falta el registro con fecha pública |
-| I-8 | Segunda lectura humana del plan antes del sellado | **Pendiente** |
+| I-1 | H1 dice «dirección» y «mejor» pero mide recompensa con prueba bilateral: reformular como «la recompensa media del PM no difiere de la de la referencia», con dirección como complemento | **Hecho (27/12)**: §2 y §6 dicen «no difiere» en recompensa; dirección como complemento |
+| I-2 | H2 no está ajustada por riesgo: reformular la pregunta del §2 como «neta de costes» y dejar Sharpe, caída y ES como complementos | **Hecho (27/12)**: §2 y §6, «rentabilidad neta de costes»; Sharpe, caída y ES como complementos |
+| I-3 | Escribir en el plan las reglas de Agentes 1/N e Híbrida (Buy y Overweight; reajuste semanal; vigencia de 7 días; solo ratings anteriores; tope 20 %; efectivo si no hay compras) | **Hecho (27/12)**: reglas escritas en el §3 |
+| I-4 | Fijar la hora de la rutina del PM y capturar Investing y Yahoo justo antes, hacia las 22:15 de Madrid | **Hecho (27/12)**: Investing entre las 22:00 y las 22:30, hacia las 22:15; el consenso, por la mañana, con la fecha de los agentes (limitación anotada en el §10) |
+| I-5 | Calibrar con persistencias del 60, 80 y 95 % y fijar el valor crítico más alto | **Hecho (27/12)**: `potencia.py` con 60, 80 y 95 %; se congela el valor crítico más alto (el del 95 % en todos los contrastes calibrados) |
+| I-6 | Escala y emparejamiento del diario | **Hecho (27/12)**: escrito en el §6 |
+| I-7 | Sello independiente: al tutor y con fecha pública (OSF u OpenTimestamps) | **Hecho (27/12)**: OpenTimestamps, además del correo al tutor (§1 y §12) |
+| I-8 | Segunda lectura humana del plan antes del sellado | **Decidido (27/12)**: segunda lectura del tutor; si no llega antes del 31/12, se anota como limitación |
 | m-1 | Actualizar «los 16 scripts» del §1 | Hecho |
 | m-2 | Unificar el recuento (200, 190 → 210 decisiones y 19 sesiones por mercado) | Hecho (23/12) |
 | m-3 | Nombrar la corrección de la familia secundaria | Hecho (Holm) |
-| m-4 | Holm solo sobre las hipótesis que llegan a contrastarse | Hecho en el código; falta una frase en el §6 |
+| m-4 | Holm solo sobre las hipótesis que llegan a contrastarse | **Hecho (27/12)**: frase en el §6 |
 | m-5 | Clases de las referencias binarias | Superado: ahora son de cinco niveles (H-17) |
-| m-6 | Sensibilidad sin días fallidos | **Pendiente** (recomendable) |
+| m-6 | Sensibilidad sin días fallidos | **Hecho (27/12)**: `contrastes_principales.py` escribe `sensibilidad_sin_fallidas.csv` (fuera de Holm); §10 del plan |
 | m-7 | La repetición nunca sustituye a la decisión oficial | Hecho (23/12, §7) |
-| m-8 | MDE y cifras de H3 con precios reales | **Pendiente** (27/12) |
-| m-9 | Fecha de la fila de umbrales del §11 | **Pendiente** (al calibrar) |
+| m-8 | MDE y cifras de H3 con precios reales | **Hecho (27/12)**: MDE y tamaño real con precios reales en el §6 |
+| m-9 | Fecha de la fila de umbrales del §11 | **Hecho (27/12)**: fila fechada en el §11 |
 | m-10 | Sesgo de selección del universo en el §13 | Hecho |
-| Recomendable | Intervalos coherentes con la prueba calibrada (efecto ± valor crítico calibrado × EE HAC) | **Pendiente**: hoy los IC salen del bootstrap estacionario |
-| Recomendable | `requirements.txt` con versiones exactas | Hecho para el entorno común salvo `yfinance` (≥ 0.2.40, sin versión exacta; visto el 26/12); el entorno de TradingAgents ya va fijado con `maquina_virtual/entorno/restricciones_ta.txt` (90 versiones). En `trade_republic/requirements_tr.txt`, pandas va como ≥ 2.2 (el común fija 3.0.5) |
-| Recomendable | Análisis final con una sola orden y su salida con huella | **Pendiente** |
+| Recomendable | Intervalos coherentes con la prueba calibrada (efecto ± valor crítico calibrado × EE HAC) | **Hecho (27/12)**: `estadistica.ic_calibrado`; en `contrastes_principales.py` es el IC principal de H1, H2 y H4, y el del bootstrap queda como robustez |
+| Recomendable | `requirements.txt` con versiones exactas | **Hecho (27/12)**: `yfinance==1.9.0`; `pandas==3.0.5` también en `requirements_tr.txt`; `requires-python` 3.12; `instalar_vm.sh` instala `requirements.txt` también en el entorno del Back Office (antes acababa con pandas 3.1.2, numpy 2.5.5 y scikit-learn 1.10.0) |
+| Recomendable | Análisis final con una sola orden y su salida con huella | **Hecho (27/12)**: `analisis_final.py` (sección 12.7) |
 | Opcional | Cobertura de Investing por valor junto a H3; decir en el §2 que el valor del mes está en la estimación y la validación operativa | Pendiente |
 
 ### 14.3 Incoherencias y huecos detectados al redactar

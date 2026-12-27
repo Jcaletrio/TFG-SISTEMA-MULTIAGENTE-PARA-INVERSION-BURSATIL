@@ -33,6 +33,9 @@ etiquetas solapadas, Diebold-Mariano puede rechazar de más o de menos, y convie
 
 Las cifras dependen de supuestos sobre el PM (reparto de clases y persistencia): se dan con ellos y se
 pueden cambiar con --reparto y --persistencia. Es una guía para leer los resultados, no un resultado.
+Persistencia (I-5 de la revisión por pares): se calibra con el 60, el 80 y el 95 % (--persistencia admite varias,
+separadas por comas) y, para cada contraste, se congela la nula de la persistencia que da el valor crítico de |t|
+más alto al 5 %: la más exigente. H3 (permutación, sin valor crítico) usa la persistencia central.
 
 Uso:
   python -m tfg.lod2_validacion.hipotesis.potencia [--csv precios] [--desde 2019-01-01] [--paso 5] [--simulaciones 4]
@@ -334,7 +337,9 @@ def main() -> None:
     ap.add_argument("--simulaciones", type=int, default=4, help="PM simulados por ventana")
     ap.add_argument("--bootstrap", type=int, default=299, help="permutaciones (y réplicas del bootstrap) de H3 por ventana")
     ap.add_argument("--reparto", default="0.05,0.15,0.35,0.30,0.15", help="reparto de clases del PM (SS,S,H,B,SB)")
-    ap.add_argument("--persistencia", type=float, default=0.8, help="probabilidad de que el PM repita su clase al día siguiente")
+    ap.add_argument("--persistencia", default="0.6,0.8,0.95",
+                    help="probabilidades de que el PM repita su clase al día siguiente, separadas por comas; para cada "
+                         "contraste se fija la que da el valor crítico más alto (I-5)")
     ap.add_argument("--coste-pct", type=float, default=0.0030, help="coste proporcional del giro (cambio + deslizamiento)")
     ap.add_argument("--coste-orden", type=float, default=1.0)
     ap.add_argument("--capital", type=float, default=10000.0)
@@ -344,39 +349,61 @@ def main() -> None:
     args = ap.parse_args()
     args.reparto = np.array([float(x) for x in args.reparto.split(",")])
     args.reparto = args.reparto / args.reparto.sum()
-    rng = np.random.default_rng(args.semilla)
+    persistencias = [float(x) for x in str(args.persistencia).split(",") if x.strip()]
     dir_ = Path(args.carpeta)
     dir_.mkdir(parents=True, exist_ok=True)
     print("Cargando historia y etiquetas...")
     ohlc, E, refs = cargar(args)
     ven = ventanas(E, args.paso)
     print(f"{len(ven)} ventanas de {SESIONES} sesiones desde {E.index[0].date()}")
-    res = {}
-    for h, m in REFS.items():
-        print(f"{h} ({m})...")
-        res[h] = h1(E, refs[h], ven, args, rng)
-    print("H2...")
-    res["H2"] = h2(E, args, rng, ven)
-    print("H3...")
-    res["H3"] = h3(ohlc, E, ven, args, rng)
-    for n in (30, 60, 100):
-        print(f"H4 con {n} decisiones...")
-        res[f"H4 ({n})"] = h4(E, ven, args, rng, n)
+    corridas = {}
+    for pers in persistencias:
+        # La misma semilla en cada persistencia: solo cambia el supuesto sobre el PM.
+        args.persistencia = pers
+        rng = np.random.default_rng(args.semilla)
+        print(f"== PM que repite su clase con probabilidad {pers:.0%}")
+        r_p = {}
+        for h, m in REFS.items():
+            print(f"{h} ({m})...")
+            r_p[h] = h1(E, refs[h], ven, args, rng)
+        print("H2...")
+        r_p["H2"] = h2(E, args, rng, ven)
+        print("H3...")
+        r_p["H3"] = h3(ohlc, E, ven, args, rng)
+        for n in (30, 60, 100):
+            print(f"H4 con {n} decisiones...")
+            r_p[f"H4 ({n})"] = h4(E, ven, args, rng, n)
+        corridas[pers] = r_p
+    # I-5: para cada contraste, la persistencia con el valor crítico de |t| más alto al 5 % (la más exigente);
+    # H3 se contrasta con la permutación de valores, sin valor crítico: la persistencia central.
+    central = persistencias[len(persistencias) // 2]
+    res, elegida = {}, {}
+    for k in corridas[persistencias[0]]:
+        cand = [q for q in persistencias if corridas[q][k] and "criticos" in corridas[q][k]["pot"]]
+        q_k = max(cand, key=lambda q: corridas[q][k]["pot"]["criticos"][0.05]) if cand else central
+        res[k], elegida[k] = corridas[q_k][k], q_k
+
+    def criticos_por_persistencia(k: str) -> str:
+        return "; ".join(f"{q:.0%}: {corridas[q][k]['pot']['criticos'][0.05]:.2f}" for q in persistencias
+                         if corridas[q][k] and "criticos" in corridas[q][k]["pot"]) or "permutación"
 
     import hashlib
     import json
-    nula = {k: {"h": 1 if k == "H2" else et.SESIONES_MAX, "abs_t": r["pot"]["nula"], "criticos": r["pot"]["criticos"]}
+    nula = {k: {"h": 1 if k == "H2" else et.SESIONES_MAX, "abs_t": r["pot"]["nula"], "criticos": r["pot"]["criticos"],
+                "persistencia": elegida[k]}
             for k, r in res.items() if r and k != "H3"}
     nula["_parametros"] = {"desde": str(E.index[0].date()), "hasta": str(E.index[-1].date()), "paso": args.paso,
                            "simulaciones": args.simulaciones, "reparto": [round(x, 4) for x in args.reparto],
-                           "persistencia": args.persistencia, "semilla": args.semilla, "sesiones": SESIONES}
+                           "persistencias": persistencias, "criterio": "valor crítico de |t| más alto al 5 % (I-5)",
+                           "persistencia_por_contraste": elegida, "semilla": args.semilla, "sesiones": SESIONES}
     ruta_nula = dir_ / "nula_calibrada.json"
     ruta_nula.write_text(json.dumps(nula, ensure_ascii=False), encoding="utf-8")
     huella = hashlib.sha256(ruta_nula.read_bytes()).hexdigest()
     filas = []
     for k, r in res.items():
         if not r:
-            filas.append({"Hipótesis": k, "Unidad": "-", "Tamaño real al 5 % con el p nominal": "-",
+            filas.append({"Hipótesis": k, "Unidad": "-", "Persistencia del PM": "-",
+                          "Valor crítico |t| al 5 % por persistencia": "-", "Tamaño real al 5 % con el p nominal": "-",
                           "Valor crítico calibrado |t| (5 % / 1 %)": "-", "MDE (α 0,05)": "sin datos",
                           "MDE (α 0,01)": "-", "Lectura": "-"})
             continue
@@ -398,7 +425,8 @@ def main() -> None:
                                                          if pi and np.isfinite(m5) else "")).strip("; ")
             tope = r["rejilla"][-1]
             f5, f1 = (f"{m5:.2f}" if np.isfinite(m5) else f"> {tope:g}"), (f"{m1:.2f}" if np.isfinite(m1) else f"> {tope:g}")
-        filas.append({"Hipótesis": k, "Unidad": r["unidad"],
+        filas.append({"Hipótesis": k, "Unidad": r["unidad"], "Persistencia del PM": f"{elegida[k]:.0%}",
+                      "Valor crítico |t| al 5 % por persistencia": criticos_por_persistencia(k),
                       "Tamaño real al 5 % con el p nominal": (f"{r['pot'][0.05][0]:.1%}" if calibrada else
                                                               f"permutación {r['pot'][0.05][0]:.1%}; bootstrap de fechas "
                                                               f"{r.get('tam_bootstrap', np.nan):.1%}"),
@@ -411,7 +439,9 @@ def main() -> None:
     L = ["# Potencia y efecto mínimo detectable de la familia principal\n",
          f"Ventanas reales de {SESIONES} sesiones desde {E.index[0].date()} (cada {args.paso} sesiones), "
          f"{args.simulaciones} PM simulados por ventana. PM sin habilidad: reparto SS–SB "
-         + ", ".join(f"{x:.0%}" for x in args.reparto) + f", repite su clase con probabilidad {args.persistencia:.0%}. "
+         + ", ".join(f"{x:.0%}" for x in args.reparto) + f", repite su clase con probabilidad del " + ", ".join(f"{q:.0%}" for q in persistencias)
+         + " (I-5: cada contraste usa la persistencia con el valor crítico más alto al 5 %, la más exigente; H3, la "
+         f"central, {central:.0%}). "
          "MDE: menor efecto con un 80 % de potencia, con el contraste calibrado (H1, H2, H4: valor crítico de |t| "
          "tomado de las mismas ventanas sin efecto; H3: permutación de valores). Tamaño real con el p nominal: rechazos "
          "sin efecto con la t de Student (debería rondar el 5 %).\n",

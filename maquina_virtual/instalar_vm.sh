@@ -327,6 +327,8 @@ if [ "$SIN_RED" -eq 0 ]; then
     "$RAIZ/venv/bin/pip" install -q -r "$RAIZ/repo/requirements.txt"
     "$RAIZ/venv/bin/pip" install -q -e "$RAIZ/repo[validacion,llm]"
     [ -x "$RAIZ/venv-bo/bin/python" ] || python3 -m venv "$RAIZ/venv-bo"
+    # Las mismas versiones fijadas que el entorno común: sin esto, «pip install -e» traía las últimas (27/12/2026).
+    "$RAIZ/venv-bo/bin/pip" install -q -r "$RAIZ/repo/requirements.txt"
     "$RAIZ/venv-bo/bin/pip" install -q -e "$RAIZ/repo"
     "$RAIZ/venv-bo/bin/pip" download -q --no-deps pytr==0.4.10 -d /tmp/tfg_ruedas
     echo "cfdd2a8f5426b28f59b21405916b0c348d10006f22ff4aefa715b34dfdaa5dd6  /tmp/tfg_ruedas/pytr-0.4.10-py3-none-any.whl" | sha256sum -c -

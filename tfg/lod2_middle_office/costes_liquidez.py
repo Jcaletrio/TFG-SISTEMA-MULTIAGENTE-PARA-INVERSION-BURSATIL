@@ -3,7 +3,7 @@ Costes de negociación según la liquidez de cada valor (análisis de sensibilid
 
 Oficina: Middle Office (riesgo) · Línea: segunda línea (LoD2)
 Propietario: Middle Office (tfg-mo)
-Cuándo corre: horquilla y estimar: del 22 al 24/12/2026 (se congela); sensibilidad: febrero de 2027
+Cuándo corre: horquilla y estimar: antes del 1/01/2027 (el 28/12/2026; se congela); sensibilidad: febrero de 2027
 Lee: horquillas cotizadas, precios OHLCV, libro_carteras/resultados
 Escribe: costes_liquidez/ (costes_liquidez.csv con SHA-256, informes)
 
@@ -22,8 +22,8 @@ antes del periodo y solo con datos hasta el 31/12/2026, un coste por valor y rep
      estos estimadores fallan cuando la volatilidad diaria supera con creces al diferencial, que es lo normal
      en NVIDIA o AMD: con una horquilla real del 0,04 % y un 2 % de volatilidad, Corwin-Schultz da cerca del
      0,8 % y Abdi-Ranaldo oscila entre 0 y 0,6 % (validacion_lod2.py, A31). Por eso el diferencial que se usa es la
-     horquilla cotizada (mediana de las capturas de «horquilla», en horas de mercado, entre el 22 y el
-     24 de diciembre); sin capturas, la mediana de Corwin-Schultz y Abdi-Ranaldo, marcada como sesgada;
+     horquilla cotizada (mediana de las capturas de «horquilla», que solo guarda los valores con su bolsa en
+     sesión; el 28/12/2026, porque la VM se montó el 27/12); sin capturas, la mediana de Corwin-Schultz y Abdi-Ranaldo, marcada como sesgada;
      impacto de mercado con la ley de la raíz cuadrada: σ·√(orden / volumen medio), orden = capital/N.
    Coste de ida por valor = mitad del diferencial + impacto, en lugar del 0,05 % de deslizamiento (el
    0,25 % de cambio y el euro por orden se mantienen). Tramos: líquido (< 0,10 %), medio (0,10–0,30 %),
@@ -37,7 +37,7 @@ antes del periodo y solo con datos hasta el 31/12/2026, un coste por valor y rep
    plan y con los costes según liquidez (×1 y ×2). Es sensibilidad: el contraste principal no cambia.
 
 Uso:
-  python -m tfg.lod2_middle_office.costes_liquidez horquilla            (varias veces del 22 al 24 de diciembre, con la bolsa abierta)
+  python -m tfg.lod2_middle_office.costes_liquidez horquilla            (varias veces, con la bolsa abierta: NY y Tokio)
   python -m tfg.lod2_middle_office.costes_liquidez estimar [--csv precios] [--hasta 2026-12-31]
   python -m tfg.lod2_middle_office.costes_liquidez sensibilidad --carteras libro_carteras/resultados [--csv precios]
 """
@@ -121,16 +121,32 @@ def tramo(coste: float) -> str:
 
 # ---------------------------------------------------------------------------
 
+# Sesión regular de cada bolsa, en hora local (Tokio para a comer de 11:30 a 12:30); los cierres, en universo.py
+SESIONES = {"America/New_York": (("09:30", "16:00"),), "Asia/Tokyo": (("09:00", "11:30"), ("12:30", "15:30"))}
+
+
+def en_sesion(valor: str, ahora) -> bool:
+    """¿Está la bolsa del valor en su sesión regular en `ahora` (con zona)? Lunes a viernes; sin festivos."""
+    zona = un._mercado(valor)[1]
+    local = pd.Timestamp(ahora).tz_convert(zona)
+    hhmm = local.strftime("%H:%M")
+    return local.weekday() < 5 and any(a <= hhmm < b for a, b in SESIONES.get(zona, ()))
+
+
 def horquilla(args) -> None:
-    """Horquilla cotizada de cada valor ahora (Yahoo: bid y ask). Fuera de horario suele venir a cero y
-    no se guarda."""
+    """Horquilla cotizada de cada valor ahora (Yahoo: bid y ask), solo de los valores con su bolsa en sesión:
+    fuera de horario Yahoo da cero o una cotización vieja y más ancha, que sesgaría la mediana (27/12/2026)."""
     import yfinance as yf
     from datetime import datetime, timezone
     dir_ = Path(args.carpeta)
     dir_.mkdir(parents=True, exist_ok=True)
-    ahora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ya = datetime.now(timezone.utc)
+    ahora = ya.strftime("%Y-%m-%dT%H:%M:%SZ")
     filas = []
     for v in un.VALORES:
+        if not en_sesion(v, ya):
+            print(f"  {v}: su bolsa no está en sesión; no se captura")
+            continue
         try:
             info = yf.Ticker(v).info
             bid, ask = info.get("bid"), info.get("ask")

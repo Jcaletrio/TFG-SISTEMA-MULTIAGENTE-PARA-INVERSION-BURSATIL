@@ -861,6 +861,12 @@ def bloque_c(datos: mr.Datos, args, dir_precios: Path) -> None:
             a2 = SimpleNamespace(**{**vars(args), "csv": str(tmp / "precios"), "carteras": str(tmp / "carteras"),
                                     "carpeta": str(tmp / "cache")})
             cortado_datos = mr.cargar(a2)
+            if not getattr(args, "csv", None) and len(datos.volumen):
+                # Sin --csv, la caché de precios de yfinance guarda solo el cierre y el volumen llega de una descarga
+                # aparte (precios.cargar_volumenes), que no está en los archivos cortados. Se da al corte el mismo
+                # volumen hasta t, un dato conocido en t: sin esto, los días para liquidar salían vacíos en el corte y
+                # C01 fallaba sin que hubiera anticipación (27/12/2026).
+                cortado_datos.volumen = datos.volumen[datos.volumen.index <= t].reindex(cortado_datos.local.index)
             cortado = mr.calcular_dia(cortado_datos.hasta(t), t, a2)
         n, malas = _iguales(completo, cortado)
         prueba(f"C01-{t.date()}", f"Informe del {t.date()} con los archivos cortados en esa fecha ({n} cifras)",
