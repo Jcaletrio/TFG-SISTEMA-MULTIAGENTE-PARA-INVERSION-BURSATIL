@@ -1,0 +1,7 @@
+{% load ui_tags %}<div class="bloqueado{% if compacto %} bloqueado--compacto{% endif %}">
+  <span class="bloqueado__icono">{% icono "candado" 28 %}</span>
+  <div>
+    <p class="bloqueado__titulo">{{ titulo|default:"Se verá el" }} {{ fin_sombra|date:"d/m/Y" }}</p>
+    <p class="bloqueado__texto">{{ texto|default:"Mientras dura el estudio, ver resultados cambiaría tus decisiones (H4)." }}</p>
+  </div>
+</div>

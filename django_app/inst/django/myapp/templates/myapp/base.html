@@ -1,0 +1,82 @@
+{% load static ui_tags %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{{ pestana.titulo|default:"TFG" }}{% endblock %} · TFG Sistema 2</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'myapp/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'myapp/css/tema.css' %}">
+</head>
+<body data-modo="{{ modo|default:'' }}" class="{% if es_prueba %}con-franja{% endif %}">
+  {% if es_prueba %}{% include "myapp/componentes/franja_demo.html" %}{% endif %}
+  <div class="app" id="app">
+    <aside class="panel" aria-label="Pestañas">
+      <div class="panel__marca">
+        <span class="panel__logo" aria-hidden="true"></span>
+        <span class="panel__nombre">TFG · Sistema 2</span>
+        <button class="panel__plegar" type="button" data-plegar aria-label="Plegar el panel">{% icono "plegar" 18 %}</button>
+      </div>
+      <nav class="panel__nav">
+        {% for grupo, items in grupos %}
+          <div class="panel__grupo">{{ grupo }}</div>
+          {% for x in items %}
+            <a class="panel__enlace{% if x.bloqueada %} es-bloqueada{% endif %}" href="{{ x.p.url }}"
+               {% if pestana.slug == x.p.slug %}aria-current="page"{% endif %} title="{{ x.p.titulo }}">
+              {% icono x.p.icono 18 %}<span class="panel__texto">{{ x.p.corto }}</span>
+              {% if x.bloqueada %}<span class="panel__candado" title="Se verá el {{ fin_sombra|date:'d/m/Y' }}">{% icono "candado" 14 %}</span>{% endif %}
+            </a>
+          {% endfor %}
+        {% endfor %}
+      </nav>
+      <div class="panel__pie">
+        <div class="panel__usuario">{% icono "usuario" 18 %}<span class="panel__texto">{{ user.get_full_name|default:user.username }}</span></div>
+        <form method="post" action="/salir/">{% csrf_token %}
+          <button class="panel__enlace panel__salir" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión">{% icono "salir" 18 %}</button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="principal">
+      <header class="barra">
+        <h1 class="barra__titulo">{% block titulo_barra %}{{ pestana.titulo }}{% endblock %}</h1>
+        <a class="pastilla pastilla--{{ modo }}" href="/datos/elegir/" title="Cambiar de datos">
+          {% if es_prueba %}{% icono "prueba" 14 %}{% else %}{% icono "real" 14 %}{% endif %}{{ modo_nombre }}
+        </a>
+        <span class="barra__frescura" title="{{ frescura }}">{{ frescura }}</span>
+        <span class="barra__hueco"></span>
+        {% if modo == "real" %}
+          <button class="boton boton--secundario boton--peque" type="button" disabled title="Llega en la fase 4">{% icono "actualizar" 14 %}Actualizar datos</button>
+        {% endif %}
+        {% if pastilla_tr %}
+          <span class="pastilla pastilla--estado pastilla--{{ pastilla_tr.tono }}" title="{% if pastilla_tr.simulado %}Trade Republic simulado{% else %}Sesión que usa la VM{% endif %}">
+            <span class="punto" aria-hidden="true"></span>{{ pastilla_tr.texto }}{% if pastilla_tr.simulado %} · simulado{% endif %}
+          </span>
+        {% endif %}
+        <div class="menu-usuario">
+          <button class="boton boton--icono" type="button" data-menu aria-haspopup="true" aria-expanded="false" aria-label="Menú del usuario">{% icono "usuario" 18 %}</button>
+          <div class="menu-usuario__lista" hidden>
+            <span class="menu-usuario__nombre">{{ user.get_full_name|default:user.username }}</span>
+            <span class="menu-usuario__item es-pendiente">Mi cuenta <small>fase 2</small></span>
+            <span class="menu-usuario__item es-pendiente">Historial <small>fase 4</small></span>
+            <form method="post" action="/salir/">{% csrf_token %}<button class="menu-usuario__item" type="submit">Cerrar sesión</button></form>
+          </div>
+        </div>
+      </header>
+
+      <div class="cinta" aria-label="Rating de anoche de cada valor">
+        {% for c in cinta %}
+          <span class="cinta__valor" title="{{ c.nombre }}"><b>{{ c.valor }}</b>
+            {% if c.rating %}{% with r=c.rating|rating %}<span style="color: {{ r.color }}">{{ r.simbolo }} {{ c.rating }}</span>{% endwith %}{% else %}<span class="cinta__sin" title="Sin datos">—</span>{% endif %}
+          </span>
+        {% endfor %}
+      </div>
+
+      <main class="contenido" id="contenido">
+        {% block contenido %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <script src="{% static 'myapp/js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

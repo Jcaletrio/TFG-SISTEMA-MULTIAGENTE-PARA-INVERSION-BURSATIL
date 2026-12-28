@@ -1,0 +1,14 @@
+{% load ui_tags %}{# id, datos_id, titulo (la conclusión), subtitulo (qué se mide), fuente (de qué archivo sale), figura (dict), archivo #}
+<figure class="tarjeta grafico" data-tarjeta-grafico>
+  <figcaption class="grafico__cabecera">
+    <div>
+      <h3 class="grafico__titulo">{{ titulo }}</h3>
+      {% if subtitulo %}<p class="grafico__subtitulo">{{ subtitulo }}</p>{% endif %}
+    </div>
+    <button class="boton boton--texto boton--peque" type="button" data-ver-tabla="{{ id }}">{% icono "tabla" 14 %}Ver tabla</button>
+  </figcaption>
+  <div class="grafico__lienzo" id="{{ id }}" data-grafico="{{ datos_id }}" data-archivo="{{ archivo|default:id }}"></div>
+  {{ figura|json_script:datos_id }}
+  <div class="grafico__tabla" data-tabla-de="{{ id }}" hidden></div>
+  {% if fuente %}<p class="grafico__fuente">Fuente: {{ fuente }}</p>{% endif %}
+</figure>

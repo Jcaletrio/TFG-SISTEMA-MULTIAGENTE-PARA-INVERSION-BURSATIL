@@ -1,0 +1,21 @@
+{% extends "myapp/base_acceso.html" %}{% load ui_tags %}
+{% block titulo %}Trade Republic{% endblock %}
+{% block contenido %}
+  <h1 class="acceso__titulo">Conexión con Trade Republic (solo lectura)</h1>
+  <p class="acceso__subtitulo" data-tr-texto-guia>Te hemos enviado una notificación a la app de Trade Republic. Confírmala en tu móvil.</p>
+  {% if simulado %}<div class="alerta alerta--aviso">Trade Republic simulado: no se conecta a tu cuenta ni llega nada al móvil. La conexión real llega en la fase 3.</div>{% endif %}
+  <div class="tr" data-tr data-estado-url="/trade-republic/estado/" data-reintentar-url="/trade-republic/reintentar/" data-codigo-url="/trade-republic/codigo/" data-siguiente="/datos/elegir/">
+    {% include "myapp/componentes/anillo.html" with estado="enviando" %}
+    <p class="tr__mensaje" data-tr-mensaje aria-live="polite">Enviando la notificación…</p>
+    {% if telefono %}<p class="tr__telefono">{{ telefono }}</p>{% endif %}
+    <form class="tr__codigo" data-tr-codigo hidden>
+      {% csrf_token %}
+      <input class="campo__entrada campo__entrada--codigo" name="codigo" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="Código de 6 dígitos">
+      <button class="boton boton--principal" type="submit">Enviar el código</button>
+    </form>
+    <div class="tr__acciones" data-tr-acciones hidden>
+      <button class="boton boton--principal" type="button" data-tr-reintentar>Reintentar</button>
+      <form method="post" action="/salir/">{% csrf_token %}<button class="boton boton--secundario" type="submit">Cerrar sesión</button></form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% load ui_tags %}{# etiqueta, valor, unidad, variacion, tono_variacion, progreso (0–1,2), pie #}
+<div class="tarjeta indicador">
+  <div class="indicador__etiqueta">{{ etiqueta }}</div>
+  <div class="indicador__valor">{{ valor }}{% if unidad %}<span class="indicador__unidad">{{ unidad }}</span>{% endif %}</div>
+  {% if variacion %}<div class="indicador__variacion indicador__variacion--{{ tono_variacion|default:'neutro' }}">{{ variacion }}</div>{% endif %}
+  {% if progreso is not None %}
+    <div class="progreso" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progreso_pct }}">
+      <span class="progreso__barra progreso__barra--{{ tono_progreso|default:'bien' }}" style="width: {{ progreso_pct }}%"></span>
+      <span class="progreso__marca" style="left: 80%" title="80 %"></span>
+      <span class="progreso__marca progreso__marca--tope" style="left: 100%" title="Tope"></span>
+    </div>
+  {% endif %}
+  {% if pie %}<div class="indicador__pie">{{ pie }}</div>{% endif %}
+</div>

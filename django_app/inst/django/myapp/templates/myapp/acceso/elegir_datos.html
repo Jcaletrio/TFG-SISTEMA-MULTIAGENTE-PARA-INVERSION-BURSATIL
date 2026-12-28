@@ -1,0 +1,22 @@
+{% extends "myapp/base_acceso.html" %}{% load ui_tags %}
+{% block titulo %}Elegir los datos{% endblock %}
+{% block clase_tarjeta %}acceso__tarjeta--ancha{% endblock %}
+{% block contenido %}
+  <h1 class="acceso__titulo">¿Con qué datos quieres trabajar?</h1>
+  <p class="acceso__subtitulo">Las pestañas, los gráficos y los informes son los mismos en los dos casos: solo cambia de dónde salen los datos. Puedes cambiar cuando quieras desde la barra superior.</p>
+  <form method="post" class="eleccion">
+    {% csrf_token %}
+    <button class="eleccion__boton eleccion__boton--prueba" type="submit" name="modo" value="{{ PRUEBA }}">
+      <span class="eleccion__icono">{% icono "prueba" 28 %}</span>
+      <span class="eleccion__nombre">Datos de prueba</span>
+      <span class="eleccion__texto">Para trabajar, retocar y preparar la memoria de demostración. No son resultados del estudio.</span>
+      <span class="eleccion__detalle">Las 14 pestañas abiertas, con datos sintéticos marcados «DATOS DE PRUEBA».</span>
+    </button>
+    <button class="eleccion__boton eleccion__boton--real" type="submit" name="modo" value="{{ REAL }}" {% if not real_disponible %}disabled{% endif %}>
+      <span class="eleccion__icono">{% icono "real" 28 %}</span>
+      <span class="eleccion__nombre">Datos reales</span>
+      <span class="eleccion__texto">{% if en_sombra %}Los resultados del estudio se verán el {{ fin_sombra|date:"d/m/Y" }}.{% else %}Resultados del estudio (definitivos el 24/02/2027).{% endif %}</span>
+      <span class="eleccion__detalle">{% if not real_disponible %}No disponible con --demo.{% elif en_sombra %}Hasta entonces, las pestañas del día a día y la parte de siempre de Validación y Auditoría.{% else %}Lo que el sistema ha producido de verdad.{% endif %}</span>
+    </button>
+  </form>
+{% endblock %}

@@ -1,0 +1,2 @@
+{# tono: bien, aviso, grave o critico; siempre con icono y palabra #}
+<span class="chip chip--{{ tono }}"><span class="chip__icono" aria-hidden="true">{% if tono == "bien" %}✓{% elif tono == "aviso" %}!{% elif tono == "grave" %}▲{% else %}✕{% endif %}</span>{{ texto }}</span>

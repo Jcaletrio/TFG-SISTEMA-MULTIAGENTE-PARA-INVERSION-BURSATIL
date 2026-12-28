@@ -1,0 +1,25 @@
+{% extends "myapp/base_acceso.html" %}{% load ui_tags %}
+{% block titulo %}Iniciar sesión{% endblock %}
+{% block contenido %}
+  <h1 class="acceso__titulo">{{ app_nombre }}</h1>
+  <p class="acceso__subtitulo">Inicia sesión para continuar</p>
+  {% if error %}<div class="alerta alerta--critico" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <label class="campo">
+      <span class="campo__etiqueta">Usuario</span>
+      <input class="campo__entrada" type="text" name="usuario" autocomplete="username" autofocus required
+             value="{{ formulario.usuario.value|default:'' }}">
+    </label>
+    <label class="campo">
+      <span class="campo__etiqueta">Contraseña</span>
+      <span class="campo__con-boton">
+        <input class="campo__entrada" type="password" name="contrasena" autocomplete="current-password" required data-contrasena>
+        <button class="campo__ojo" type="button" data-ver-contrasena aria-label="Ver la contraseña">{% icono "ojo" 18 %}</button>
+      </span>
+    </label>
+    <button class="boton boton--principal boton--ancho" type="submit">Continuar</button>
+    <a class="boton boton--texto boton--ancho" href="/acceso/recuperar/">¿Has olvidado tu contraseña?</a>
+    <a class="boton boton--secundario boton--ancho" href="/acceso/alta/">Crear un nuevo usuario</a>
+  </form>
+{% endblock %}

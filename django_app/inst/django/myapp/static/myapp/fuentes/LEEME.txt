@@ -1,0 +1,10 @@
+Fuentes de la interfaz, servidas desde la propia aplicación (sin pedir nada a Internet). Licencia SIL Open Font
+License 1.1 (OFL): ver LICENCIA_Inter_OFL.txt y LICENCIA_JetBrainsMono_OFL.txt.
+
+inter-latin-variable.woff2           Inter (variable, pesos 100–900), subconjunto latino
+                                     npm @fontsource-variable/inter 6.0.1, files/inter-latin-wght-normal.woff2
+jetbrains-mono-latin-variable.woff2  JetBrains Mono (variable, pesos 100–800), subconjunto latino
+                                     npm @fontsource-variable/jetbrains-mono 6.0.1, files/jetbrains-mono-latin-wght-normal.woff2
+
+Los dos paquetes se descargaron el 28/12/2026 y se comprobaron con la huella sha512 que publica el registro de npm
+(«integrity»); las huellas SHA-256 de los archivos de esta carpeta están en LEEME_DJANGO_APP.md.

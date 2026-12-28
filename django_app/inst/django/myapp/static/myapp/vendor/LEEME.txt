@@ -1,0 +1,3 @@
+plotly.min.js  plotly.js v4.4.0 (licencia MIT, cabecera dentro del archivo), copiado del paquete de Python plotly 7.3.0
+               (plotly/package_data/plotly.min.js), que fija requirements_django.txt. Su huella SHA-256 está en
+               LEEME_DJANGO_APP.md.

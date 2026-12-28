@@ -1,0 +1,21 @@
+{% load static ui_tags %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Acceso{% endblock %} · TFG Sistema 2</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'myapp/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'myapp/css/tema.css' %}">
+</head>
+<body class="cuerpo-acceso">
+  {% if arranque_demo %}<div class="aviso-arranque">Arranque solo de prueba (--demo): sin Azure, Trade Republic simulado y solo datos de prueba</div>{% endif %}
+  <main class="acceso">
+    <section class="acceso__tarjeta {% block clase_tarjeta %}{% endblock %}">
+      <div class="acceso__marca"><span class="panel__logo" aria-hidden="true"></span>TFG · Sistema 2</div>
+      {% block contenido %}{% endblock %}
+    </section>
+  </main>
+  <script src="{% static 'myapp/js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

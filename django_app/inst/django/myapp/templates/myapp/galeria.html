@@ -1,0 +1,77 @@
+{% extends "myapp/base.html" %}{% load ui_tags static %}
+{% block titulo %}Componentes{% endblock %}
+{% block titulo_barra %}Componentes <span class="barra__nota">solo con --dev</span>{% endblock %}
+{% block contenido %}
+  <div class="cabecera-pestana">
+    <p class="cabecera-pestana__pregunta">Los componentes de la sección 7 con valores de muestra aleatorios y neutros. Sirven para revisar el aspecto; las pestañas los usan desde la fase 5.</p>
+  </div>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Tarjetas de indicador</h2>
+    <div class="rejilla">
+      <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones de anoche" valor="10" unidad=" de 10" pie="Noche del 21/01/2027" %}</div>
+      <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor="18,42" unidad=" $" progreso=0.53 progreso_pct=53 tono_progreso="bien" pie="Tope: 35 $" %}</div>
+      <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor="10,30" unidad=" €" progreso=0.86 progreso_pct=86 tono_progreso="aviso" pie="Tope: 12 €" %}</div>
+      <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor="23" unidad=" eslabones" variacion="✓ verificada" tono_variacion="bien" pie="Cabeza 9f3c…a1e0" %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Fichas de rating y chips de estado</h2>
+    <div class="tarjeta fila-componentes">
+      {% for r, d in ratings %}{% include "myapp/componentes/ficha_rating.html" with nombre=r %}{% endfor %}
+      <span class="separador-vertical"></span>
+      {% include "myapp/componentes/chip_estado.html" with tono="bien" texto="Sin parada" %}
+      {% include "myapp/componentes/chip_estado.html" with tono="aviso" texto="Caduca hoy" %}
+      {% include "myapp/componentes/chip_estado.html" with tono="grave" texto="Paso omitido" %}
+      {% include "myapp/componentes/chip_estado.html" with tono="critico" texto="Falló" %}
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Tarjetas de gráfico</h2>
+    <div class="rejilla">
+      <div class="col-8">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-lineas" datos_id="g-lineas-datos" figura=graficos.lineas titulo="Ninguna cartera se separa de las demás" subtitulo="Rentabilidad acumulada, en %, neta de costes" fuente="bo/libro_carteras/resultados/ (muestra)" archivo="muestra_curvas" %}</div>
+      <div class="col-4">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-matriz" datos_id="g-matriz-datos" figura=graficos.matriz titulo="Matriz de confusión 5 × 5" subtitulo="Predicción en filas, realidad en columnas" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv (muestra)" archivo="muestra_matriz" %}</div>
+      <div class="col-12">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-barras" datos_id="g-barras-datos" figura=graficos.barras titulo="Precisión por clase" subtitulo="Una barra por clase y fuente" fuente="tfg.comun.rendimiento (muestra)" archivo="muestra_barras" %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Tabla</h2>
+    <div class="tarjeta" data-tabla data-archivo="muestra_tabla">
+      {% include "myapp/componentes/tabla_barra.html" %}
+      <div class="tabla__caja">
+        <table class="tabla">
+          <thead><tr><th data-orden="texto">Valor</th><th data-orden="texto">Rating</th><th class="num" data-orden="numero">Entrada</th><th class="num" data-orden="numero">Peso</th></tr></thead>
+          <tbody>
+            {% for f in filas %}
+              <tr><td class="mono">{{ f.valor }}</td><td>{% include "myapp/componentes/ficha_rating.html" with nombre=f.rating %}</td><td class="num" data-valor="{{ f.entrada|stringformat:'.4f' }}">{{ f.entrada|dolares }}</td><td class="num" data-valor="{{ f.peso|stringformat:'.6f' }}">{{ f.peso|pct }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Panel bloqueado y estado vacío</h2>
+    <div class="rejilla">
+      <div class="col-6">{% include "myapp/componentes/panel_bloqueado.html" %}</div>
+      <div class="col-6">{% include "myapp/componentes/estado_vacio.html" with titulo="El dictamen final se emite el 24/02/2027" texto="Hasta entonces, esta parte no tiene datos." %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Anillo de Trade Republic (pantalla 5.4), sus seis estados</h2>
+    <div class="tarjeta fila-anillos">
+      {% for e, nombre in estados_anillo %}
+        <div class="fila-anillos__item">{% if e == "esperando" %}{% include "myapp/componentes/anillo.html" with estado=e cuenta="1:36" %}{% else %}{% include "myapp/componentes/anillo.html" with estado=e %}{% endif %}<span class="fila-anillos__nombre mono">{{ nombre }}</span></div>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

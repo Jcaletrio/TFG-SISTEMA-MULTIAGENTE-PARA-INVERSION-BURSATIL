@@ -6,3 +6,7 @@
 .venv-tr/
 # Metadatos que genera pip install -e
 *.egg-info/
+# Aplicación Django: entorno, caché, base de datos y registros locales, y capturas con datos reales (repositorio público)
+django_app/.venv/
+django_app/datos_locales/
+django_app/capturas/reales/

@@ -1,0 +1,11 @@
+{# Anillo de 120 px de la pantalla 5.4: el estado se cambia con la clase anillo--<estado> (app.js) #}
+<div class="anillo anillo--{{ estado }}" data-anillo role="img" aria-label="Estado de la conexión">
+  <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+    <circle class="anillo__pista" cx="60" cy="60" r="52"/>
+    <circle class="anillo__arco" cx="60" cy="60" r="52" pathLength="100"/>
+    <path class="anillo__marca anillo__marca--bien" d="M42 61l12 12 24-26"/>
+    <path class="anillo__marca anillo__marca--error" d="M45 45l30 30M75 45l-30 30"/>
+    <g class="anillo__marca anillo__marca--codigo"><rect x="47" y="44" width="8" height="32" rx="2"/><rect x="65" y="44" width="8" height="32" rx="2"/></g>
+  </svg>
+  <span class="anillo__cuenta" data-anillo-cuenta>{{ cuenta|default:"" }}</span>
+</div>

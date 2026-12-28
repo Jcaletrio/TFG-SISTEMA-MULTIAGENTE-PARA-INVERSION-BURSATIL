@@ -1,0 +1,7 @@
+{% load ui_tags %}<div class="vacio">
+  <span class="vacio__icono">{% icono "vacio" 28 %}</span>
+  <div>
+    <p class="vacio__titulo">{{ titulo }}</p>
+    {% if texto %}<p class="vacio__texto">{{ texto }}</p>{% endif %}
+  </div>
+</div>

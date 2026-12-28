@@ -1,0 +1,24 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana">
+    <p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p>
+  </div>
+  {% if es_prueba %}
+    {% if pestana.fase == 5 %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay datos de prueba" texto="Los datos de prueba (sintéticos y neutros) se generan en la fase 4 y esta pestaña se construye en la fase 5." %}
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay datos de prueba" texto="Los datos de prueba (sintéticos y neutros) se generan en la fase 4 y esta pestaña se construye en la fase 6." %}
+    {% endif %}
+  {% else %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Lo que se ve ahora <span class="seccion__nota">{{ pestana.en_enero }}</span></h2>
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay datos sincronizados" texto="La copia de lo que la VM sube a Azure se descarga desde la fase 4; esta pestaña se construye en la fase 5." %}
+    </section>
+    {% if parte_bloqueada %}
+      <section class="seccion">
+        <h2 class="seccion__titulo">El resto de la pestaña</h2>
+        {% include "myapp/componentes/panel_bloqueado.html" with compacto=True %}
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+# Dependencias de la aplicación Django del TFG (django_app). Versiones fijadas.
+#
+# Instalación (Windows, Python 3.12), desde la carpeta del repositorio:
+#   py -3.12 -m venv django_app\.venv
+#   django_app\.venv\Scripts\python -m pip install -r django_app\requirements_django.txt
+# Para la conexión real con Trade Republic (fase 3), además pytr comprobado por su hash: ver LEEME_DJANGO_APP.md.
+#
+# Lo del repositorio, para leer las salidas con sus mismas funciones (tfg.comun, api_key.coste, n8n_telegram.pdf_diario)
+-r ../requirements.txt
+# Lo de tr_lectura.py (azure-identity y azure-keyvault-secrets para Key Vault; pytr aparte, por su hash)
+-r ../trade_republic/requirements_tr.txt
+# La aplicación
+Django==6.1.4
+waitress==3.0.2
+argon2-cffi==25.1.0
+plotly==7.3.0
