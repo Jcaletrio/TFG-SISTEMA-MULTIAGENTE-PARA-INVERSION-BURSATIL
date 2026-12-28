@@ -201,7 +201,7 @@ F=/srv/tfg/fo; L=/srv/tfg/lod2; P=/srv/tfg/fo/pruebas_modelo
 sudo -u tfg-fo env PYTHONPATH=/srv/tfg/repo /srv/tfg/venv/bin/python -m api_key.coste plan-pruebas --mes diciembre
 #   → "repeticiones_que_caben" (K) y "perturbaciones_valores" (N); anótalos en el plan (§7) y úsalos aquí, una vez:
 sudo -u tfg-fo /srv/tfg/venv/bin/python -m tfg.lod2_validacion.hipotesis.robustez repetibilidad --preparar K \
-    --raiz $P/repeticiones --memoria $F/.tradingagents/trading_memory.md
+    --raiz $P/repeticiones --memoria $F/.tradingagents/memory/trading_memory.md
 sudo -u tfg-fo /srv/tfg/venv/bin/python -m tfg.lod2_validacion.gobierno.sensibilidad_agentes preparar --raiz $P \
     --n-valores N          # con N < 10, los valores rotan cada día para que pasen todos
 # cada día de prueba, entre las 22:00 y las 23:59, las K repeticiones y después las perturbaciones, con la clave en el
@@ -242,7 +242,7 @@ prueba) dice K y los días: los tres miércoles 13, 20 y 27 si caben K ≥ 3 cad
 
 ```bash
 sudo -u tfg-fo /srv/tfg/venv/bin/python -m tfg.lod2_validacion.hipotesis.robustez repetibilidad --preparar K \
-    --raiz $P/repeticiones_enero --memoria $F/.tradingagents/trading_memory.md      # una vez, el 31/12
+    --raiz $P/repeticiones_enero --memoria $F/.tradingagents/memory/trading_memory.md      # una vez, el 31/12
 sudo systemd-run --pipe --wait -p User=tfg-fo -p EnvironmentFile=/etc/tfg/fo.env \
     -p EnvironmentFile=/run/tfg-secretos/fo.env -p EnvironmentFile=/srv/tfg/repo/api_key/configuracion_agentes.env \
     bash $P/repeticiones_enero/instrucciones.sh 2027-01-13

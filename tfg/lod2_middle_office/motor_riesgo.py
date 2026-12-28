@@ -1402,6 +1402,11 @@ def en_sombra(args, fecha: pd.Timestamp) -> bool:
 
 
 def diario(args) -> None:
+    car = getattr(args, "carteras", None)
+    if car and Path(car, "catalogo.csv").exists() and not leer_libro(Path(car)):
+        # el libro aún no tiene dos sesiones: no hay carteras que medir hoy (28/12/2026, §11)
+        print(f"Aún no hay libro corto en {car}: no hay riesgo que medir hoy.")
+        return
     datos = cargar(args)
     t = pd.Timestamp(args.fecha) if args.fecha else datos.local.index[-1]
     t = datos.local.index[datos.local.index <= t][-1]

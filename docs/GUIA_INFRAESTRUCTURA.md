@@ -583,6 +583,8 @@ Veintiocho trampas, las del Sistema 1 que siguen valiendo y las que han salido a
 | 26 | Clave de la API con la caducidad y el espacio por defecto de la consola | Caducaría a los 30 días (a mitad de enero) y sin el límite de 35 $ | Caducidad de 1 año y espacio `sistema2-tfg` al crearla (punto 3) |
 | 27 | Scripts sin bit de ejecución (subidos desde Windows) y directiva de ejecución de PowerShell | «Permission denied» en la VM y «no está firmado digitalmente» en el portátil | `sudo bash maquina_virtual/instalar_vm.sh` (punto 2.5); `powershell -ExecutionPolicy Bypass -File …` solo para esa vez (punto 1) |
 | 28 | ACL de usuario con nombre que pesa más que la del grupo | El Front Office y el Back Office no podían escribir en `intercambio/obsidian` (memoria de los agentes y fichas de tesis) | `instalar_vm.sh` les da rwx por nombre en esa carpeta (corregido el 27/12/2026, §11 del plan) |
+| 29 | Sellar la validación con un día a medias | De lunes a viernes, entre la 01:00 y las 22:00 de Madrid, Tokio ya tiene el cierre del día y Nueva York no: el bloque C de `validacion_lod2.py` falla con «… no es una sesión con precios» (28/12/2026). Las unidades de la mañana no tienen el problema (comprobado el 28/12) | Sellar entre las 22:00 y la 01:00, o en fin de semana; el 31/12, después del cierre de Nueva York |
+| 30 | Libro con menos de dos sesiones desde la primera recomendación | El 29/12, el 2/01 y el 5/01 el libro fallaba, avisaba de un paso fallido y no corría el control de calidad de los precios | Desde el 28/12/2026 dice «aún no hay dos sesiones» y termina sin error, y los cortacircuitos y el motor dicen que no hay nada que medir (§11 del plan). Para sellar la validación hace falta el libro corto: se rehace con `--inicio 2026-12-21 --inicio-largo 2017-01-01` |
 
 ## 8. Lista de comprobación del montaje
 
@@ -624,11 +626,11 @@ Márcala a medida que avances. Lo del 24 al 27/12 tiene que estar hecho antes de
 
 **Del 28 al 31/12: prueba en vivo**
 
-- [ ] 28/12 por la mañana: `python -m api_key.coste plan-pruebas --mes diciembre` (y `--mes enero` para ver si cabe la rutina); si la rutina de enero no cabe, el nivel profundo pasa a Haiku 5.5 antes de las pruebas. K y N anotados en el plan (§7)
-- [ ] 28/12: `robustez.py repetibilidad --preparar K` y `sensibilidad_agentes preparar --n-valores N` (`maquina_virtual/LEEME_MAQUINA_VIRTUAL.md`)
-- [ ] Cada noche del 28 al 31: VM encendida a mano desde las 21:45 y `la-tfg2-apagar` desactivada; la rutina a su hora y, entre las 22:00 y las 23:59, las K repeticiones y las perturbaciones; al terminar, `la-tfg2-apagar` activada otra vez
+- [x] 28/12 por la mañana: `python -m api_key.coste plan-pruebas --mes diciembre` (y `--mes enero` para ver si cabe la rutina); si la rutina de enero no cabe, el nivel profundo pasa a Haiku 5.5 antes de las pruebas. K y N anotados en el plan (§7). Con 0,080 $ por análisis: K = 5 y las cuatro perturbaciones en los 10 valores; la rutina de enero cabe (≈ 17 $), así que el nivel profundo sigue en Sonnet 5.5
+- [x] 28/12: `robustez.py repetibilidad --preparar K` y `sensibilidad_agentes preparar --n-valores N` (`maquina_virtual/LEEME_MAQUINA_VIRTUAL.md`). Las cuatro noches, a las 22:00, las lanza un temporizador de un solo uso por noche (`systemctl list-timers 'prueba-noche-*'`), que antes vuelve a copiar la memoria del sistema a las repeticiones
+- [ ] Cada noche del 28 al 31: VM encendida a mano desde las 21:45 y `la-tfg2-apagar` desactivada; la rutina a su hora y, entre las 22:00 y las 23:59, las K repeticiones y las perturbaciones; al terminar, `la-tfg2-apagar` activada otra vez. Decisión de Javier (28/12): la VM sigue encendida sin parar desde el 27/12 hasta terminar las pruebas del 31/12 (≈ 3 $ más), así que no hace falta encenderla a las 21:45; las rutinas de noche y de mañana se lanzan igual a su hora (`tfg-rutina.timer`). Límites de la API de la cuenta, medidos el 28/12: 13.000 peticiones y 10 millones de tokens de entrada por minuto, de sobra para la rutina y las pruebas a la vez
 - [ ] Cada mañana: la rutina sin pasos fallidos; la parada de la LoD2 en «no»
-- [ ] Anotar la duración real de la sesión de Trade Republic
+- [x] Anotar la duración real de la sesión de Trade Republic: 24 horas desde que se renueva (28/12: renovada a las 11:29, utilizable hasta las 11:29 del 29/12; anotado en el §10 del plan)
 - [ ] 31/12: `plan-pruebas --mes enero` con el coste de los cuatro días: K y días de enero anotados en el plan; `robustez.py repetibilidad --preparar K --raiz …/repeticiones_enero`
 - [ ] 31/12: dictamen inicial de adecuación y sello de la LoD2 con el repositorio de la VM
 

@@ -77,7 +77,9 @@ def preparar(args) -> int:
     for pert in PERTURBACIONES:
         lineas += [f"{args.python} {args.lanzador} --perturbacion {pert} \\",
                    f'    --salida {raiz}/sensibilidad/{pert}/"$DIA" --memoria {args.memoria} -- {args.script} '
-                   f'--fecha "$DIA"{sel} --paralelo "${{PARALELO:-4}}" --hasta 23:45', ""]
+                   f'--fecha "$DIA"{sel} --paralelo "${{PARALELO:-4}}" --hasta 23:45 '
+                   # un valor fallido no corta las perturbaciones siguientes (28/12/2026, §11)
+                   f'|| echo "perturbación {pert}: terminó con código $? (sigue la siguiente)" >&2', ""]
     raiz.mkdir(parents=True, exist_ok=True)
     (raiz / "sensibilidad").mkdir(exist_ok=True)
     ruta = raiz / "sensibilidad" / "instrucciones.sh"
@@ -257,7 +259,7 @@ def main(argv=None) -> int:
     p.add_argument("--lanzador", default="/srv/tfg/repo/tfg/lod2_validacion/gobierno/perturbaciones.py")
     p.add_argument("--script", default="-m tfg.lod1_front_office.ejecutar_universo",
                    help="comando diario de los agentes (un script o -m módulo)")
-    p.add_argument("--memoria", default="/srv/tfg/fo/.tradingagents/trading_memory.md")
+    p.add_argument("--memoria", default="/srv/tfg/fo/.tradingagents/memory/trading_memory.md")
     e = sub.add_parser("evaluar")
     e.add_argument("--raiz", default="/srv/tfg/fo/pruebas_modelo", help="carpeta con repeticiones/ y sensibilidad/")
     e.add_argument("--carpeta", default="gobierno/sensibilidad")

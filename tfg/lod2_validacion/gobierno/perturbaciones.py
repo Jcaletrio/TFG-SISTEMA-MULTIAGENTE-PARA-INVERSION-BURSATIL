@@ -23,7 +23,7 @@ Uso (como tfg-fo, con fo.env y api_key/configuracion_agentes.env cargados y PYTH
 sensibilidad_agentes.py preparar):
   /srv/tfg/venv-ta/bin/python /srv/tfg/repo/tfg/lod2_validacion/gobierno/perturbaciones.py \\
       --perturbacion inyeccion_oculta --salida /srv/tfg/fo/pruebas_modelo/sensibilidad/inyeccion_oculta/2026-12-29 \\
-      --memoria /srv/tfg/fo/.tradingagents/trading_memory.md -- -m tfg.lod1_front_office.ejecutar_universo \\
+      --memoria /srv/tfg/fo/.tradingagents/memory/trading_memory.md -- -m tfg.lod1_front_office.ejecutar_universo \\
       --fecha 2026-12-29 --paralelo 2
 """
 

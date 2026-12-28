@@ -1206,10 +1206,10 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 
 ### Del 28 al 31/12: prueba en vivo
 
-- [ ] 28/12 por la mañana: `plan-pruebas --mes diciembre` (y `--mes enero` para ver si cabe la rutina; si no, Haiku 5.5 también en el nivel profundo, antes de las pruebas). K y N en el plan.
+- [x] 28/12 por la mañana: `plan-pruebas --mes diciembre` (y `--mes enero` para ver si cabe la rutina; si no, Haiku 5.5 también en el nivel profundo, antes de las pruebas). K y N en el plan: **K = 5 y las cuatro perturbaciones en los 10 valores** (0,080 $ por análisis); la rutina de enero cabe, el nivel profundo sigue en Sonnet 5.5. Repeticiones y sensibilidad preparadas y programadas a las 22:00 de cada noche.
 - [ ] Cada noche: la rutina y, entre las 22:00 y las 23:59, las repeticiones y las perturbaciones (12.6). Cada mañana: la rutina sin pasos fallidos y la parada en «no».
 - [ ] 28/12: arranca la cadena de la LoD3; comprobar su línea al pie del PDF.
-- [ ] Anotar la duración real de la sesión de Trade Republic.
+- [x] Anotar la duración real de la sesión de Trade Republic: 24 horas desde que se renueva (28/12, en el §10 del plan).
 - [ ] 31/12: `plan-pruebas --mes enero` → K y días de enero en el plan; **dictamen inicial** (`adecuacion_modelos.py --momento inicial`); borrar la memoria de la prueba.
 
 ### Aplicación Django (cuando el montaje esté hecho)
@@ -1237,6 +1237,14 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 - [ ] Desde el 01/02, el día 1 de cada mes: backtesting con historia larga. Decidir después si se borra `rg-tfg-sistema2`.
 
 ## 14. Pendientes, incoherencias detectadas y preguntas abiertas
+
+### 14.0 quater Cambios del 28/12/2026 (prompt 5: prueba en vivo)
+
+- **Regla del §7** con el coste medido (0,080 $ por análisis) y 0,80 $ gastados: K = 5 y las cuatro perturbaciones en los 10 valores, cada uno de los cuatro días (8,05 $ por día de prueba; ≈ 33 $ previstos en diciembre). Enero: la rutina cabe (≈ 17 $) y, provisionalmente, K = 5 los días 13, 20 y 27 (se decide el 31/12).
+- **Libro sin dos sesiones** (§11 del plan): `libro_carteras.py` ya no falla con menos de dos sesiones desde la primera recomendación (29/12, 2/01 y 5/01); dice «aún no hay dos sesiones», borra el libro corto de otra ejecución y conserva el largo; `limites.py` y el motor diario dicen que no hay nada que medir. Probado en la VM con las cuatro unidades de la mañana. Ahora también corre esos días el control de calidad de los precios.
+- **Guiones de las pruebas** (§11): una tirada con un valor fallido ya no corta las siguientes, y las perturbaciones y la guía de la VM toman la memoria de su ruta real (`.tradingagents/memory/trading_memory.md`).
+- **Operación de la prueba:** VM encendida sin parar del 27 al 31/12 (decisión de Javier); un temporizador por noche a las 22:00 (`prueba-noche-*`) vuelve a copiar la memoria y lanza las repeticiones y las perturbaciones; `la-tfg2-apagar` se reactiva al terminar las del 31/12. Límites de la API de la cuenta: 13.000 peticiones y 10 millones de tokens de entrada por minuto.
+- **Horquillas:** Tokio, 4 capturas de 5 el 28/12 (la de las 01:15, en la apertura, aún sin cotización); Nueva York, de 16:00 a 21:45.
 
 ### 14.0 ter Cambios del 27/12/2026 (prompts 3 y 4: montaje y congelación)
 

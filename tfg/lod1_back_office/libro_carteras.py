@@ -216,7 +216,15 @@ def llevar_libro(args) -> None:
     fin = pd.Timestamp(args.fin) if args.fin else precios.index[-1]
     fechas = precios.index[(precios.index >= inicio) & (precios.index <= fin)]
     if len(fechas) < 2:
-        raise SystemExit(f"No hay dos sesiones con precios desde {inicio.date()}")
+        # No es un fallo: pasa los primeros días (el 1/01 es festivo en las dos bolsas). Se borra el libro corto de
+        # otra ejecución para que nadie mida carteras viejas; el largo y el catálogo se conservan (28/12/2026, §11).
+        dir_res = Path(args.carpeta) / "resultados"
+        for viejo in dir_res.glob("diario_*.csv"):
+            if not viejo.name.startswith("diario_largo_"):
+                viejo.unlink()
+        print(f"Aún no hay dos sesiones con precios desde el {inicio:%d/%m/%Y}: el libro corto empieza cuando las "
+              f"haya (sesiones: {len(fechas)}). Nada que llevar hoy.")
+        return
     reajustes = fechas_reajuste(fechas, args.rebalanceo)
     fuentes = fz.todas(args, valores, precios.index[precios.index <= fin], max(ancla, precios.index[0]))
     cat = catalogo(fuentes, universo, valores, args)

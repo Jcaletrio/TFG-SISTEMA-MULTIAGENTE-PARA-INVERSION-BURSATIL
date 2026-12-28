@@ -439,7 +439,9 @@ def repetibilidad(args) -> None:
                        f"export TRADINGAGENTS_MEMORY_LOG_PATH={(r / 'trading_memory.md').resolve()}",
                        f"export TRADINGAGENTS_CALL_LOG_DIR={(r / 'llamadas').resolve()}",
                        'PYTHONPATH=/srv/tfg/repo /srv/tfg/venv-ta/bin/python -m tfg.lod1_front_office.ejecutar_universo '
-                       '--fecha "$DIA" --paralelo "${PARALELO:-4}" --hasta 23:45', ""]
+                       '--fecha "$DIA" --paralelo "${PARALELO:-4}" --hasta 23:45 '
+                       # un valor fallido no corta las repeticiones siguientes (28/12/2026, §11)
+                       f'|| echo "repetición {i}: terminó con código $? (sigue la siguiente)" >&2', ""]
         lineas.append("# Usa el mismo modelo y la misma configuración que el sistema evaluado, el mismo día y en vivo.")
         (raiz / "instrucciones.sh").write_text("\n".join(lineas) + "\n", encoding="utf-8")
         print("\n".join(lineas))

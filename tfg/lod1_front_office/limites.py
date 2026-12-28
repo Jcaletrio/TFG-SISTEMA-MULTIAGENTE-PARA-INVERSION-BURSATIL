@@ -173,7 +173,13 @@ def paso_cortacircuitos(args) -> None:
         pesos = pesos.loc[r.index]
         nombre_cartera = f"1/N del universo desde {args.historico} (calibración, sin LLM)"
     else:
+        if not Path(args.diario).exists():      # el libro aún no tiene dos sesiones (28/12/2026, §11)
+            print(f"Aún no hay libro corto ({args.diario}): no hay cortacircuitos que medir hoy.")
+            return
         d = pd.read_csv(args.diario, parse_dates=["fecha", "fecha_resultado"]).dropna(subset=["retorno"])
+        if d.empty:
+            print(f"El libro corto aún no tiene ninguna sesión con resultado ({args.diario}): nada que medir hoy.")
+            return
         r = pd.Series(d["retorno"].to_numpy(), index=d["fecha_resultado"]).sort_index()
         pesos = pd.DataFrame([json.loads(x) if isinstance(x, str) and x.startswith("{") else {} for x in d["pesos"]],
                              index=d["fecha_resultado"]).fillna(0.0).sort_index()
