@@ -26,6 +26,7 @@ REGISTROS.mkdir(parents=True, exist_ok=True)
 
 DEV = os.environ.get("TFG_DJANGO_DEV") == "1"               # --dev
 DEMO = os.environ.get("TFG_DJANGO_DEMO") == "1"             # --demo: solo datos de prueba, sin Azure
+SIN_SINCRONIZAR = os.environ.get("TFG_DJANGO_SIN_SINCRONIZAR") == "1"   # --sin-sincronizar
 DEBUG = DEV
 
 # Fin de la sombra del plan pre-registrado (H4). Si alguien lo cambia, run_django_app.py lo avisa y lo anota.

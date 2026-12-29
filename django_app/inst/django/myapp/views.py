@@ -22,6 +22,9 @@ tr_reintentar = acceso.tr_reintentar
 tr_codigo = acceso.tr_codigo
 tr_credenciales = acceso.tr_credenciales
 elegir_datos = acceso.elegir_datos
+actualizar_datos = acceso.actualizar_datos
+estado_datos = acceso.estado_datos
+historial = acceso.historial
 
 inicio = server.inicio
 pestana = server.pestana

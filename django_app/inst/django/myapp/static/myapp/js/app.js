@@ -217,4 +217,20 @@
     });
     consultar();
   }
+
+  // ── Sincronización de los datos reales: mientras dura, la línea de frescura pregunta cada 2 s y al acabar recarga ──
+  var frescura = document.querySelector("[data-frescura][data-sincronizando]");
+  if (frescura) {
+    var preguntar = function () {
+      fetch(frescura.dataset.estadoUrl, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then(function (r) { if (r.status === 401) { window.location.href = "/acceso/"; } return r.json(); })
+        .then(function (d) {
+          frescura.textContent = d.frescura;
+          frescura.title = d.frescura;
+          if (d.sincronizando) { setTimeout(preguntar, 2000); } else { window.location.reload(); }
+        })
+        .catch(function () { setTimeout(preguntar, 5000); });
+    };
+    setTimeout(preguntar, 1500);
+  }
 })();

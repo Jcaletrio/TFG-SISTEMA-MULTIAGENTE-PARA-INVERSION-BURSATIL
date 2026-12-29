@@ -27,9 +27,13 @@ Reglas (fase 2):
 
 from __future__ import annotations
 
+import json
 import math
 import secrets
+import shutil
+import threading
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
@@ -39,10 +43,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponseNotAllowed, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_POST
 
+from tfg_engine.datos import sincronizar as sinc
 from tfg_engine.datos.modo import MODOS, PRUEBA, REAL
 from tfg_engine.trade_republic import conexion, key_vault
 from tfg_engine.trade_republic.conexion import ALTA, CAMBIO, ENTRADA, Trabajo, TrabajoReal, TrabajoSimulado
@@ -50,7 +57,7 @@ from tfg_engine.trade_republic.conexion import ALTA, CAMBIO, ENTRADA, Trabajo, T
 from . import ui
 from .forms import (FormularioAcceso, FormularioAlta, FormularioCambiarContrasena, FormularioCodigosNuevos,
                     FormularioRecuperar, FormularioTelefonoYPin)
-from .models import CodigoAlta, CodigoRecuperacion, IntentoAcceso, Perfil
+from .models import CodigoAlta, CodigoRecuperacion, IntentoAcceso, Perfil, Sincronizacion
 
 ERROR_GENERICO = "Usuario o contraseña incorrectos"
 ERROR_RECUPERAR = "Usuario o código de recuperación incorrectos"
@@ -582,12 +589,125 @@ def elegir_datos(request):
                 for clave in [k for k in request.session.keys() if k.startswith("datos_")]:
                     del request.session[clave]
             request.session["modo"] = modo
+            request.session.pop("historico", None)
+            if modo == REAL and not settings.SIN_SINCRONIZAR:
+                empezar_sincronizacion()                      # al elegir los datos reales se sincroniza sola
             return redirect("/")
     return render(request, "myapp/acceso/elegir_datos.html", {
         "real_disponible": not settings.DEMO,
         "en_sombra": ui.sombra.en_sombra(ui.ahora(), settings.FIN_SOMBRA),
         "PRUEBA": PRUEBA, "REAL": REAL,
     })
+
+
+# ── Sincronización de los datos reales (regla 4) ───────────────────────────────────────────────────────────────────
+# Corre en un hilo aparte: la página sigue funcionando y la línea de frescura dice «Sincronizando con Azure…» hasta que
+# acaba (app.js pregunta a /datos/estado/ y recarga). Cada sincronización queda en la tabla Sincronizacion.
+_SINC_CERROJO = threading.Lock()
+_SINC: dict = {"hilo": None}
+SINC_EN_HILO = True                     # las pruebas lo ponen a False: la sincronización corre dentro de la petición
+
+
+def sincronizando() -> bool:
+    hilo = _SINC["hilo"]
+    return hilo is not None and hilo.is_alive()
+
+
+def empezar_sincronizacion() -> bool:
+    """Lanza la sincronización si no hay otra en marcha. Con --demo no hay datos reales ni Azure."""
+    if settings.DEMO:
+        return False
+    if not SINC_EN_HILO:
+        _sincronizar_en_hilo(cerrar=False)
+        return True
+    with _SINC_CERROJO:
+        if sincronizando():
+            return False
+        hilo = threading.Thread(target=_sincronizar_en_hilo, name="sincronizacion", daemon=True)
+        _SINC["hilo"] = hilo
+        hilo.start()
+        return True
+
+
+def _sincronizar_en_hilo(cerrar: bool = True) -> None:
+    from django.db import connection
+
+    fila = Sincronizacion.objects.create(resultado="en_marcha")
+    try:
+        r = sinc.sincronizar(ahora=ui.ahora(), fin_sombra=settings.FIN_SOMBRA)
+        fila.resultado, fila.archivos, fila.bytes = r.resultado, r.descargados, r.bytes
+        fila.detalle, fila.manifiesto_sha256 = r.detalle(), r.manifiesto_sha256
+    except Exception as e:                                   # sincronizar() no lanza; esto es por si acaso
+        fila.resultado = "error"
+        fila.detalle = json.dumps({"mensaje": f"La sincronización ha fallado ({type(e).__name__})."})
+    finally:
+        fila.fin = timezone.now()
+        fila.save()
+        if cerrar:                                           # el hilo cierra su conexión con la base de datos
+            connection.close()
+
+
+def _volver(request) -> str:
+    destino = request.POST.get("siguiente") or "/"
+    seguro = url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}, require_https=False)
+    return destino if seguro and destino.startswith("/") else "/"
+
+
+@require_POST
+def actualizar_datos(request):
+    if ui.modo_de(request) == REAL:
+        request.session.pop("historico", None)
+        empezar_sincronizacion()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JsonResponse({"sincronizando": sincronizando(), "frescura": ui.frescura(request)})
+    return redirect(_volver(request))
+
+
+def estado_datos(request):
+    return JsonResponse({"sincronizando": sincronizando(), "frescura": ui.frescura(request)})
+
+
+def _detalle(fila: Sincronizacion) -> dict:
+    try:
+        return json.loads(fila.detalle or "{}")
+    except ValueError:
+        return {}
+
+
+def _carpeta_historica(fila: Sincronizacion) -> Path:
+    return sinc.carpeta(sinc.HISTORIAL) / f"{fila.pk:05d}"
+
+
+def historial(request):
+    """Las sincronizaciones anteriores (el «Run History»): con «Ver así» la aplicación enseña los datos reales tal como
+    estaban en una de ellas (se rehacen en datos_locales/historial/ con sus huellas; la sombra se sigue aplicando)."""
+    if request.method == "POST":
+        if request.POST.get("accion") == "volver":
+            request.session.pop("historico", None)
+            return redirect("/cuenta/historial/")
+        fila = get_object_or_404(Sincronizacion, pk=request.POST.get("id"), resultado__in=("bien", "con_fallos"))
+        manifiesto = _detalle(fila).get("manifiesto")
+        if ui.modo_de(request) != REAL or not manifiesto:
+            messages.error(request, "Esa sincronización no se puede volver a ver.")
+            return redirect("/cuenta/historial/")
+        carpeta = _carpeta_historica(fila)
+        if not carpeta.is_dir():
+            n = sinc.restaurar(sinc.carpeta(sinc.MANIFIESTOS) / manifiesto, carpeta)
+            if n == 0:
+                if carpeta.exists():
+                    shutil.rmtree(carpeta, ignore_errors=True)
+                messages.error(request, "No quedan los archivos de esa sincronización.")
+                return redirect("/cuenta/historial/")
+        request.session["historico"] = fila.pk
+        return redirect("/")
+    filas = []
+    for fila in Sincronizacion.objects.all()[:200]:
+        d = _detalle(fila)
+        filas.append({"fila": fila, "mensaje": d.get("mensaje", ""), "sin_cambios": d.get("sin_cambios"),
+                      "fallos": len(d.get("fallos", [])), "se_puede_ver": bool(d.get("manifiesto"))
+                      and fila.resultado in ("bien", "con_fallos")})
+    return render(request, "myapp/historial.html", {"filas": filas, "historico": request.session.get("historico"),
+                                                    "es_real": ui.modo_de(request) == REAL})
 
 
 # ── consola (run_django_app.py) ─────────────────────────────────────────────────────────────────────────────────

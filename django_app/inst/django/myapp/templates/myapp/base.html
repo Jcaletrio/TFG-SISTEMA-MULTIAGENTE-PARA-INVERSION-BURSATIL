@@ -42,10 +42,13 @@
         <a class="pastilla pastilla--{{ modo }}" href="/datos/elegir/" title="Cambiar de datos">
           {% if es_prueba %}{% icono "prueba" 14 %}{% else %}{% icono "real" 14 %}{% endif %}{{ modo_nombre }}
         </a>
-        <span class="barra__frescura" title="{{ frescura }}">{{ frescura }}</span>
+        <span class="barra__frescura" title="{{ frescura }}" data-frescura{% if sincronizando %} data-sincronizando data-estado-url="/datos/estado/"{% endif %}>{{ frescura }}</span>
         <span class="barra__hueco"></span>
         {% if modo == "real" %}
-          <button class="boton boton--secundario boton--peque" type="button" disabled title="Llega en la fase 4">{% icono "actualizar" 14 %}Actualizar datos</button>
+          <form method="post" action="/datos/actualizar/" class="barra__actualizar">{% csrf_token %}
+            <input type="hidden" name="siguiente" value="{{ request.path }}">
+            <button class="boton boton--secundario boton--peque" type="submit" data-actualizar{% if sincronizando %} disabled{% endif %} title="Trae de Azure lo que ha cambiado (solo lo que no está en sombra)">{% icono "actualizar" 14 %}Actualizar datos</button>
+          </form>
         {% endif %}
         {% if pastilla_tr %}
           <span class="pastilla pastilla--estado pastilla--{{ pastilla_tr.tono }}" title="{% if pastilla_tr.simulado %}Trade Republic simulado{% else %}Sesión que usa la VM{% endif %}">
@@ -57,7 +60,7 @@
           <div class="menu-usuario__lista" hidden>
             <span class="menu-usuario__nombre">{{ user.get_full_name|default:user.username }}</span>
             <a class="menu-usuario__item" href="/cuenta/">Mi cuenta</a>
-            <span class="menu-usuario__item es-pendiente">Historial <small>fase 4</small></span>
+            <a class="menu-usuario__item" href="/cuenta/historial/">Historial</a>
             <form method="post" action="/salir/">{% csrf_token %}<button class="menu-usuario__item" type="submit">Cerrar sesión</button></form>
           </div>
         </div>
@@ -72,6 +75,13 @@
       </div>
 
       <main class="contenido" id="contenido">
+        {% if historico %}
+          <form method="post" action="/cuenta/historial/" class="alerta alerta--aviso historico" role="status">{% csrf_token %}
+            <input type="hidden" name="accion" value="volver">
+            <span>{{ frescura }}: es una foto de cómo estaban los datos entonces.</span>
+            <button class="boton boton--secundario boton--peque" type="submit">Volver a los datos actuales</button>
+          </form>
+        {% endif %}
         {% block contenido %}{% endblock %}
       </main>
     </div>

@@ -7,7 +7,8 @@ Uso, desde la carpeta del repositorio y con el entorno de la aplicación (ver LE
                                                                             Blob y con Trade Republic simulado
   ... --dev                     DEBUG, panel de administración y galería de componentes (solo para desarrollar)
   ... --puerto 8001             otro puerto (siempre en 127.0.0.1)
-  ... --sin-sincronizar         no sincronizar los datos reales al elegirlos (fase 4)
+  ... --sin-sincronizar         no sincronizar los datos reales al elegirlos (se puede con «Actualizar datos»)
+  ... --generar-demo            (re)genera los datos de prueba (django_app/datos_demo/, unos 10 minutos) y termina
   ... --codigo-alta             código de un solo uso, válido 15 minutos, para crear un usuario (no arranca el servidor)
   ... --cambiar-contrasena U    cambiar la contraseña del usuario U desde la consola (no arranca el servidor)
   ... --estado-vm               estado de vm-tfg2 (no cambia nada)
@@ -43,6 +44,7 @@ def argumentos(argv=None) -> argparse.Namespace:
     ap.add_argument("--dev", action="store_true", help="DEBUG, panel de administración y galería de componentes")
     ap.add_argument("--puerto", type=int, default=8000, help="puerto en 127.0.0.1 (8000)")
     ap.add_argument("--sin-sincronizar", action="store_true", help="no sincronizar al elegir los datos reales")
+    ap.add_argument("--generar-demo", action="store_true", help="(re)genera los datos de prueba y termina")
     ap.add_argument("--codigo-alta", action="store_true", help="imprime un código de alta de un solo uso (15 min)")
     ap.add_argument("--cambiar-contrasena", metavar="USUARIO", help="cambia la contraseña de USUARIO")
     vm = ap.add_mutually_exclusive_group()
@@ -76,6 +78,7 @@ def ordenes_vm(args) -> int:
 def preparar_django(args) -> None:
     os.environ["TFG_DJANGO_DEV"] = "1" if args.dev else "0"
     os.environ["TFG_DJANGO_DEMO"] = "1" if args.demo else "0"
+    os.environ["TFG_DJANGO_SIN_SINCRONIZAR"] = "1" if args.sin_sincronizar else "0"
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "tfg_trader.settings")
     import django
 
@@ -95,10 +98,45 @@ def comprobar_fin_sombra() -> None:
         logging.getLogger("tfg.sombra").warning(aviso)
 
 
+def generar_demo() -> int:
+    """Genera el estudio de prueba en primer plano, con su progreso en la consola."""
+    from tfg_engine.datos import demo
+
+    try:
+        info = demo.generar(progreso=print)
+    except RuntimeError as e:
+        print(f"No se generan: {e}.")
+        return 1
+    return 1 if info["fallidos"] else 0
+
+
+def datos_de_prueba_en_segundo_plano() -> None:
+    """Si todavía no hay datos de prueba, los genera en un hilo aparte mientras la aplicación ya funciona (la línea de
+    frescura dice «Generando los datos de prueba…» hasta que acaban)."""
+    import threading
+
+    from tfg_engine.datos import demo
+
+    if demo.info() is not None or demo.generandose():
+        return
+    print("Aún no hay datos de prueba: se están generando en segundo plano (unos 10 minutos).")
+
+    def hilo():
+        try:
+            demo.generar(progreso=lambda _texto: None)
+            print("Datos de prueba generados.")
+        except Exception as e:                                      # se ve en la consola y se reintenta al arrancar
+            print(f"No se han podido generar los datos de prueba ({type(e).__name__}): prueba con --generar-demo.")
+
+    threading.Thread(target=hilo, name="datos-de-prueba", daemon=True).start()
+
+
 def main(argv=None) -> int:
     args = argumentos(argv)
     if args.estado_vm or args.encender_vm or args.apagar_vm:
         return ordenes_vm(args)
+    if args.generar_demo:
+        return generar_demo()
 
     preparar_django(args)
     comprobar_fin_sombra()
@@ -118,6 +156,7 @@ def main(argv=None) -> int:
 
     from tfg_trader.wsgi import application
 
+    datos_de_prueba_en_segundo_plano()
     modo = "solo datos de prueba (--demo)" if args.demo else "datos de prueba o reales, a elegir al entrar"
     print(f"Aplicación del TFG en http://127.0.0.1:{args.puerto}  ·  {modo}{'  ·  --dev' if args.dev else ''}")
     print("Para pararla: Ctrl + C")

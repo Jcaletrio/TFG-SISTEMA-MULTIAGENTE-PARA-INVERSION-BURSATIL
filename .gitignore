@@ -10,3 +10,6 @@
 django_app/.venv/
 django_app/datos_locales/
 django_app/capturas/reales/
+# Estudio de prueba generado (run_django_app.py --generar-demo): se rehace igual con la semilla fija, y el anterior apartado mientras se genera
+django_app/datos_demo/
+django_app/datos_demo.anterior/

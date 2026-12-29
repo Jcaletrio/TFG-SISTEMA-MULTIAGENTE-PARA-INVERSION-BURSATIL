@@ -7,8 +7,11 @@ pestañas, cinta, frescura y sesión de Trade Republic); los iconos de línea fi
 from __future__ import annotations
 
 import functools
+import importlib
+import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.shortcuts import render
@@ -17,7 +20,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from tfg.comun.universo import NOMBRES, VALORES
-from tfg_engine.datos import sombra
+from tfg_engine.datos import lector, rutas, sombra
 from tfg_engine.datos.modo import MARCA_PRUEBA, NOMBRE, PRUEBA, REAL
 
 DIA_A_DIA, RESULTADOS, GOBIERNO = "Día a día", "Resultados del estudio", "Gobierno"
@@ -91,6 +94,18 @@ def modo_de(request) -> str | None:
     return request.session.get("modo")
 
 
+def raiz(request) -> Path:
+    """La carpeta de la que leen los lectores para esta petición: la del modo (rutas.raiz) o, con los datos reales y
+    una sincronización anterior elegida en el Historial, la copia rehecha de esa sincronización."""
+    modo = modo_de(request)
+    historico = request.session.get("historico")
+    if modo == REAL and historico:
+        carpeta = rutas.DATOS_LOCALES / "historial" / f"{int(historico):05d}" / "respaldo"
+        if carpeta.is_dir():
+            return carpeta
+    return rutas.raiz(modo)
+
+
 def en_sombra(request) -> bool:
     """¿Se aplica la sombra a esta petición? Solo con los datos reales y antes del fin de la sombra."""
     return modo_de(request) == REAL and sombra.en_sombra(ahora(), settings.FIN_SOMBRA)
@@ -137,12 +152,80 @@ def _pastilla_tr(request) -> dict | None:
     return {"tono": tono, "texto": texto, "simulado": request.session.get("tr_simulado", False)}
 
 
-def _frescura(modo: str | None) -> str:
+def _hora(dt: datetime) -> str:
+    """«a las 09:14» si es de hoy y «el 26/01 a las 09:14» si no (hora de Madrid)."""
+    local, hoy = dt.astimezone(sombra.ZONA), ahora().astimezone(sombra.ZONA).date()
+    return f"a las {local:%H:%M}" if local.date() == hoy else f"el {local:%d/%m} a las {local:%H:%M}"
+
+
+def _info_demo() -> dict | None:
+    try:
+        return json.loads((rutas.DATOS_DEMO / "_demo" / "demo.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _ventana(raiz_real: Path) -> str:
+    """«Ventana de la mañana del 26/01» con la última rutina de la copia real."""
+    from tfg_engine.operacion import estado
+
+    try:
+        r = estado.ultima_rutina(raiz_real)
+    except lector.ErrorSombra:
+        return ""
+    if not r or not r.get("fecha"):
+        return ""
+    dia = datetime.fromisoformat(r["fecha"])
+    return f"Ventana de la {estado.NOMBRE_VENTANA.get(r.get('ventana'), r.get('ventana'))} del {dia:%d/%m}"
+
+
+def frescura(request) -> str:
+    """De cuándo son los datos que se ven (sección 3: «Ventana de la mañana del 26/01, sincronizado a las 09:14»)."""
+    modo = modo_de(request)
     if modo == PRUEBA:
-        return "Datos de prueba · aún no generados (fase 4)"
-    if modo == REAL:
-        return "Sin sincronizar · llega en la fase 4"
-    return ""
+        info = _info_demo()
+        if info is None:
+            if (rutas.DATOS_DEMO / "_demo" / "generando").is_file():        # demo.generandose(), sin cargar el generador
+                return "Datos de prueba · generándose (unos 10 minutos)"
+            return "Datos de prueba · aún no generados (run_django_app.py --generar-demo)"
+        generado = datetime.fromisoformat(info["generado_utc"]).astimezone(sombra.ZONA)
+        return f"Datos de prueba · generados el {generado:%d/%m/%Y a las %H:%M}"
+    if modo != REAL:
+        return ""
+    from .models import Sincronizacion
+
+    historico = request.session.get("historico")
+    if historico:
+        fila = Sincronizacion.objects.filter(pk=historico).first()
+        return f"Viendo la sincronización del {fila.inicio.astimezone(sombra.ZONA):%d/%m a las %H:%M}" if fila else ""
+    if importlib.import_module("myapp.global").sincronizando():
+        return "Sincronizando con Azure…"
+    fila = Sincronizacion.objects.exclude(resultado="en_marcha").first()
+    if fila is None:
+        return "Sin sincronizar todavía · pulsa «Actualizar datos»"
+    if fila.resultado == "error":
+        try:
+            motivo = json.loads(fila.detalle or "{}").get("mensaje", "")
+        except ValueError:
+            motivo = ""
+        return f"La última sincronización ({_hora(fila.inicio)}) ha fallado: {motivo}".strip()
+    partes = [x for x in (_ventana(rutas.RESPALDO_LOCAL), f"sincronizado {_hora(fila.fin or fila.inicio)}") if x]
+    texto = ", ".join(partes)
+    return texto[0].upper() + texto[1:] + (" · con fallos" if fila.resultado == "con_fallos" else "")
+
+
+def _cinta(request) -> list[dict]:
+    """El rating de la última noche de cada valor (visible siempre: es lo que trae el PDF)."""
+    from tfg_engine.front_office import recomendaciones
+
+    ratings = {}
+    modo = modo_de(request)
+    if modo in (PRUEBA, REAL):
+        try:
+            ratings = {r.get("valor"): r.get("rating") for r in recomendaciones.recomendaciones(raiz(request))}
+        except (lector.ErrorSombra, OSError):
+            ratings = {}
+    return [{"valor": v, "nombre": NOMBRES[v], "rating": ratings.get(v)} for v in VALORES]
 
 
 def contexto(request) -> dict:
@@ -158,8 +241,10 @@ def contexto(request) -> dict:
         "arranque_demo": settings.DEMO,
         "arranque_dev": settings.DEV,
         "grupos": [(g, [x for x in pestanas if x["p"].grupo == g]) for g in GRUPOS],
-        "cinta": [{"valor": v, "nombre": NOMBRES[v], "rating": None} for v in VALORES],
-        "frescura": _frescura(modo),
+        "cinta": _cinta(request),
+        "frescura": frescura(request),
+        "sincronizando": modo == REAL and importlib.import_module("myapp.global").sincronizando(),
+        "historico": modo == REAL and bool(request.session.get("historico")),
         "pastilla_tr": _pastilla_tr(request),
         "fin_sombra": settings.FIN_SOMBRA.astimezone(sombra.ZONA),
     }

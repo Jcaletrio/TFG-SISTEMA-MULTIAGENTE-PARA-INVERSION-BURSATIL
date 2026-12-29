@@ -1,0 +1,39 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block titulo %}Historial{% endblock %}
+{% block titulo_barra %}Historial de sincronizaciones{% endblock %}
+{% block contenido %}
+  {% for m in messages %}<div class="alerta alerta--{% if m.level_tag == "error" %}critico{% else %}bien{% endif %}" role="status">{{ m }}</div>{% endfor %}
+  <section class="tarjeta">
+    <h2 class="tarjeta__titulo">Sincronizaciones con Azure</h2>
+    <p class="tarjeta__nota">Cada vez que se traen los datos reales queda aquí: cuándo, qué ha bajado y la huella SHA-256 de
+      su manifiesto. Con «Ver así» la aplicación enseña los datos tal como estaban en esa sincronización (la sombra se sigue
+      aplicando).{% if not es_real %} Para usarlo, elige antes «Datos reales».{% endif %}</p>
+    {% if filas %}
+      <div class="tabla-caja">
+        <table class="tabla">
+          <thead><tr><th>Inicio</th><th>Resultado</th><th class="num">Bajados</th><th class="num">Sin cambios</th>
+            <th class="num">MB</th><th>Detalle</th><th>Huella del manifiesto</th><th></th></tr></thead>
+          <tbody>
+          {% for f in filas %}
+            <tr>
+              <td class="mono">{{ f.fila.inicio|date:"d/m/Y H:i" }}</td>
+              <td>{% if f.fila.resultado == "bien" %}<span class="chip chip--bien">Bien</span>{% elif f.fila.resultado == "con_fallos" %}<span class="chip chip--aviso">Con fallos</span>{% elif f.fila.resultado == "en_marcha" %}<span class="chip">En marcha</span>{% else %}<span class="chip chip--critico">Error</span>{% endif %}</td>
+              <td class="num mono">{{ f.fila.archivos }}</td>
+              <td class="num mono">{{ f.sin_cambios|default_if_none:"—" }}</td>
+              <td class="num mono">{{ f.fila.bytes|filesizeformat }}</td>
+              <td>{{ f.mensaje }}</td>
+              <td class="mono" title="{{ f.fila.manifiesto_sha256 }}">{{ f.fila.manifiesto_sha256|slice:":16"|default:"—" }}</td>
+              <td>{% if es_real and f.se_puede_ver %}
+                <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ f.fila.pk }}">
+                  <button class="boton boton--secundario boton--peque" type="submit"{% if historico == f.fila.pk %} disabled{% endif %}>{% if historico == f.fila.pk %}Viéndola{% else %}Ver así{% endif %}</button>
+                </form>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin sincronizaciones" texto="Todavía no se ha sincronizado nada. Elige «Datos reales» o pulsa «Actualizar datos»." %}
+    {% endif %}
+  </section>
+{% endblock %}

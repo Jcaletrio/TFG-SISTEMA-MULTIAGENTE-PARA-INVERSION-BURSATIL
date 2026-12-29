@@ -495,3 +495,7 @@ code.orden { white-space: normal; overflow-wrap: anywhere; }
   .eleccion, .alta { grid-template-columns: 1fr; }
   .col-3, .col-6 { grid-column: span 12; }
 }
+
+/* Sincronización y sincronizaciones anteriores */
+.barra__actualizar { display: inline-flex; margin: 0; }
+.historico { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

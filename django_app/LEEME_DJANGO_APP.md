@@ -4,13 +4,16 @@ Aplicación de escritorio que corre en el portátil de Javier (`http://127.0.0.1
 Sistema 2. No recalcula nada, no forma parte del sistema evaluado y no está sellada. El planteamiento completo está en
 `docs/PROMPT_DJANGO_APP.md`; este archivo explica cómo se instala, cómo se arranca y de dónde sale cada dato.
 
-**Estado: fases 2 y 3 (usuarios y Trade Republic de verdad).** Funcionan el inicio de sesión con bloqueo por
+**Estado: fase 4 (los datos).** Además de lo de las fases anteriores, ya hay datos en los dos modos: el estudio de
+prueba (apartado 5.1) y la sincronización de los datos reales con Azure, con su Historial (apartado 5.2). Las pestañas
+siguen vacías hasta las fases 5 (enero) y 6 (febrero).
+
+**Fases 2 y 3 (usuarios y Trade Republic de verdad).** Funcionan el inicio de sesión con bloqueo por
 intentos, el registro completo (código de alta, usuario, contraseña, teléfono y PIN, comprobados con Trade Republic
 antes de guardarlos en Key Vault, que la aplicación busca sola), la conexión real con Trade Republic al entrar (con la
 notificación en el móvil y la sesión renovada para la VM), «Cambiar el teléfono y el PIN», la recuperación con códigos
 de un solo uso, Mi cuenta, la pantalla para elegir los datos, el panel con las 14 pestañas (vacías), la sombra en el
-modo real, la galería de componentes (`--dev`) y las órdenes de la VM. Faltan: la sincronización con Azure y los datos
-de prueba (fase 4) y el contenido de las pestañas (fases 5 y 6).
+modo real, la galería de componentes (`--dev`) y las órdenes de la VM.
 
 ## 1. Reglas que la aplicación no rompe
 
@@ -130,7 +133,7 @@ django_app\.venv\Scripts\python django_app\run_django_app.py --cambiar-contrasen
 En el menú del usuario (arriba a la derecha) → **Mi cuenta**: tu nombre, usuario, teléfono enmascarado, Key Vault y
 cuántos códigos de recuperación te quedan; **cambiar la contraseña** (pide la actual) y **generar códigos nuevos**
 (pide la contraseña actual, anula los anteriores y enseña los nuevos una sola vez). También se cierra sesión desde
-ahí. El «Historial» de sincronizaciones llega en la fase 4.
+ahí. En el mismo menú está el **Historial** de sincronizaciones (apartado 5.2).
 
 **Cambiar el teléfono y el PIN** (en Mi cuenta, y también en el anillo rojo si Trade Republic ya no acepta los
 guardados): pide la contraseña de la aplicación, el teléfono y el PIN nuevos. Trade Republic los comprueba con una
@@ -166,7 +169,8 @@ y abre `http://127.0.0.1:8000`. Solo escucha en `127.0.0.1`: nadie más de la re
 | `--demo` | Solo datos de prueba: sin Key Vault, sin Blob y con Trade Republic simulado. Nunca enseña datos reales |
 | `--dev` | Modo de desarrollo: DEBUG, panel de administración (`/admin/`) y galería de componentes (`/componentes/`) |
 | `--puerto 8001` | Otro puerto (siempre en `127.0.0.1`) |
-| `--sin-sincronizar` | No sincroniza los datos reales al elegirlos (fase 4) |
+| `--sin-sincronizar` | No sincroniza los datos reales al elegirlos (se sincronizan con «Actualizar datos») |
+| `--generar-demo` | (Re)genera el estudio de prueba en `django_app/datos_demo/` (unos 10 minutos; apartado 5.1) y termina |
 | `--codigo-alta` | Código de un solo uso, válido 15 minutos, para crear un usuario (apartado 3.1; no arranca el servidor) |
 | `--cambiar-contrasena USUARIO` | Cambia la contraseña desde la consola (apartado 3.3; no arranca el servidor) |
 | `--estado-vm`, `--encender-vm`, `--apagar-vm [--forzar]` | La VM, sin arrancar el servidor (apartado 6) |
@@ -185,15 +189,64 @@ Cerrar sesión vacía la sesión entera: al volver a entrar se piden otra vez Tr
 
 | | Datos de prueba | Datos reales |
 | --- | --- | --- |
-| Origen | `django_app/datos_demo/` (fase 4) | Copia local de los contenedores `respaldo` y `obsidian` (fase 4) |
+| Origen | `django_app/datos_demo/` (apartado 5.1) | `django_app/datos_locales/`: copia de los contenedores `respaldo` y `obsidian` (apartado 5.2) |
 | Franja superior | «DATOS DE PRUEBA · NO SON DEL ESTUDIO» | Ninguna |
 | Pestañas de resultados | Abiertas | Bloqueadas hasta el 01/02/2027 |
 | Informes completos de los analistas | Sí (sintéticos) | No en enero (en sombra; decisión de Javier del 28/12) |
 | Descargas (PNG, SVG, CSV) | Llevan la marca y el sufijo `_DATOS_DE_PRUEBA` | Sin marca |
-| «Actualizar datos» | No hay (no hay nada que sincronizar) | Sincroniza con Azure (fase 4) |
+| Línea de frescura (barra superior) | «Datos de prueba · generados el …» | «Ventana de la mañana del 26/01, sincronizado a las 09:14» |
+| «Actualizar datos» | No hay (no hay nada que sincronizar) | Sincroniza con Azure (apartado 5.2) |
 
 Las pestañas **Recomendaciones, Cartera real, Validación y Auditoría** son parciales: en enero se ve lo que no está en
 sombra (por ejemplo, el sello, la parada y el inventario en Validación) y el resto se abre el 01/02/2027.
+
+### 5.1 El estudio de prueba (`django_app/datos_demo/`)
+
+Un estudio entero **inventado**, con las mismas rutas y el mismo formato que el de verdad, de enero a finales de
+febrero de 2027: las 21 noches de decisión de enero con los 10 valores, y en febrero las etiquetas, los contrastes, el
+dictamen y el informe de la LoD3. Así, durante enero, todas las pestañas (también las de febrero) se ven llenas para
+preparar la memoria de demostración, sin enseñar nada del estudio real.
+
+- **Qué se inventa:** solo lo que en la VM viene de fuera: precios (paseos aleatorios), informes de los agentes
+  (empiezan por «DATOS DE PRUEBA»), diario, Investing, consenso, cartera de Trade Republic y estado de la VM.
+- **Qué se calcula:** todo lo demás, con los scripts de siempre del repositorio lanzados como en la VM y sin red
+  (libro de carteras, fichas de tesis, límites, riesgo, backtesting, señales puntuadas, contrastes, rendimiento,
+  humano en el bucle, cadena de la LoD3, PDF…). Una sola forma de medir: la aplicación no calcula ninguna cifra.
+- **Neutro:** ninguna fuente sabe nada del futuro y ninguna cartera gana por construcción. Con la semilla fija
+  (20270256) todos los contrastes salen «no concluyentes» y ninguna fuente se relaciona con la rentabilidad a 5
+  sesiones; una prueba automática lo comprueba. Verlos no enseña nada sobre el resultado de enero (H4).
+- **Hora del estudio:** los scripts corren con el reloj fijado en la noche o la mañana que se simula
+  (`tfg_engine/datos/reloj.py`), así que los PDF, las capturas y los sellos llevan fechas de 2027. El «hoy» del
+  estudio de prueba es el 05/03/2027.
+- **Cómo se genera:** la primera vez que arrancas la aplicación sin datos de prueba se generan solos en segundo plano
+  (la línea de frescura dice «generándose»). Para rehacerlos:
+
+  ```powershell
+  django_app\.venv\Scripts\python django_app\run_django_app.py --generar-demo
+  ```
+
+  Tarda unos 10 minutos (4 son del backtesting de diez años) y ocupa unos 100 MB. Se genera en su sitio y el
+  anterior se aparta en `datos_demo.anterior/` hasta terminar: si algo falla, vuelve el anterior. `_demo/demo.json`
+  dice cuándo, con qué semilla y qué pasos fallaron, y `_demo/registros/` guarda la salida de cada script. Ninguna
+  de las dos carpetas se sube a git: con la misma semilla salen los mismos datos.
+
+### 5.2 Los datos reales: sincronización e historial (`django_app/datos_locales/`)
+
+- **Cuándo:** al elegir «Datos reales» (salvo con `--sin-sincronizar`) y cada vez que pulsas **«Actualizar datos»**.
+  Corre en segundo plano: la línea de frescura dice «Sincronizando con Azure…» y la página se recarga sola al acabar.
+- **Qué trae:** solo lo que ha cambiado (compara la huella MD5 de cada archivo con la que guarda Azure), de los
+  contenedores `respaldo` y `obsidian`. **Antes del 01/02/2027 no pide a Azure nada de lo que está en sombra:** ni
+  siquiera lista esas carpetas. Ese día, la siguiente sincronización trae el resto.
+- **Copia intocable:** cada archivo queda de solo lectura; el que se sustituye se guarda antes en
+  `datos_locales/versiones/` con su SHA-256 por nombre.
+- **Historial** (menú del usuario → Historial): cada sincronización con su hora, su resultado, cuántos archivos ha
+  bajado y la huella SHA-256 de su manifiesto (`datos_locales/sincronizaciones/`). Con **«Ver así»** la aplicación
+  enseña los datos tal como estaban en esa sincronización (se rehacen en `datos_locales/historial/`; la sombra se sigue
+  aplicando) hasta que pulsas «Volver a los datos actuales».
+- **Si falla:** la línea de frescura dice por qué (sin `az login`, falta un permiso, Avast intercepta la conexión…) y
+  la copia anterior sigue valiendo. Los archivos que fallan se reintentan la vez siguiente.
+- La cuenta de almacenamiento la busca sola en el grupo `rg-tfg-sistema2` con tu `az login` (o la variable
+  `TFG_STORAGE`); no hay que escribir su nombre en ningún sitio.
 
 ## 6. Encender y apagar la VM
 
@@ -222,7 +275,7 @@ az vm deallocate -g rg-tfg-sistema2 -n vm-tfg2
 
 `az vm deallocate` no mira las ventanas de la rutina: compruébalas tú antes.
 
-## 7. Permisos de Azure (fase 4)
+## 7. Permisos de Azure
 
 Tu usuario necesita:
 - ver los recursos del grupo `rg-tfg-sistema2` (rol *Lector* o más sobre la suscripción; como propietario ya lo
@@ -231,6 +284,10 @@ Tu usuario necesita:
   Officer*: el alta, la entrada y «Cambiar el teléfono y el PIN» los usan);
 - *Storage Blob Data Reader* sobre los contenedores `respaldo` y `obsidian`;
 - *Storage Blob Data Contributor* sobre `diario`.
+
+Desde el 29/12/2026 tu usuario ya los tiene todos. **Ojo:** el permiso de lectura sobre `respaldo` deja a tu usuario
+de Azure leer el contenedor entero, también lo que está en sombra. La aplicación no lo descarga hasta el 01/02, pero
+en enero **no abras ese contenedor por tu cuenta** (portal de Azure, Storage Explorer o `az storage blob`).
 
 Si falta uno, la aplicación dirá cuál y con qué orden se da, sin fallar entera. La orden tiene esta forma
 (`<cuenta>` es la cuenta de almacenamiento del sistema, la que empieza por `sttfg2`):
@@ -263,7 +320,11 @@ de la base de datos y de los registros no los encuentra), entrada que solo se po
 sesión, cada motivo de error sin enseñar detalles, la franja de la mañana, el código de la app de autenticación,
 «Cambiar el teléfono y el PIN», que el cliente de pytr lleva los bloqueos de `tr_lectura.py` (ninguna orden), que las
 cookies temporales se borran, la búsqueda del Key Vault, la recuperación con un código que no sirve dos veces, Mi
-cuenta, la consola y que los nombres de los secretos son los de `tr_lectura.py`. Después de cualquier cambio, pasa
+cuenta, la consola y que los nombres de los secretos son los de `tr_lectura.py`. Y los datos (fase 4): el estudio de
+prueba se genera con su marca y sin salir de su carpeta, el generador nunca mira la copia real, los agentes, el humano
+e Investing no aciertan más que el azar, los lectores de cada oficina leen el estudio de prueba, con la copia real lo
+que está en sombra no se abre en enero, el reloj fijado, y la sincronización con un Blob falso (solo baja lo visible,
+solo lo que cambia, de solo lectura, con versiones, manifiesto, «Ver así» y errores explicados). Después de cualquier cambio, pasa
 también las tres pruebas del repositorio que pide `CLAUDE.md`.
 
 ## 10. Recursos de terceros, servidos sin Internet

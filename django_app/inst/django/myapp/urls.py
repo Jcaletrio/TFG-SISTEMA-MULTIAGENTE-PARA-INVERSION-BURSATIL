@@ -18,6 +18,9 @@ urlpatterns = [
     path("trade-republic/codigo/", views.tr_codigo, name="tr_codigo"),
     path("trade-republic/credenciales/", views.tr_credenciales, name="tr_credenciales"),
     path("datos/elegir/", views.elegir_datos, name="elegir_datos"),
+    path("datos/actualizar/", views.actualizar_datos, name="actualizar_datos"),
+    path("datos/estado/", views.estado_datos, name="estado_datos"),
+    path("cuenta/historial/", views.historial, name="historial"),
     # programa principal (sección 6)
     path("", views.inicio, name="inicio"),
     path("cuenta/", views.cuenta, name="cuenta"),
