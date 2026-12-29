@@ -1,0 +1,18 @@
+{% extends base_plantilla %}{% load ui_tags %}
+{% block titulo %}Códigos de recuperación{% endblock %}
+{% block titulo_barra %}Mi cuenta{% endblock %}
+{% block clase_tarjeta %}acceso__tarjeta--media{% endblock %}
+{% block contenido %}
+  <section class="codigos-pagina">
+    <h1 class="acceso__titulo">Guarda tus códigos de recuperación</h1>
+    <p class="acceso__subtitulo">Sirven para cambiar la contraseña si la olvidas; cada uno, una sola vez. <strong>Es la única vez que se enseñan:</strong> guárdalos fuera de este portátil (en papel o en tu gestor de contraseñas).</p>
+    <ol class="codigos" data-codigos data-usuario="{{ nombre_usuario }}" data-fecha="{{ fecha|date:'d/m/Y H:i' }}">
+      {% for c in codigos %}<li class="codigos__codigo">{{ c }}</li>{% endfor %}
+    </ol>
+    <button class="boton boton--secundario boton--ancho" type="button" data-descargar-codigos>{% icono "descargar" 16 %}Descargar en .txt</button>
+    <form action="{{ volver }}" method="get" class="formulario codigos__salida">
+      <label class="casilla"><input type="checkbox" required data-codigos-guardados><span>Los he guardado</span></label>
+      <button class="boton boton--principal boton--ancho" type="submit" data-codigos-volver>{{ volver_texto }}</button>
+    </form>
+  </section>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "myapp/base_acceso.html" %}
+{% block titulo %}Cambiar el teléfono y el PIN{% endblock %}
+{% block clase_tarjeta %}acceso__tarjeta--media{% endblock %}
+{% block contenido %}
+  <h1 class="acceso__titulo">Cambiar el teléfono y el PIN</h1>
+  <p class="acceso__subtitulo">Los de tu cuenta de Trade Republic. Antes de guardarlos, Trade Republic los comprueba: te llegará una notificación al móvil para confirmarla.</p>
+  {% if error %}<div class="alerta alerta--critico" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>{# para el gestor de contraseñas #}
+    {% include "myapp/componentes/campo.html" with campo=formulario.actual ojo="la contraseña" %}
+    {% include "myapp/componentes/campo.html" with campo=formulario.telefono ojo="el teléfono" ayuda="Con el prefijo, como +34600111222." %}
+    {% include "myapp/componentes/campo.html" with campo=formulario.pin ojo="el PIN" %}
+    <div class="destino-kv{% if error_kv %} destino-kv--error{% endif %}">
+      <span class="destino-kv__etiqueta">Se guardan en el Key Vault</span>
+      {% if key_vault_nombre %}<span class="destino-kv__nombre mono">{{ key_vault_nombre }}</span>
+      {% else %}<span class="destino-kv__error">{{ error_kv }}</span>{% endif %}
+    </div>
+    <button class="boton boton--principal boton--ancho" type="submit">Comprobar y guardar</button>
+    <a class="boton boton--texto boton--ancho" href="{{ volver }}">Volver</a>
+  </form>
+{% endblock %}

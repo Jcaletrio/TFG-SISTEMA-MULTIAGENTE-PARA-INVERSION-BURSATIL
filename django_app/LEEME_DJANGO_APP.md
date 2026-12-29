@@ -4,15 +4,20 @@ Aplicación de escritorio que corre en el portátil de Javier (`http://127.0.0.1
 Sistema 2. No recalcula nada, no forma parte del sistema evaluado y no está sellada. El planteamiento completo está en
 `docs/PROMPT_DJANGO_APP.md`; este archivo explica cómo se instala, cómo se arranca y de dónde sale cada dato.
 
-**Estado: fase 1 (esqueleto y aspecto).** Funcionan el acceso, la conexión con Trade Republic **simulada**, la pantalla
-para elegir los datos, el panel con las 14 pestañas (vacías), la sombra en el modo real, la galería de componentes
-(`--dev`) y las órdenes de la VM. Faltan: los usuarios y la recuperación (fase 2), Trade Republic de verdad (fase 3),
-la sincronización con Azure y los datos de prueba (fase 4) y el contenido de las pestañas (fases 5 y 6).
+**Estado: fases 2 y 3 (usuarios y Trade Republic de verdad).** Funcionan el inicio de sesión con bloqueo por
+intentos, el registro completo (código de alta, usuario, contraseña, teléfono y PIN, comprobados con Trade Republic
+antes de guardarlos en Key Vault, que la aplicación busca sola), la conexión real con Trade Republic al entrar (con la
+notificación en el móvil y la sesión renovada para la VM), «Cambiar el teléfono y el PIN», la recuperación con códigos
+de un solo uso, Mi cuenta, la pantalla para elegir los datos, el panel con las 14 pestañas (vacías), la sombra en el
+modo real, la galería de componentes (`--dev`) y las órdenes de la VM. Faltan: la sincronización con Azure y los datos
+de prueba (fase 4) y el contenido de las pestañas (fases 5 y 6).
 
 ## 1. Reglas que la aplicación no rompe
 
-- **Trade Republic solo en lectura.** La aplicación no importa `pytr`: la conexión real (fase 3) pasará por
-  `trade_republic/tr_lectura.py`, el único que lo importa. No hay ninguna orden de compra ni de venta.
+- **Trade Republic solo en lectura.** La aplicación no importa `pytr`: la conexión real usa las funciones de
+  `trade_republic/tr_lectura.py`, el único que lo importa, con sus mismos bloqueos (ninguna orden de compra ni de
+  venta, solo las rutas de entrar y leer, y solo hacia Trade Republic). La aplicación solo inicia sesión: no lee la
+  cartera, eso lo hace la VM.
 - **Credenciales solo en Key Vault.** Teléfono, PIN y sesión de Trade Republic no se guardan en el portátil ni en
   ningún registro; el filtro de los registros tacha teléfonos, PIN, tokens, claves y cadenas largas.
 - **No toca nada sellado.** Ni `tfg/`, ni `pruebas/`, ni `maquina_virtual/`, ni `trade_republic/`, ni `n8n_telegram/`,
@@ -35,23 +40,117 @@ django_app\.venv\Scripts\python -m pip install -r django_app\requirements_django
 
 `requirements_django.txt` instala lo del repositorio (`requirements.txt`, para leer las salidas con sus mismas
 funciones), lo de `trade_republic/requirements_tr.txt` **sin pytr**, y Django 6.1.4, waitress 3.0.2,
-argon2-cffi 25.1.0 y plotly 7.3.0. pytr solo hará falta en la fase 3, y se instalará comprobando su hash como explica
-`trade_republic/requirements_tr.txt`.
+argon2-cffi 25.1.0 y plotly 7.3.0.
+
+**pytr 0.4.10**, para la conexión real con Trade Republic, se instala aparte y comprobando su huella, como explica
+`trade_republic/requirements_tr.txt` (con `--demo` no hace falta):
+
+```powershell
+django_app\.venv\Scripts\python -m pip download --no-deps pytr==0.4.10 -d django_app\datos_locales\ruedas
+(Get-FileHash django_app\datos_locales\ruedas\pytr-0.4.10-py3-none-any.whl -Algorithm SHA256).Hash
+# tiene que salir CFDD2A8F5426B28F59B21405916B0C348D10006F22FF4AEFA715B34DFDAA5DD6
+django_app\.venv\Scripts\python -m pip install --no-deps django_app\datos_locales\ruedas\pytr-0.4.10-py3-none-any.whl
+```
 
 `django_app/.venv/`, `django_app/datos_locales/` (base de datos, clave de Django, registros, copia de Azure) y
 `django_app/capturas/reales/` están en `.gitignore`.
 
-## 3. Primer usuario (temporal, hasta la fase 2)
+## 3. Usuarios
 
-El alta con código de un solo uso, teléfono y PIN llega en la fase 2. Mientras tanto, para entrar:
+### 3.1 Crear un usuario (pantalla «Crear un nuevo usuario»)
+
+Para que nadie más cree usuarios en el portátil, el alta pide un **código de alta** que solo sale en la consola:
 
 ```powershell
-django_app\.venv\Scripts\python django_app\inst\django\manage.py migrate
-django_app\.venv\Scripts\python django_app\inst\django\manage.py createsuperuser
+django_app\.venv\Scripts\python django_app\run_django_app.py --codigo-alta
 ```
 
-Pide un nombre de usuario y una contraseña de al menos 12 caracteres (se guarda con Argon2). El correo se puede dejar
-vacío.
+Imprime un código `XXXX-XXXX-XXXX` que vale **15 minutos** y para **un solo usuario** (no arranca el servidor). Antes,
+comprueba que hay una sesión de Azure con `az account show` (si no, `az login`). Con la aplicación arrancada, en «Crear
+un nuevo usuario» se rellenan:
+
+- **Código de alta.**
+- **Tu usuario:** **Nombre** (el que se ve arriba a la derecha), **Usuario**, **Contraseña** y **Repite la
+  contraseña** (al menos 12 caracteres, que no sea común ni solo números; se guarda con Argon2).
+- **Cuenta de Trade Republic:** el **Teléfono** con el prefijo (`+34…`) y el **PIN** de 4 cifras.
+
+El Key Vault no se escribe: la aplicación lo busca sola en tu Azure con tu `az login` (es el `kv-tfg2-…` del grupo
+`rg-tfg-sistema2`) y lo enseña debajo del PIN («Se guardan en el Key Vault kv-tfg2-…»). Si no lo encuentra, lo dice
+ahí mismo (apartado 3.4).
+
+Al pulsar «Crear usuario»:
+1. Pasa a la pantalla del anillo y **te llega una notificación de Trade Republic al móvil**. Confírmala. Si tu cuenta
+   usa una app de autenticación, pide su código de 6 cifras.
+2. **Solo cuando la confirmas**, la aplicación guarda en Key Vault el teléfono (`tr-telefono`), el PIN (`tr-pin`) y la
+   sesión para la VM (`tr-sesion`), crea el usuario y te deja dentro: el anillo se pone en verde. Una sola
+   notificación sirve para el alta y para la primera entrada.
+3. Si Trade Republic no acepta el teléfono o el PIN, la rechazas o se acaba el tiempo, **no se guarda nada, no se crea
+   el usuario ni se gasta el código**: «Volver al formulario» y se repite.
+4. Salen **una sola vez** los **10 códigos de recuperación**, con «Descargar en .txt». Marca «Los he guardado» y
+   «Continuar» lleva a elegir los datos. Guárdalos fuera del portátil (en papel o en tu gestor de contraseñas).
+
+En la base de datos solo quedan el nombre, el usuario, el hash de la contraseña, el Key Vault, los nombres de los
+secretos y el teléfono enmascarado (`+34 6** *** *12`). El teléfono y el PIN no se guardan en el portátil.
+
+Con `--demo`, Trade Republic y Key Vault son dobles en memoria: no se toca Azure ni llega nada al móvil.
+
+### 3.2 Iniciar sesión y bloqueo
+
+El error es siempre «Usuario o contraseña incorrectos». **5 fallos con el mismo usuario en 15 minutos lo bloquean 15
+minutos** (contados desde el quinto), exista el usuario o no, y sin distinguir mayúsculas. Un acierto reinicia la
+cuenta. Cada intento queda anotado en la base de datos local (fecha, usuario escrito y resultado), nunca la
+contraseña.
+
+### 3.3 ¿Has olvidado tu contraseña?
+
+En «¿Has olvidado tu contraseña?»: usuario, un código de recuperación (`XXXX-XXXX`; da igual en minúsculas o con
+espacios), la nueva contraseña y repetirla. Cada código sirve una vez; al usarlo, el inicio de sesión dice cuántos
+quedan. Cuenta para el mismo bloqueo que el inicio de sesión. Si no quedan códigos, o estás bloqueado y no quieres
+esperar, cámbiala desde la consola (también libera el bloqueo):
+
+```powershell
+django_app\.venv\Scripts\python django_app\run_django_app.py --cambiar-contrasena <usuario>
+```
+
+### 3.4 Si Key Vault o Trade Republic fallan
+
+| Lo que dice la pantalla | Qué hacer |
+| --- | --- |
+| «No hay una sesión de Azure válida… ejecuta az login» | `az login` en un terminal, entra con tu cuenta y repite |
+| «No encuentro el Key Vault del sistema en tu Azure…» | Comprueba con `az account show` que has entrado con la cuenta del TFG. Si tienes más de uno, pon el bueno en la variable `TFG_KEY_VAULT` antes de arrancar |
+| «Tu usuario de Azure no tiene permiso…» | Da el rol con la orden que sale en la pantalla (rol *Key Vault Secrets Officer* sobre ese Key Vault) |
+| «No se ha podido llegar a Azure / a Key Vault…» | Sin Internet o el antivirus intercepta la conexión: en Avast, excepción del Escudo web para `*.vault.azure.net` y `management.azure.com` |
+| «Trade Republic no ha aceptado ese teléfono y ese PIN» (alta) o «…el teléfono o el PIN guardados» (al entrar) | Revísalos. Si los cambiaste en Trade Republic, «Cambiar el teléfono y el PIN» (apartado 3.5) |
+| «Has rechazado el inicio de sesión» / «Se ha acabado el tiempo» / «La notificación ha caducado» | «Reintentar» y confirma la notificación en el móvil antes de que acabe la cuenta atrás |
+| «Trade Republic pide esperar» | Demasiados intentos seguidos: espera unos minutos |
+| «De 07:30 a 08:30 la VM está leyendo tu cartera…» | De 07:30 a 08:30, de martes a sábado: espera a las 08:30 (apartado 3.6) |
+
+### 3.5 Mi cuenta
+
+En el menú del usuario (arriba a la derecha) → **Mi cuenta**: tu nombre, usuario, teléfono enmascarado, Key Vault y
+cuántos códigos de recuperación te quedan; **cambiar la contraseña** (pide la actual) y **generar códigos nuevos**
+(pide la contraseña actual, anula los anteriores y enseña los nuevos una sola vez). También se cierra sesión desde
+ahí. El «Historial» de sincronizaciones llega en la fase 4.
+
+**Cambiar el teléfono y el PIN** (en Mi cuenta, y también en el anillo rojo si Trade Republic ya no acepta los
+guardados): pide la contraseña de la aplicación, el teléfono y el PIN nuevos. Trade Republic los comprueba con una
+notificación al móvil y **solo si la confirmas** se sustituyen en Key Vault; si no, se quedan los de antes.
+
+### 3.6 La conexión con Trade Republic al entrar
+
+Después del usuario y la contraseña, la aplicación lee el teléfono y el PIN de Key Vault e inicia sesión en Trade
+Republic (solo lectura): **te llega la notificación al móvil** y el anillo espera con la cuenta atrás (2 minutos). Se
+pone en verde y entras **solo cuando la confirmas**; si la rechazas o se acaba el tiempo, se pone en rojo con
+«Reintentar», «Cambiar el teléfono y el PIN» y «Cerrar sesión».
+
+- **Cada entrada renueva la sesión que usa la VM** (`tr-sesion` en Key Vault, válida 24 horas). Sustituye a
+  `trade_republic/renovar_sesion.ps1`, que queda de reserva. La barra superior dice hasta cuándo vale.
+- **De 07:30 a 08:30, de martes a sábado**, la VM está leyendo tu cartera con la sesión guardada, y una sesión nueva la
+  cortaría. En esa franja la aplicación no pide otra: si la guardada sigue valiendo, entras con ella sin notificación
+  («Sesión actual, no renovada»); si no, te pide esperar a las 08:30. El alta y «Cambiar el teléfono y el PIN» también
+  esperan. Por la noche no hace falta: la VM solo mira hasta cuándo vale la sesión.
+- Las cookies de la sesión solo pasan por una carpeta temporal que se borra al terminar, y la aplicación nunca enseña
+  el texto de un error de Trade Republic: solo el motivo en claro.
 
 ## 4. Arranque
 
@@ -68,14 +167,15 @@ y abre `http://127.0.0.1:8000`. Solo escucha en `127.0.0.1`: nadie más de la re
 | `--dev` | Modo de desarrollo: DEBUG, panel de administración (`/admin/`) y galería de componentes (`/componentes/`) |
 | `--puerto 8001` | Otro puerto (siempre en `127.0.0.1`) |
 | `--sin-sincronizar` | No sincroniza los datos reales al elegirlos (fase 4) |
-| `--codigo-alta` | Código de un solo uso, válido 15 minutos, para crear un usuario (fase 2) |
-| `--cambiar-contrasena USUARIO` | Cambia la contraseña desde la consola (fase 2) |
+| `--codigo-alta` | Código de un solo uso, válido 15 minutos, para crear un usuario (apartado 3.1; no arranca el servidor) |
+| `--cambiar-contrasena USUARIO` | Cambia la contraseña desde la consola (apartado 3.3; no arranca el servidor) |
 | `--estado-vm`, `--encender-vm`, `--apagar-vm [--forzar]` | La VM, sin arrancar el servidor (apartado 6) |
 
 **El recorrido al entrar:**
 1. Iniciar sesión. Un error dice siempre «Usuario o contraseña incorrectos», sin decir cuál de los dos falla.
-2. Conexión con Trade Republic (solo lectura): un anillo con la cuenta atrás mientras confirmas en el móvil. En la
-   fase 1 es simulada y lo dice en un aviso ámbar.
+2. Conexión con Trade Republic (solo lectura): te llega la notificación al móvil y un anillo con la cuenta atrás
+   espera a que la confirmes, con tu teléfono enmascarado debajo (apartado 3.6). Con `--demo` es simulada y lo dice
+   en un aviso ámbar.
 3. Elegir los datos: «Datos de prueba» o «Datos reales». Se puede cambiar en cualquier momento con la pastilla de
    la barra superior.
 
@@ -125,7 +225,10 @@ az vm deallocate -g rg-tfg-sistema2 -n vm-tfg2
 ## 7. Permisos de Azure (fase 4)
 
 Tu usuario necesita:
-- leer y escribir los secretos `tr-telefono`, `tr-pin` y `tr-sesion` (ya los tiene, para renovar la sesión);
+- ver los recursos del grupo `rg-tfg-sistema2` (rol *Lector* o más sobre la suscripción; como propietario ya lo
+  tienes), para encontrar el Key Vault;
+- leer y escribir los secretos `tr-telefono`, `tr-pin` y `tr-sesion` (ya los tiene con el rol *Key Vault Secrets
+  Officer*: el alta, la entrada y «Cambiar el teléfono y el PIN» los usan);
 - *Storage Blob Data Reader* sobre los contenedores `respaldo` y `obsidian`;
 - *Storage Blob Data Contributor* sobre `diario`.
 
@@ -152,9 +255,16 @@ django_app\.venv\Scripts\python django_app\inst\django\manage.py test myapp
 ```
 
 Corren sin red ni Azure. Comprueban el acceso, el paso obligatorio, los modos, la sombra, la seguridad (cabeceras,
-CSP, filtro de registros), las pantallas, la estructura (nadie importa pytr, el motor no depende de Django) y las
-órdenes de la VM con un Azure falso. Después de cualquier cambio, pasa también las tres pruebas del repositorio que
-pide `CLAUDE.md`.
+CSP, filtro de registros), las pantallas, la estructura (nadie importa pytr, el motor no depende de Django), las
+órdenes de la VM con un Azure falso y los usuarios y Trade Republic con un Key Vault y un Trade Republic falsos:
+bloqueo tras 5 intentos, alta sin código imposible, código de alta de un solo uso y caducado a los 15 minutos, alta
+que solo guarda y crea el usuario si Trade Republic acepta y confirmas, teléfono y PIN solo en Key Vault (un volcado
+de la base de datos y de los registros no los encuentra), entrada que solo se pone en verde al confirmar y renueva la
+sesión, cada motivo de error sin enseñar detalles, la franja de la mañana, el código de la app de autenticación,
+«Cambiar el teléfono y el PIN», que el cliente de pytr lleva los bloqueos de `tr_lectura.py` (ninguna orden), que las
+cookies temporales se borran, la búsqueda del Key Vault, la recuperación con un código que no sirve dos veces, Mi
+cuenta, la consola y que los nombres de los secretos son los de `tr_lectura.py`. Después de cualquier cambio, pasa
+también las tres pruebas del repositorio que pide `CLAUDE.md`.
 
 ## 10. Recursos de terceros, servidos sin Internet
 
@@ -241,10 +351,17 @@ Lo que está en sombra no llega al portátil antes de esa fecha.
 2. **Los registros de llamadas de la API llevan los informes completos.** `fo/.tradingagents/llamadas/*.jsonl`
    guardan los mensajes y las respuestas enteras de los analistas, así que están en sombra. En enero, el gasto de la
    API sale de `intercambio/estado/fo/gasto_api.json`, que ya calcula `api_key.coste` en la VM.
-3. **Usuarios.** Hasta la fase 2 no hay alta propia; para las capturas se usó un usuario local de prueba,
-   `prueba`, solo en la base de datos local (fuera de git).
-4. **Trade Republic simulado.** Hasta la fase 3 la conexión es simulada: no se conecta a la cuenta, no llega nada al
-   móvil y el teléfono sale enmascarado entero (`+34 *** *** ***`).
+3. **Usuarios.** Desde la fase 2 hay alta propia (apartado 3). Las capturas se hacen con `--demo` y un usuario local
+   de prueba, solo en la base de datos local (fuera de git), que se borra después.
+4. **Trade Republic de verdad (fase 3, adelantada el 29/12).** Al entrar y en el alta la conexión es real (apartados
+   3.1 y 3.6); con `--demo` sigue simulada. La aplicación solo inicia sesión y guarda la sesión para la VM: no lee la
+   cartera.
+5. **Key Vault desde la aplicación (fase 2).** `tfg_engine/trade_republic/key_vault.py` hace lo mismo que las funciones
+   de Key Vault de `tr_lectura.py` (mismos nombres de secretos, mismo tope de tamaño y las mismas credenciales sin
+   navegador), pero sin terminar el proceso (`tr_lectura` lanza `SystemExit`, que pararía el servidor) y con los
+   errores explicados. Una prueba comprueba que los nombres siguen siendo los de `tr_lectura`. El Key Vault se busca
+   solo, en modo lectura, con Azure Resource Manager (los `kv-tfg2-…` del grupo `rg-tfg-sistema2`), una vez por
+   arranque.
 
 ## 13. Preguntas frecuentes
 

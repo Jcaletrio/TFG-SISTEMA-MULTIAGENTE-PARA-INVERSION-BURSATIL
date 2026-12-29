@@ -8,8 +8,8 @@ Uso, desde la carpeta del repositorio y con el entorno de la aplicación (ver LE
   ... --dev                     DEBUG, panel de administración y galería de componentes (solo para desarrollar)
   ... --puerto 8001             otro puerto (siempre en 127.0.0.1)
   ... --sin-sincronizar         no sincronizar los datos reales al elegirlos (fase 4)
-  ... --codigo-alta             código de un solo uso, válido 15 minutos, para crear un usuario (fase 2)
-  ... --cambiar-contrasena U    cambiar la contraseña del usuario U desde la consola (fase 2)
+  ... --codigo-alta             código de un solo uso, válido 15 minutos, para crear un usuario (no arranca el servidor)
+  ... --cambiar-contrasena U    cambiar la contraseña del usuario U desde la consola (no arranca el servidor)
   ... --estado-vm               estado de vm-tfg2 (no cambia nada)
   ... --encender-vm             encenderla fuera de sus horarios
   ... --apagar-vm [--forzar]    apagarla (desasignarla); no lo hace en mitad de una ventana de la rutina sin --forzar
@@ -107,8 +107,12 @@ def main(argv=None) -> int:
     call_command("migrate", interactive=False, verbosity=0)
 
     if args.codigo_alta or args.cambiar_contrasena:
-        print("Las altas con código y el cambio de contraseña desde la consola llegan en la fase 2 (usuarios).")
-        return 1
+        import importlib
+
+        acceso = importlib.import_module("myapp.global")       # «global» es palabra reservada de Python
+        if args.codigo_alta:
+            return acceso.consola_codigo_alta()
+        return acceso.consola_cambiar_contrasena(args.cambiar_contrasena)
 
     from waitress import serve
 

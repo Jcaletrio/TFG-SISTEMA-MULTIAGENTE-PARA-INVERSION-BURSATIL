@@ -1,0 +1,36 @@
+{% extends "myapp/base_acceso.html" %}
+{% block titulo %}Crear un nuevo usuario{% endblock %}
+{% block clase_tarjeta %}acceso__tarjeta--ancha{% endblock %}
+{% block contenido %}
+  <h1 class="acceso__titulo">Crear un nuevo usuario</h1>
+  <p class="acceso__subtitulo">Hace falta un código de alta, que vale 15 minutos y para un solo usuario. Se saca en la consola, en la carpeta del repositorio:
+    <code class="orden">django_app\.venv\Scripts\python django_app\run_django_app.py --codigo-alta</code></p>
+  {% if error %}<div class="alerta alerta--critico" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <div class="alta__codigo">{% include "myapp/componentes/campo.html" with campo=formulario.codigo_alta %}</div>
+    <div class="alta">
+      <fieldset class="bloque">
+        <legend class="bloque__titulo">Tu usuario</legend>
+        {% include "myapp/componentes/campo.html" with campo=formulario.nombre ayuda="El que se ve arriba a la derecha." %}
+        {% include "myapp/componentes/campo.html" with campo=formulario.usuario %}
+        {% include "myapp/componentes/campo.html" with campo=formulario.contrasena ojo="la contraseña" ayuda="Al menos 12 caracteres, que no sea una contraseña común ni solo números." %}
+        {% include "myapp/componentes/campo.html" with campo=formulario.repetir ojo="la contraseña" %}
+      </fieldset>
+      <fieldset class="bloque">
+        <legend class="bloque__titulo">Cuenta de Trade Republic</legend>
+        {% include "myapp/componentes/campo.html" with campo=formulario.telefono ojo="el teléfono" ayuda="Con el prefijo, como +34600111222." %}
+        {% include "myapp/componentes/campo.html" with campo=formulario.pin ojo="el PIN" ayuda="El de 4 cifras con el que entras en la app." %}
+        <div class="destino-kv{% if error_kv %} destino-kv--error{% endif %}" data-destino-kv>
+          <span class="destino-kv__etiqueta">Se guardan en el Key Vault</span>
+          {% if key_vault_nombre %}<span class="destino-kv__nombre mono">{{ key_vault_nombre }}</span>
+          {% else %}<span class="destino-kv__error">{{ error_kv }}</span>{% endif %}
+        </div>
+        {% if arranque_demo %}<p class="bloque__nota">Con --demo, Trade Republic y Key Vault son simulados: no se toca Azure ni llega nada al móvil.</p>
+        {% else %}<p class="bloque__nota">Al pulsar «Crear usuario» te llega una notificación de Trade Republic al móvil. Cuando la confirmas, el teléfono y el PIN se guardan en Key Vault, se crea el usuario y entras. Si Trade Republic no los acepta, no se guarda nada.</p>{% endif %}
+      </fieldset>
+    </div>
+    <button class="boton boton--principal boton--ancho" type="submit">Crear usuario</button>
+    <a class="boton boton--texto boton--ancho" href="/acceso/">Volver a iniciar sesión</a>
+  </form>
+{% endblock %}

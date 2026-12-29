@@ -44,14 +44,15 @@
     });
   }
 
-  // ── Ojo de la contraseña ──────────────────────────────────────────────────────────────────────────────────
+  // ── Ojo de la contraseña (y del teléfono y el PIN del alta) ───────────────────────────────────────────────
   document.querySelectorAll("[data-ver-contrasena]").forEach(function (b) {
+    var que = b.dataset.verContrasena || "la contraseña";
     b.addEventListener("click", function () {
       var campo = b.parentElement.querySelector("input");
       var ver = campo.type === "password";
       campo.type = ver ? "text" : "password";
       b.setAttribute("aria-pressed", String(ver));
-      b.setAttribute("aria-label", ver ? "Ocultar la contraseña" : "Ver la contraseña");
+      b.setAttribute("aria-label", (ver ? "Ocultar " : "Ver ") + que);
     });
   });
 
@@ -125,6 +126,26 @@
   document.querySelectorAll("[data-tabla]").forEach(prepararTabla);
   window.TFG.prepararTabla = prepararTabla;
 
+  // ── Códigos de recuperación: «Descargar en .txt» (se generan aquí, en el navegador; el servidor no los guarda) ─
+  var botonCodigos = document.querySelector("[data-descargar-codigos]");
+  if (botonCodigos) {
+    botonCodigos.addEventListener("click", function () {
+      var lista = document.querySelector("[data-codigos]");
+      var lineas = [
+        "Códigos de recuperación · Sistema multiagente en apoyo a la inversión bursátil (TFG · Sistema 2)",
+        "Usuario: " + lista.dataset.usuario,
+        "Generados el " + lista.dataset.fecha,
+        "Cada código sirve una sola vez. Generar otros en «Mi cuenta» anula estos.",
+        ""
+      ];
+      lista.querySelectorAll("li").forEach(function (li, i) {
+        lineas.push((i < 9 ? " " : "") + (i + 1) + ". " + li.textContent.trim());
+      });
+      descargar("codigos_recuperacion_" + lista.dataset.usuario + ".txt", lineas.join("\r\n") + "\r\n",
+        "text/plain;charset=utf-8");
+    });
+  }
+
   // ── Trade Republic: estado cada 2 segundos (pantalla 5.4) ─────────────────────────────────────────────────
   var tr = document.querySelector("[data-tr]");
   if (tr) {
@@ -144,13 +165,15 @@
 
     function pintar(d) {
       anillo.className = "anillo anillo--" + d.estado;
-      cuenta.textContent = d.estado === "esperando" && d.segundos != null ? minutos(d.segundos) : "";
+      tr.classList.toggle("tr--error", d.estado === "error");
+      cuenta.textContent = (d.estado === "esperando" || d.estado === "codigo") && d.segundos != null ? minutos(d.segundos) : "";
       formCodigo.hidden = d.estado !== "codigo";
       acciones.hidden = d.estado !== "error";
       if (d.estado === "bien") {
-        mensaje.textContent = "Sesión iniciada · válida hasta " + hora(d.hasta) + (d.simulado ? " · simulada" : " · guardada para la VM");
+        // el servidor dice hasta cuándo vale y si se ha renovado; y adónde se va después (elegir datos, códigos…)
+        mensaje.textContent = d.mensaje || ("Sesión iniciada · válida hasta " + hora(d.hasta));
         terminado = true;
-        setTimeout(function () { window.location.href = tr.dataset.siguiente; }, 1200);
+        setTimeout(function () { window.location.href = d.siguiente || tr.dataset.siguiente; }, 1200);
       } else {
         mensaje.textContent = d.mensaje || "";
         terminado = d.estado === "error";
@@ -174,12 +197,15 @@
       });
     }
 
-    tr.querySelector("[data-tr-reintentar]").addEventListener("click", function () {
-      clearTimeout(temporizador);
-      terminado = false;
-      pintar({ estado: "enviando", mensaje: "Enviando la notificación…" });
-      enviar(tr.dataset.reintentarUrl).then(consultar);
-    });
+    var reintentar = tr.querySelector("[data-tr-reintentar]");
+    if (reintentar) {
+      reintentar.addEventListener("click", function () {
+        clearTimeout(temporizador);
+        terminado = false;
+        pintar({ estado: "enviando", mensaje: "Enviando la notificación…" });
+        enviar(tr.dataset.reintentarUrl).then(consultar);
+      });
+    }
     formCodigo.addEventListener("submit", function (e) {
       e.preventDefault();
       var campo = formCodigo.querySelector("input[name=codigo]");

@@ -3,7 +3,7 @@
 # Instalación (Windows, Python 3.12), desde la carpeta del repositorio:
 #   py -3.12 -m venv django_app\.venv
 #   django_app\.venv\Scripts\python -m pip install -r django_app\requirements_django.txt
-# Para la conexión real con Trade Republic (fase 3), además pytr comprobado por su hash: ver LEEME_DJANGO_APP.md.
+# Para la conexión real con Trade Republic, además pytr comprobado por su hash: ver LEEME_DJANGO_APP.md (apartado 2).
 #
 # Lo del repositorio, para leer las salidas con sus mismas funciones (tfg.comun, api_key.coste, n8n_telegram.pdf_diario)
 -r ../requirements.txt

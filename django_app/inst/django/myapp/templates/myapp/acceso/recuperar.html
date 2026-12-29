@@ -1,0 +1,18 @@
+{% extends "myapp/base_acceso.html" %}
+{% block titulo %}¿Has olvidado tu contraseña?{% endblock %}
+{% block contenido %}
+  <h1 class="acceso__titulo">¿Has olvidado tu contraseña?</h1>
+  <p class="acceso__subtitulo">Cámbiala con uno de los códigos de recuperación que guardaste al crear el usuario. Cada código sirve una sola vez.</p>
+  {% if error %}<div class="alerta alerta--critico" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    {% include "myapp/componentes/campo.html" with campo=formulario.usuario %}
+    {% include "myapp/componentes/campo.html" with campo=formulario.codigo %}
+    {% include "myapp/componentes/campo.html" with campo=formulario.contrasena ojo="la contraseña" ayuda="Al menos 12 caracteres, que no sea una contraseña común ni solo números." %}
+    {% include "myapp/componentes/campo.html" with campo=formulario.repetir ojo="la contraseña" %}
+    <button class="boton boton--principal boton--ancho" type="submit">Cambiar contraseña</button>
+    <a class="boton boton--texto boton--ancho" href="/acceso/">Volver a iniciar sesión</a>
+  </form>
+  <p class="acceso__nota">¿No te quedan códigos? Cambia la contraseña desde la consola, en la carpeta del repositorio:
+    <code class="orden">django_app\.venv\Scripts\python django_app\run_django_app.py <span class="sin-corte">--cambiar-contrasena &lt;usuario&gt;</span></code></p>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block titulo %}Mi cuenta{% endblock %}
+{% block titulo_barra %}Mi cuenta{% endblock %}
+{% block contenido %}
+  {% for m in messages %}<div class="alerta alerta--bien" role="status">{{ m }}</div>{% endfor %}
+  <div class="rejilla">
+    <section class="col-12 tarjeta cuenta">
+      <h2 class="tarjeta__titulo">Tus datos</h2>
+      <dl class="datos">
+        <div><dt>Nombre</dt><dd>{{ user.first_name|default:"—" }}</dd></div>
+        <div><dt>Usuario</dt><dd class="mono">{{ user.username }}</dd></div>
+        <div><dt>Teléfono de Trade Republic</dt><dd class="mono">{{ perfil.telefono_enmascarado|default:"—" }}</dd></div>
+        <div><dt>Key Vault</dt><dd class="mono">{{ key_vault_nombre|default:"—" }}</dd></div>
+        <div><dt>Códigos de recuperación</dt><dd><span class="mono">{{ quedan }}</span> de {{ n_codigos }}</dd></div>
+      </dl>
+      {% if not perfil %}<p class="tarjeta__nota">Este usuario no tiene guardada su cuenta de Trade Republic: guárdala con «Cambiar el teléfono y el PIN».</p>{% endif %}
+      <div class="cuenta__acciones">
+        <a class="boton boton--secundario boton--peque" href="/trade-republic/credenciales/">Cambiar el teléfono y el PIN</a>
+        <form method="post" action="/salir/">{% csrf_token %}
+          <button class="boton boton--secundario boton--peque" type="submit">{% icono "salir" 14 %}Cerrar sesión</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="col-6 tarjeta">
+      <h2 class="tarjeta__titulo">Cambiar la contraseña</h2>
+      <form method="post" class="formulario" novalidate>
+        {% csrf_token %}<input type="hidden" name="accion" value="contrasena">
+        <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>{# para el gestor de contraseñas #}
+        {% include "myapp/componentes/campo.html" with campo=form_contrasena.actual ojo="la contraseña" %}
+        {% include "myapp/componentes/campo.html" with campo=form_contrasena.contrasena ojo="la contraseña" ayuda="Al menos 12 caracteres, que no sea una contraseña común ni solo números." %}
+        {% include "myapp/componentes/campo.html" with campo=form_contrasena.repetir ojo="la contraseña" %}
+        <button class="boton boton--principal" type="submit">Cambiar la contraseña</button>
+      </form>
+    </section>
+
+    <section class="col-6 tarjeta">
+      <h2 class="tarjeta__titulo">Códigos de recuperación</h2>
+      <p class="tarjeta__texto">{% if quedan %}Te quedan <b>{{ quedan }}</b> de {{ n_codigos }}.{% else %}No te queda ninguno.{% endif %} Generar otros anula los anteriores y te enseña los nuevos una sola vez.</p>
+      <form method="post" class="formulario" novalidate>
+        {% csrf_token %}<input type="hidden" name="accion" value="codigos">
+        <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+        {% include "myapp/componentes/campo.html" with campo=form_codigos.actual ojo="la contraseña" %}
+        <button class="boton boton--secundario" type="submit">Generar códigos nuevos</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}

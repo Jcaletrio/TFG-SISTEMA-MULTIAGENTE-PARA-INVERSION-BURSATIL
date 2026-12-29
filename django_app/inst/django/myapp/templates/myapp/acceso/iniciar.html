@@ -3,12 +3,13 @@
 {% block contenido %}
   <h1 class="acceso__titulo">{{ app_nombre }}</h1>
   <p class="acceso__subtitulo">Inicia sesión para continuar</p>
+  {% for m in messages %}<div class="alerta alerta--{% if m.level_tag == 'success' %}bien{% else %}aviso{% endif %}" role="status">{{ m }}</div>{% endfor %}
   {% if error %}<div class="alerta alerta--critico" role="alert">{{ error }}</div>{% endif %}
   <form method="post" class="formulario" novalidate>
     {% csrf_token %}
     <label class="campo">
       <span class="campo__etiqueta">Usuario</span>
-      <input class="campo__entrada" type="text" name="usuario" autocomplete="username" autofocus required
+      <input class="campo__entrada" type="text" name="usuario" autocomplete="username" autofocus required maxlength="150"
              value="{{ formulario.usuario.value|default:'' }}">
     </label>
     <label class="campo">

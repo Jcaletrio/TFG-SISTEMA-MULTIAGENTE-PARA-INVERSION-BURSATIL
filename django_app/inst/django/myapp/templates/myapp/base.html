@@ -56,7 +56,7 @@
           <button class="boton boton--icono" type="button" data-menu aria-haspopup="true" aria-expanded="false" aria-label="Menú del usuario">{% icono "usuario" 18 %}</button>
           <div class="menu-usuario__lista" hidden>
             <span class="menu-usuario__nombre">{{ user.get_full_name|default:user.username }}</span>
-            <span class="menu-usuario__item es-pendiente">Mi cuenta <small>fase 2</small></span>
+            <a class="menu-usuario__item" href="/cuenta/">Mi cuenta</a>
             <span class="menu-usuario__item es-pendiente">Historial <small>fase 4</small></span>
             <form method="post" action="/salir/">{% csrf_token %}<button class="menu-usuario__item" type="submit">Cerrar sesión</button></form>
           </div>

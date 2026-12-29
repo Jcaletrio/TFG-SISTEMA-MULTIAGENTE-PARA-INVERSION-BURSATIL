@@ -171,14 +171,14 @@ Trade Republic · notificación al móvil\
 Elegir los datos · Datos de prueba o Datos reales\
 Programa principal · 14 pestañas\
 Recuperar contraseña · con un código · de recuperación\
-Nuevo usuario · código de alta, · teléfono y PIN · a Key Vault\
+Nuevo usuario · código de alta, · teléfono y PIN · comprobados con Trade Republic · y a Key Vault\
 Círculo en rojo · motivo en claro, · sin detalles técnicos\
 Continuar\
 sí\
 no o tiempo agotado\
 Reintentar
 
-Recuperar la contraseña y crear un usuario vuelven siempre a «Iniciar sesión»; con el círculo en verde se pasa a «Elegir los datos», y de ahí al programa.
+Recuperar la contraseña vuelve a «Iniciar sesión». Crear un usuario pasa por la misma notificación de Trade Republic que la entrada: con el círculo en verde se crea el usuario, se enseñan los códigos de recuperación y se pasa a «Elegir los datos» (una sola notificación para el alta y la primera entrada). Con el círculo en verde al entrar se pasa a «Elegir los datos», y de ahí al programa.
 
 ### 5.1 Pantalla «Iniciar sesión» (`/acceso/`)
 
@@ -198,10 +198,17 @@ Recuperar la contraseña y crear un usuario vuelven siempre a «Iniciar sesión�
 
 ### 5.3 Pantalla «Crear un nuevo usuario» (`/acceso/alta/`)
 
-- Campos: **Nombre** (el que se ve arriba a la derecha), **Usuario**, **Contraseña**, **Repite la contraseña** y el bloque **Cuenta de Trade Republic**: **Teléfono** (`+34…`), **PIN** (4 dígitos) y **Key Vault** (rellenado con el nombre de `vm.env`). Una casilla «Usar el teléfono y el PIN que ya están en Key Vault» deja esos dos campos vacíos.
+Es un registro completo: lo que se escribe aquí es todo lo que hace falta, y nada se guarda hasta que Trade Republic lo ha comprobado (corrección de Javier del 29/12/2026: la primera versión, con una casilla para usar el teléfono y el PIN ya guardados y el Key Vault escrito a mano, era «medio registro»).
+
 - **Código de alta**: para que nadie más cree usuarios en el portátil, `python run_django_app.py --codigo-alta` imprime en la consola un código válido 15 minutos y de un solo uso. Sin él no se crea el usuario.
-- Al guardar: el teléfono y el PIN van a Key Vault (`tr-telefono`, `tr-pin`) con las credenciales de Azure de Javier y se borran de la memoria. En la base de datos solo quedan el nombre, el usuario, el hash de la contraseña, el nombre del Key Vault, los nombres de los secretos y el teléfono enmascarado (`+34 6** *** *12`).
-- Después se enseñan **una sola vez** 10 códigos de recuperación, con «Descargar en .txt» y la casilla «Los he guardado», que hay que marcar para volver al inicio de sesión.
+- Bloque **Tu usuario**: **Nombre** (el que se ve arriba a la derecha), **Usuario**, **Contraseña** y **Repite la contraseña**.
+- Bloque **Cuenta de Trade Republic**: **Teléfono** (`+34…`) y **PIN** (4 dígitos), con el ojo para verlos. **No hay campo de Key Vault ni casilla de «usar los guardados»**: la aplicación busca sola el Key Vault del sistema en Azure con las credenciales de Javier (`az login`; Azure Resource Manager en solo lectura, los `kv-tfg2-…` del grupo `rg-tfg-sistema2`, una vez por arranque; la variable `TFG_KEY_VAULT` manda si existe) y lo enseña debajo: «Se guardan en el Key Vault kv-tfg2-…». Si no lo encuentra, lo dice ahí con el motivo y qué hacer.
+- **Al pulsar «Crear usuario»** se comprueba el formulario y se pasa a la pantalla del anillo (5.4) con el título «Comprobar tu cuenta de Trade Republic»: llega la notificación al móvil. **Solo cuando Javier la confirma**: el teléfono, el PIN y la sesión para la VM van a Key Vault (`tr-telefono`, `tr-pin`, `tr-sesion`), se crea el usuario (con el código de alta gastado) y queda dentro con el anillo en verde. Si Trade Republic rechaza el teléfono o el PIN, Javier rechaza la notificación o se acaba el tiempo, **no se guarda nada, no se crea el usuario y el código sigue valiendo**: «Volver al formulario».
+- Mientras tanto, la contraseña solo existe ya convertida en hash, y el teléfono y el PIN solo en la memoria del trabajo, que los borra al terminar. En la base de datos solo quedan el nombre, el usuario, el hash de la contraseña, el nombre del Key Vault, los nombres de los secretos y el teléfono enmascarado (`+34 6** *** *12`).
+- Después se enseñan **una sola vez** 10 códigos de recuperación, con «Descargar en .txt» y la casilla «Los he guardado»; «Continuar» lleva a «Elegir los datos».
+- En la franja de la mañana (5.4) el alta espera a las 08:30. Con `--demo`, Trade Republic y Key Vault son dobles en memoria.
+
+**Cambiar el teléfono y el PIN** (`/trade-republic/credenciales/`): en «Mi cuenta» y en el anillo rojo de la entrada. Pide la contraseña de la aplicación, el teléfono y el PIN nuevos, y los comprueba igual, con la notificación: solo si se confirma se sustituyen en Key Vault y se actualiza el teléfono enmascarado; si no, se quedan los de antes.
 
 ### 5.4 Pantalla «Iniciar sesión en Trade Republic» (`/trade-republic/conectar/`)
 
@@ -215,18 +222,19 @@ Recuperar la contraseña y crear un usuario vuelven siempre a «Iniciar sesión�
 | `comprobando` | Anillo que se va llenando | Comprobando la sesión (solo lectura)… |
 | `bien` | El anillo se cierra y se vuelve **verde** con un ✓ | Sesión iniciada · válida hasta 26/01 09:12 · guardada para la VM |
 | `codigo` | Anillo en pausa y un campo de 6 dígitos | Escribe el código de tu app de autenticación |
-| `error` | Anillo **rojo** con una ✕ | El motivo y los botones **Reintentar** y **Cerrar sesión** |
+| `error` | Anillo **rojo** con una ✕ | El motivo y los botones **Reintentar**, **Cambiar el teléfono y el PIN** y **Cerrar sesión** (en el alta: «Volver al formulario») |
 
 - Con `bien`, a los 1,2 segundos pasa sola a la pantalla 5.5 «Elegir los datos». Los motivos de `error`: rechazada en el móvil, tiempo agotado, teléfono o PIN incorrectos, bloqueo de seguridad de `tr_lectura` (su código 3) y error de red o de Trade Republic (código 4), siempre sin detalles técnicos que puedan llevar datos.
-- **Ventana de la mañana.** De 07:30 a 08:30 (martes a sábado) la VM está usando la sesión para leer la cartera; un inicio de sesión nuevo podría cortarla. En esa franja la pantalla no lo lanza: si la sesión de Key Vault está vigente, deja entrar con ella (anillo verde, «sesión actual, no renovada»); si no, pide esperar a las 08:30.
+- **Ventana de la mañana.** De 07:30 a 08:30 (martes a sábado) la VM está usando la sesión para leer la cartera; un inicio de sesión nuevo podría cortarla. En esa franja la pantalla no lo lanza: si la sesión de Key Vault está vigente, deja entrar con ella (anillo verde, «sesión actual, no renovada»); si no, pide esperar a las 08:30. El alta y «Cambiar el teléfono y el PIN» también esperan. La rutina de la noche no necesita esta regla: solo lee hasta cuándo vale la sesión (`tr_lectura estado`).
+- **Antes del 29/12/2026** esta pantalla era simulada también sin `--demo`: se ponía en verde sola, sin notificación. Javier lo corrigió: la conexión real (fase 3) se adelantó a la fase 2, y desde entonces el anillo solo se pone en verde al confirmar en el móvil. Con `--demo` sigue simulada y lo dice en un aviso ámbar.
 
 **Cómo se hace por dentro** (`tfg_engine/trade_republic/conexion.py`, un hilo por sesión de Django, sin Celery):
 
 1. `importar_pytr()`, `neutralizar_llamadas_sueltas()` y `clase_solo_login()` de `tr_lectura`, exactamente como hace `cmd_renovar`.
-2. Leer `tr-telefono` y `tr-pin` de Key Vault con `leer_secreto`; crear el cliente con `use_v2_login=True` y un archivo de cookies en una carpeta temporal propia; borrar enseguida el teléfono y el PIN de la memoria (`del`); `proteger_http(..., prefijos_login=RUTAS_HTTP_LOGIN)`.
+2. Leer `tr-telefono` y `tr-pin` de Key Vault (en el alta y en «Cambiar el teléfono y el PIN», los del formulario); crear el cliente con `use_v2_login=True` y un archivo de cookies en una carpeta temporal propia; borrar enseguida el teléfono y el PIN de la memoria (`del`); `proteger_http(..., prefijos_login=RUTAS_HTTP_LOGIN)`.
 3. `initiate_weblogin()` → estado `esperando` con su cuenta atrás. Si `weblogin_needs_authenticator`, estado `codigo` y esperar el código que llega por `POST /trade-republic/codigo/`.
 4. `complete_weblogin()` espera a que confirmes en el móvil; después, `settings()` (solo lectura) → estado `comprobando`.
-5. `guardar_secreto(tr-sesion, ...)` en Key Vault y `caducidad()` para saber hasta cuándo vale → estado `bien`. La carpeta temporal se borra en un `finally` pase lo que pase.
+5. `guardar_secreto(tr-sesion, ...)` en Key Vault (y, en el alta y el cambio, `tr-telefono` y `tr-pin`) y `caducidad()` para saber hasta cuándo vale → estado `bien`. La carpeta temporal se borra pase lo que pase.
 6. La vista consulta `GET /trade-republic/estado/` cada 2 segundos y recibe `{"estado", "segundos", "mensaje", "hasta"}`. `POST /trade-republic/reintentar/` vuelve a empezar.
 
 Este paso sustituye a `renovar_sesion.ps1`: entrar cada día en la aplicación entre las 08:30 y las 22:00 deja renovada la sesión de la VM, se elija después el modo que se elija. `renovar_sesion.ps1` sigue sirviendo si la aplicación no arranca.
@@ -365,7 +373,7 @@ Sigue el orden que Javier usa para evaluar modelos: exactitud → matriz de conf
 
 ### 6.15 Menú de usuario
 
-- **Mi cuenta:** cambiar la contraseña, generar códigos de recuperación nuevos (anulan los anteriores), ver el teléfono enmascarado y cerrar sesión.
+- **Mi cuenta:** cambiar la contraseña, generar códigos de recuperación nuevos (anulan los anteriores), ver el teléfono enmascarado, **cambiar el teléfono y el PIN** (5.3) y cerrar sesión.
 - **Historial:** las sincronizaciones anteriores, con la opción de ver la aplicación tal como estaba en una de ellas.
 
 ## 7. Diseño visual: un terminal de trading sobrio
@@ -481,7 +489,7 @@ Se construye en ocho fases, cada una con pruebas que pasan antes de seguir. Para
 1. **Fase 0 — Preparación (sin código de la aplicación).** Lee los tres documentos de `docs/`. Recorre los scripts de cada oficina y escribe el inventario de salidas: pestaña, archivo, formato, script que lo escribe, cuándo se actualiza y desde cuándo se puede ver. Guárdalo en `tfg_engine/datos/rutas.py` y como tabla en `LEEME_DJANGO_APP.md`. Si Javier tiene a mano el Scorecard o el Model Monitoring, compara la estructura y ajusta los nombres de la sección 4. **Entrega:** el inventario y una lista de dudas.
 2. **Fase 1 — Esqueleto y aspecto.** Proyecto `tfg_trader` y aplicación `myapp` en `inst/django/`; `run_django_app.py` con `--demo`, `--dev`, `--puerto`, `--codigo-alta`, `--cambiar-contrasena`, `--sin-sincronizar`, `--estado-vm`, `--encender-vm` y `--apagar-vm [--forzar]`, servido con `waitress`; ajustes de seguridad; `tema.css`, fuentes locales, plantilla de Plotly; `base.html` con panel lateral, barra superior (con la pastilla del modo) y cinta; los componentes de la sección 7; la pantalla 5.5 «Elegir los datos»; las 14 pestañas vacías con sus estados «vacío» y «bloqueado» y la franja del modo de prueba. **Entrega:** capturas de todas. **Para y espera el visto bueno.**
 3. **Fase 2 — Usuarios (`global.py`).** Modelos `Perfil`, `CodigoRecuperacion`, `CodigoAlta`, `IntentoAcceso` y `Sincronizacion`; pantallas 5.1, 5.2 y 5.3; cliente de Key Vault con `azure-identity` y `azure-keyvault-secrets` (las versiones que ya fija `trade_republic/requirements_tr.txt`); códigos de recuperación y bloqueo por intentos. **Entrega:** pruebas de acceso, alta y recuperación.
-4. **Fase 3 — Trade Republic (pantalla 5.4).** `tfg_engine/trade_republic/conexion.py` con las funciones de `tr_lectura`, el hilo y sus estados, las tres URL (`estado`, `reintentar`, `codigo`), el `middleware` del paso obligatorio, el anillo SVG con su JavaScript de consulta cada 2 segundos y la regla de la ventana de la mañana. Primero con el cliente falso; la prueba con la cuenta real, solo cuando Javier diga y con él delante del móvil. **Entrega:** grabación o capturas de los estados y la prueba real. **Para y espera el visto bueno.**
+4. **Fase 3 — Trade Republic (pantalla 5.4; adelantada a la fase 2 el 29/12/2026, junto con el registro completo de 5.3).** `tfg_engine/trade_republic/conexion.py` con las funciones de `tr_lectura`, el hilo y sus estados, las tres URL (`estado`, `reintentar`, `codigo`), el `middleware` del paso obligatorio, el anillo SVG con su JavaScript de consulta cada 2 segundos y la regla de la ventana de la mañana. Primero con el cliente falso; la prueba con la cuenta real, solo cuando Javier diga y con él delante del móvil. **Entrega:** grabación o capturas de los estados y la prueba real. **Para y espera el visto bueno.**
 5. **Fase 4 — Datos.** `modo.py` y `rutas.py` (la raíz de cada modo), `sincronizar.py` (descarga desde Blob por diferencias de SHA-256, solo prefijos permitidos, archivos de solo lectura, historial), `sombra.py`, `demo.py` (datos sintéticos neutros con el esquema real, incluidos los informes completos de los analistas; reutiliza los generadores de datos de prueba del repositorio si los hay) y los lectores de cada oficina en `tfg_engine`, que reciben siempre la raíz. Comprobar los permisos de Blob del usuario de Javier y, si falta uno, dar la orden de `az`. **Entrega:** pruebas de lectores, de modo y de sombra.
 6. **Fase 5 — Pestañas de enero.** Inicio, Recomendaciones (lo de enero), Mi diario, Cartera real, Operación y costes, y la parte de «siempre» de Validación y Auditoría, en los dos modos: con los datos de prueba y con los datos reales que haya (de las pestañas de enero, que no están en sombra; nunca resultados de la prueba del 28 al 31/12 que lo estén). **Entrega:** capturas en los dos modos (las reales, fuera de git). **Para y espera el visto bueno.**
 7. **Fase 6 — Pestañas de febrero.** Rendimiento, Aciertos y matrices de confusión, Hipótesis, Contraste de fuentes, Riesgo de mercado, Límites y alertas, Modelos de referencia, el resto de Validación y Auditoría y la parte de febrero de Recomendaciones (informes completos de los analistas), construidas y probadas con los datos de prueba, con las descargas para la memoria de demostración (PNG, SVG y CSV con la marca). Con los datos reales salen con candado hasta el 01/02/2027. **Entrega:** capturas en el modo de prueba.

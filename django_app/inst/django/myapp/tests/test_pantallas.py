@@ -57,14 +57,11 @@ class TradeRepublicSimulado(TestCase):
         self.assertNotIn("Traceback", error["mensaje"])
 
     def test_de_la_5_1_a_la_5_5(self):
-        crear_usuario()
+        crear_usuario(perfil=True)
         self.client.post("/acceso/", {"usuario": "javier", "contrasena": CONTRASENA})
         self.assertContains(self.client.get("/trade-republic/conectar/"), "Conexión con Trade Republic (solo lectura)")
-        # el simulado tarda unos segundos: se adelanta el reloj
-        luego = datetime.now(ZONA) + timedelta(seconds=30)
-        from unittest import mock
-        with mock.patch("myapp.ui.ahora", return_value=luego):
-            d = self.client.get("/trade-republic/estado/", headers={"x-requested-with": "fetch"}).json()
+        # el Trade Republic falso de las pruebas confirma enseguida (sin hilo)
+        d = self.client.get("/trade-republic/estado/", headers={"x-requested-with": "fetch"}).json()
         self.assertEqual(d["estado"], "bien")
         self.assertTrue(self.client.session["tr_ok"])
         self.assertRedirects(self.client.get("/"), "/datos/elegir/", fetch_redirect_response=False)

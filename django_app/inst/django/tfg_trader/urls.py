@@ -8,7 +8,11 @@ from django.urls import include, path, re_path
 
 def estaticos(request, path):
     # insecure=True: sin DEBUG, Django no sirve estáticos; aquí no hay otro servidor y todo es local (127.0.0.1)
-    return serve(request, path, insecure=True)
+    respuesta = serve(request, path, insecure=True)
+    # no-cache: el navegador pregunta cada vez si el archivo ha cambiado (si no, 304 sin cuerpo). Sin esto, Chrome
+    # siguió usando un app.js de la víspera y la pantalla de Trade Republic se quedó en «Enviando la notificación…».
+    respuesta["Cache-Control"] = "no-cache"
+    return respuesta
 
 
 urlpatterns = [

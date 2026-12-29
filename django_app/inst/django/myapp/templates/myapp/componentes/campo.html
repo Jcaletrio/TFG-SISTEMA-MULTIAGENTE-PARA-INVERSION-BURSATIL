@@ -1,0 +1,8 @@
+{% load ui_tags %}{# Campo de formulario: etiqueta, entrada, ayuda y errores. ojo="el PIN" pone el botón para verlo #}
+<label class="campo{% if campo.errors %} campo--error{% endif %}">
+  <span class="campo__etiqueta">{{ campo.label }}</span>
+  {% if ojo %}<span class="campo__con-boton">{{ campo }}<button class="campo__ojo" type="button" data-ver-contrasena="{{ ojo }}" aria-label="Ver {{ ojo }}">{% icono "ojo" 18 %}</button></span>
+  {% else %}{{ campo }}{% endif %}
+  {% if ayuda %}<span class="campo__ayuda">{{ ayuda }}</span>{% endif %}
+  {% for e in campo.errors %}<span class="campo__error">{{ e }}</span>{% endfor %}
+</label>

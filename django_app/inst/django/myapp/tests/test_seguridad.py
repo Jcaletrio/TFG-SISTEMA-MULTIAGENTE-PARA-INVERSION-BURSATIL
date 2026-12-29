@@ -34,6 +34,15 @@ class Cabeceras(TestCase):
         dentro(self.client, modo="prueba")
         self.assertEqual(self.client.get("/admin/").status_code, 404)   # sin --dev, el panel no existe
 
+    def test_los_estaticos_se_revalidan_siempre(self):
+        """Sin no-cache, el navegador puede seguir con un app.js viejo después de actualizar la aplicación."""
+        r = self.client.get("/static/myapp/js/app.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Cache-Control"], "no-cache")
+        b"".join(r.streaming_content)
+        r2 = self.client.get("/static/myapp/js/app.js", headers={"if-modified-since": r["Last-Modified"]})
+        self.assertEqual(r2.status_code, 304)                              # sin cambios: sin volver a bajarlo
+
     def test_argon2(self):
         self.assertEqual(get_hasher().algorithm, "argon2")
         self.assertTrue(crear_usuario("otro").password.startswith("argon2"))

@@ -1,10 +1,10 @@
 {% extends "myapp/base_acceso.html" %}{% load ui_tags %}
 {% block titulo %}Trade Republic{% endblock %}
 {% block contenido %}
-  <h1 class="acceso__titulo">Conexión con Trade Republic (solo lectura)</h1>
+  <h1 class="acceso__titulo">{{ titulo }}</h1>
   <p class="acceso__subtitulo" data-tr-texto-guia>Te hemos enviado una notificación a la app de Trade Republic. Confírmala en tu móvil.</p>
-  {% if simulado %}<div class="alerta alerta--aviso">Trade Republic simulado: no se conecta a tu cuenta ni llega nada al móvil. La conexión real llega en la fase 3.</div>{% endif %}
-  <div class="tr" data-tr data-estado-url="/trade-republic/estado/" data-reintentar-url="/trade-republic/reintentar/" data-codigo-url="/trade-republic/codigo/" data-siguiente="/datos/elegir/">
+  {% if simulado %}<div class="alerta alerta--aviso">Trade Republic simulado (--demo): no se conecta a tu cuenta ni llega nada al móvil.</div>{% endif %}
+  <div class="tr" data-tr data-estado-url="{{ url_estado }}" data-codigo-url="{{ url_codigo }}"{% if url_reintentar %} data-reintentar-url="{{ url_reintentar }}"{% endif %} data-siguiente="/datos/elegir/">
     {% include "myapp/componentes/anillo.html" with estado="enviando" %}
     <p class="tr__mensaje" data-tr-mensaje aria-live="polite">Enviando la notificación…</p>
     {% if telefono %}<p class="tr__telefono">{{ telefono }}</p>{% endif %}
@@ -14,8 +14,18 @@
       <button class="boton boton--principal" type="submit">Enviar el código</button>
     </form>
     <div class="tr__acciones" data-tr-acciones hidden>
-      <button class="boton boton--principal" type="button" data-tr-reintentar>Reintentar</button>
-      <form method="post" action="/salir/">{% csrf_token %}<button class="boton boton--secundario" type="submit">Cerrar sesión</button></form>
+      {% if trabajo.tipo == "alta" %}
+        <a class="boton boton--principal" href="/acceso/alta/">Volver al formulario</a>
+        <a class="boton boton--secundario" href="/acceso/">Volver a iniciar sesión</a>
+      {% elif trabajo.tipo == "cambio" %}
+        <a class="boton boton--principal" href="/trade-republic/credenciales/">Volver a escribirlos</a>
+        {% if dentro %}<a class="boton boton--secundario" href="/cuenta/">Volver a Mi cuenta</a>
+        {% else %}<form method="post" action="/salir/">{% csrf_token %}<button class="boton boton--secundario" type="submit">Cerrar sesión</button></form>{% endif %}
+      {% else %}
+        <button class="boton boton--principal" type="button" data-tr-reintentar>Reintentar</button>
+        <a class="boton boton--secundario" href="/trade-republic/credenciales/" data-tr-cambiar>Cambiar el teléfono y el PIN</a>
+        <form method="post" action="/salir/">{% csrf_token %}<button class="boton boton--texto" type="submit">Cerrar sesión</button></form>
+      {% endif %}
     </div>
   </div>
 {% endblock %}

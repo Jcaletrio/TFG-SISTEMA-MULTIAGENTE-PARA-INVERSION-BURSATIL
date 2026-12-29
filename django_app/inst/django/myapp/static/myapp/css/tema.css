@@ -191,8 +191,9 @@ a.pastilla:hover { text-decoration: none; filter: brightness(1.15); }
 .menu-usuario__item {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 8px 10px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; width: 100%;
+  color: inherit; text-decoration: none;
 }
-.menu-usuario__item:hover { background: rgba(255, 255, 255, .05); }
+.menu-usuario__item:hover { background: rgba(255, 255, 255, .05); text-decoration: none; }
 .menu-usuario__item.es-pendiente { color: var(--texto-2); cursor: default; }
 .menu-usuario__item small { font-size: 11px; color: #5D677A; }
 
@@ -234,10 +235,25 @@ a.pastilla:hover { text-decoration: none; filter: brightness(1.15); }
   color: var(--texto-2); cursor: pointer;
 }
 .campo__ojo:hover, .campo__ojo[aria-pressed="true"] { color: var(--texto); }
+.campo__ayuda { font-size: 12px; color: #6E788A; }
+.campo__error { font-size: 12px; color: #F5B3B3; }
+.campo--error .campo__entrada { border-color: rgba(220, 60, 61, .65); }
+.casilla { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; cursor: pointer; }
+.casilla input { width: 16px; height: 16px; margin: 1px 0 0; flex: none; accent-color: var(--acento); cursor: pointer; }
+.bloque { margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  border: 1px solid var(--borde); border-radius: var(--radio); background: rgba(23, 32, 51, .45); }
+.bloque__titulo { padding: 0 6px; margin-left: -6px; font-size: 12px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--texto-2); }
+.bloque__nota, .acceso__nota, .tarjeta__nota { font-size: 12px; color: #6E788A; }
+code { font: 12px var(--mono); color: var(--texto); background: var(--superficie-2); padding: 1px 4px;
+  border-radius: 4px; white-space: nowrap; }
+code.orden { white-space: normal; overflow-wrap: anywhere; }
+.sin-corte { white-space: nowrap; }
 
 .alerta { padding: 10px 12px; border-radius: 6px; font-size: 13px; border: 1px solid; margin-bottom: 14px; }
 .alerta--critico { color: #F5B3B3; background: rgba(220, 60, 61, .10); border-color: rgba(220, 60, 61, .45); }
 .alerta--aviso { color: #F8D48A; background: rgba(251, 179, 21, .08); border-color: rgba(251, 179, 21, .40); }
+.alerta--bien { color: #9BE3A6; background: rgba(10, 172, 35, .09); border-color: rgba(10, 172, 35, .40); }
 
 /* ── Pantallas de acceso ───────────────────────────────────────────────────────────────────────────────────── */
 .cuerpo-acceso { min-height: 100%; background:
@@ -254,6 +270,31 @@ a.pastilla:hover { text-decoration: none; filter: brightness(1.15); }
   box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
 }
 .acceso__tarjeta--ancha { max-width: 760px; }
+.acceso__tarjeta--media { max-width: 520px; }
+.acceso__nota { margin-top: 18px; line-height: 1.6; }
+.acceso__nota code.orden { display: block; margin-top: 6px; padding: 6px 8px; line-height: 1.5; }
+.acceso__subtitulo code { font-size: 11.5px; }
+
+/* Alta (5.3) y códigos de recuperación */
+.alta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.alta__codigo { max-width: 340px; }
+/* Dónde se guardan el teléfono y el PIN: el Key Vault que encuentra la aplicación, sin escribirlo */
+.destino-kv { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radio);
+  background: var(--superficie-2); border: 1px solid var(--borde); }
+.destino-kv__etiqueta { font-size: 12px; font-weight: 500; color: var(--texto-2); }
+.destino-kv__nombre { font-size: 13px; }
+.destino-kv--error { background: rgba(220, 60, 61, .08); border-color: rgba(220, 60, 61, .45); }
+.destino-kv__error { font-size: 12.5px; line-height: 1.5; color: #F5B3B3; }
+.codigos {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; margin: 0 0 16px; padding: 16px 16px 16px 36px;
+  background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--radio);
+}
+.codigos__codigo { font: 600 16px/1.6 var(--mono); letter-spacing: .08em; }
+.codigos__codigo::marker { font: 400 12px var(--mono); color: #6E788A; }
+.codigos__salida { margin-top: 18px; }
+.contenido .codigos-pagina {
+  max-width: 560px; padding: 24px; background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px;
+}
 .acceso__marca {
   display: flex; align-items: center; gap: 10px; margin-bottom: 24px;
   font-size: 12px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--texto-2);
@@ -284,6 +325,8 @@ a.pastilla:hover { text-decoration: none; filter: brightness(1.15); }
 .tr__mensaje { font-size: 15px; font-weight: 500; text-align: center; min-height: 22px; }
 .tr__telefono { font: 500 13px var(--mono); color: var(--texto-2); }
 .tr__codigo, .tr__acciones { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.tr__acciones form { display: contents; }
+.tr--error .tr__mensaje { color: #F5B3B3; max-width: 340px; }
 .anillo { position: relative; width: 120px; height: 120px; --c: var(--texto-2); }
 .anillo svg { display: block; }
 .anillo__pista { fill: none; stroke: var(--borde); stroke-width: 8; }
@@ -332,6 +375,17 @@ a.pastilla:hover { text-decoration: none; filter: brightness(1.15); }
 .col-8 { grid-column: span 8; } .col-12 { grid-column: span 12; }
 
 .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px; }
+.tarjeta__titulo { margin-bottom: 14px; font-size: 15px; font-weight: 600; }
+.tarjeta__texto { margin-bottom: 14px; color: var(--texto-2); }
+.tarjeta .formulario { max-width: 420px; }
+.tarjeta .formulario .boton { align-self: flex-start; }
+
+/* Mi cuenta */
+.datos { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 0; }
+.datos dt { font-size: 12px; font-weight: 500; color: var(--texto-2); }
+.datos dd { margin: 4px 0 0; font-size: 14px; }
+.cuenta .tarjeta__nota { margin-top: 14px; }
+.cuenta__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
 .indicador { display: flex; flex-direction: column; gap: 6px; min-height: 132px; }
 .indicador__etiqueta { font-size: 12px; font-weight: 500; color: var(--texto-2); }
 .indicador__valor { font: 600 28px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
@@ -438,6 +492,6 @@ a.pastilla:hover { text-decoration: none; filter: brightness(1.15); }
   .col-3 { grid-column: span 6; } .col-4, .col-8 { grid-column: span 12; }
 }
 @media (max-width: 720px) {
-  .eleccion { grid-template-columns: 1fr; }
+  .eleccion, .alta { grid-template-columns: 1fr; }
   .col-3, .col-6 { grid-column: span 12; }
 }
