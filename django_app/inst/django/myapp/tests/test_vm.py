@@ -31,11 +31,12 @@ def momento(anio, mes, dia, h, m):
     return datetime(anio, mes, dia, h, m, tzinfo=ZONA)
 
 
-# 2027-01-05 es martes; 2027-01-09, sábado; 2027-01-10, domingo; 2027-02-01, lunes y día 1
-DENTRO = [momento(2027, 1, 5, 22, 25), momento(2027, 1, 5, 23, 29), momento(2027, 1, 5, 7, 25),
-          momento(2027, 1, 9, 8, 0), momento(2027, 2, 1, 9, 0), momento(2027, 2, 1, 13, 29)]
-FUERA = [momento(2027, 1, 5, 23, 30), momento(2027, 1, 5, 22, 24), momento(2027, 1, 4, 7, 40),
-         momento(2027, 1, 9, 22, 40), momento(2027, 1, 10, 12, 0), momento(2027, 2, 1, 13, 30)]
+# 2027-01-04 es lunes; 2027-01-05, martes; 2027-01-08, viernes; 2027-01-09, sábado; 2027-01-10, domingo;
+# 2027-02-01, lunes y día 1. La mañana va de lunes a viernes desde el 30/12/2026.
+DENTRO = [momento(2027, 1, 5, 22, 25), momento(2027, 1, 5, 23, 29), momento(2027, 1, 5, 7, 40),
+          momento(2027, 1, 4, 7, 45), momento(2027, 1, 8, 8, 0), momento(2027, 2, 1, 9, 0), momento(2027, 2, 1, 13, 29)]
+FUERA = [momento(2027, 1, 5, 23, 30), momento(2027, 1, 5, 22, 24), momento(2027, 1, 5, 7, 39),
+         momento(2027, 1, 9, 8, 0), momento(2027, 1, 9, 22, 40), momento(2027, 1, 10, 12, 0), momento(2027, 2, 1, 13, 30)]
 
 
 class Ventanas(SimpleTestCase):

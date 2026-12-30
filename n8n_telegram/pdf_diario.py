@@ -3,7 +3,9 @@ PDF diario de recomendaciones para el humano y su envío por Telegram.
 
 Oficina: Mensajería (infraestructura) · Línea: fuera de las líneas; entrega al humano lo que el Front Office ya decidió
 Propietario: usuario tfg-tg de la VM
-Cuándo corre: cada noche laborable, al terminar los agentes y su cierre (tfg-tg-pdf, hacia las 23:15)
+Cuándo corre: cada mañana laborable a las 08:00 (tfg-tg-pdf@<fecha>, ventana de 07:45): las recomendaciones para la
+  sesión de ese día, que decidieron los agentes la noche laborable anterior (<fecha>) con su cierre; el lunes, las del
+  viernes
 Lee: intercambio/recomendaciones/<fecha>/<valor>.json (rating, decisión del Portfolio Manager y plan del trader),
   intercambio/estado/fo/agentes_<fecha>.json (cuántos valores tienen decisión), intercambio/parada/lod2/estado.json
   y parada/fo/ultima.txt (si la segunda línea paró las recomendaciones), intercambio/estado/bo/tr_sesion.json
@@ -30,7 +32,7 @@ import argparse
 import json
 import re
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
@@ -38,6 +40,7 @@ from zoneinfo import ZoneInfo
 ZONA = ZoneInfo("Europe/Madrid")
 INTERCAMBIO = Path("/srv/tfg/intercambio")
 CABEZA = Path("/srv/tfg/lod3/publico/cabeza.txt")
+DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 ESCALA_ES = {"Buy": "Comprar", "Overweight": "Sobreponderar", "Hold": "Mantener",
              "Underweight": "Infraponderar", "Sell": "Vender"}
 ORDEN = ["Buy", "Overweight", "Hold", "Underweight", "Sell"]
@@ -101,7 +104,25 @@ def reunir(fecha: str, intercambio: Path, cabeza: Path) -> dict:
 
 
 def parada_activa(datos: dict) -> bool:
+    """Si los agentes se suspendieron esa noche. Manda lo que decidió el Front Office esa noche (parada/fo/ultima.txt,
+    que empieza por su fecha): el PDF sale a la mañana siguiente, cuando la LoD2 ya puede haber cambiado de estado. Sin
+    decisión de esa fecha, el estado de la LoD2."""
+    decision = datos.get("motivo_parada") or ""
+    if decision[:10] == datos["fecha"]:
+        return "SUSPENDIDAS" in decision.split("\n", 1)[0]
     return datos["parada"].get("parar") is True
+
+
+def sesion_del_pdf(fecha: str) -> date:
+    """La sesión para la que son las recomendaciones de la noche `fecha`: el siguiente día laborable."""
+    d = date.fromisoformat(fecha) + timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
+def dia_txt(d: date, anio: bool = True) -> str:
+    return f"{DIAS[d.weekday()]} {d.strftime('%d/%m/%Y' if anio else '%d/%m')}"
 
 
 def lineas_estado(datos: dict) -> list[str]:
@@ -117,8 +138,8 @@ def lineas_estado(datos: dict) -> list[str]:
             txt += f" Sin empezar ({a.get('motivo', '')}): {', '.join(a['sin_empezar'])}."
         out.append(txt)
     else:
-        out.append("Agentes: no hay registro de la ejecución de esta noche.")
-    out.append("Parada de la segunda línea: ACTIVA; esta noche no hay recomendaciones nuevas." if parada_activa(datos)
+        out.append("Agentes: no hay registro de su ejecución de anoche.")
+    out.append("Parada de la segunda línea: ACTIVA; hoy no hay recomendaciones nuevas." if parada_activa(datos)
                else "Parada de la segunda línea: no.")
     tr = datos["tr"]
     if tr.get("estado") in ("ok", "aviso") and tr.get("utilizable_hasta_utc"):
@@ -126,7 +147,7 @@ def lineas_estado(datos: dict) -> list[str]:
         out.append(f"Sesión de Trade Republic: utilizable hasta {hasta}"
                    + (" — renuévala hoy." if tr["estado"] == "aviso" else "."))
     elif tr.get("estado") == "caducada":
-        out.append("Sesión de Trade Republic: CADUCADA — renuévala desde el portátil.")
+        out.append("Sesión de Trade Republic: CADUCADA — entra hoy en la aplicación antes de las 22:00.")
     elif tr:
         out.append(f"Sesión de Trade Republic: {tr.get('estado', 'desconocida')}.")
     return out
@@ -151,10 +172,13 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
     h3 = ParagraphStyle("h3", parent=base, fontName="Helvetica-Bold", fontSize=9.5, spaceBefore=5, spaceAfter=1)
 
     fecha_txt = date.fromisoformat(datos["fecha"]).strftime("%d/%m/%Y")
+    sesion = sesion_del_pdf(datos["fecha"])
     ahora = datetime.now(ZONA).strftime("%d/%m/%Y %H:%M")
-    cuerpo = [Paragraph(f"Sistema 2 · Recomendaciones del {fecha_txt}", titulo),
-              Paragraph(f"Generado el {ahora} (Madrid). Decides tú: el sistema no envía órdenes. "
-                        "Anota cada decisión en tu diario antes de operar.", peque), Spacer(1, 4 * mm)]
+    cuerpo = [Paragraph(f"Sistema 2 · Recomendaciones del día · {dia_txt(sesion)}", titulo),
+              Paragraph(f"Para la sesión del {dia_txt(sesion)}: las decidieron los agentes la noche del "
+                        f"{dia_txt(date.fromisoformat(datos['fecha']))}, con el cierre de ese día. Generado el {ahora} "
+                        "(Madrid). Decides tú: el sistema no envía órdenes. Anota cada decisión en tu diario antes de "
+                        "operar.", peque), Spacer(1, 4 * mm)]
     for linea in lineas_estado(datos):
         cuerpo.append(Paragraph(p(linea), base))
     if parada_activa(datos) and datos["motivo_parada"]:
@@ -200,7 +224,7 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
             cuerpo.append(KeepTogether(bloque[:3]))
             cuerpo.extend(bloque[3:])
     else:
-        cuerpo.append(Paragraph("No hay recomendaciones esta noche.", base))
+        cuerpo.append(Paragraph("No hay recomendaciones para hoy.", base))
 
     pie_texto = datos["cabeza"] or "LoD3 · sin cabeza de cadena publicada"
 
@@ -214,7 +238,8 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
 
     salida.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(str(salida), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm,
-                            bottomMargin=16 * mm, title=f"Recomendaciones {fecha_txt}", author="Sistema 2 (TFG)")
+                            bottomMargin=16 * mm, title=f"Recomendaciones del día {sesion:%d/%m/%Y} (noche del {fecha_txt})",
+                            author="Sistema 2 (TFG)")
     doc.build(cuerpo, onFirstPage=pie, onLaterPages=pie)
     return salida
 
@@ -222,8 +247,7 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
 def resumen_texto(datos: dict) -> str:
     """Pie del mensaje: recomendaciones en una línea cada una y la cabeza de la LoD3, que así queda también en el texto
     del chat (la exportación JSON de Telegram guarda el texto, no el contenido del PDF) para auditoria_lod3 informe."""
-    fecha_txt = date.fromisoformat(datos["fecha"]).strftime("%d/%m")
-    partes = [f"Recomendaciones del {fecha_txt}"]
+    partes = [f"Recomendaciones del día · {dia_txt(sesion_del_pdf(datos['fecha']), anio=False)}"]
     for r in datos["recomendaciones"]:
         partes.append(f"{r['valor']}: {ESCALA_ES.get(r['rating'], r['rating'])}")
     cuerpo = "\n".join(partes)[:800]

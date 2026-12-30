@@ -35,8 +35,9 @@ comentarios, mensajes y documentos.
 - Modelos `claude-sonnet-5-5` (profundo) y `claude-haiku-5-5` (rápido), sin temperatura (no la admiten), esfuerzo low,
   API 2026-10-21. Gasto máximo 50 € al mes: topes de la API 4 $/día la rutina, 10 $/día las pruebas, 35 $/mes.
 - El Sistema 1 está apagado y obsoleto: no se mezcla con este.
-- VM encendida solo de 22:30 a 23:30 (lunes a viernes), de 07:30 a 08:30 (martes a sábado) y el día 1 de 09:00 a
-  13:30; todo lo lanza el temporizador `tfg-rutina` (sin n8n).
+- VM encendida solo de 22:30 a 23:30 (lunes a viernes: agentes y, a las 23:05, el cierre del día), de 07:45 a 08:30
+  (lunes a viernes: solo el PDF con las recomendaciones del día, a las 08:00) y el día 1 de 09:00 a 13:30; todo lo
+  lanza el temporizador `tfg-rutina` (sin n8n).
 - Todo tiene que seguir funcionando después de enero: nada propio de enero salvo valores por defecto.
 
 ## Después de cada cambio

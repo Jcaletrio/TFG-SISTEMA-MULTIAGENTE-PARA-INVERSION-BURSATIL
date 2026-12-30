@@ -9,7 +9,7 @@ y la cabeza de la LoD3 se conservan, como pediste, por si algún día quieres us
 | Archivo | Qué hace | Cuándo |
 |---|---|---|
 | `telegram.py` | envía texto plano y documentos por la Bot API; reintenta; nunca muestra el token | lo usan los otros dos |
-| `pdf_diario.py` | PDF con la recomendación del Portfolio Manager de cada valor (tesis, pilares, invalidación, catalizadores y plan del trader), el estado de los agentes, de la parada y de la sesión de Trade Republic, y la cabeza de la LoD3 al pie | cada noche laborable, hacia las 23:15 (`tfg-tg-pdf`) |
+| `pdf_diario.py` | PDF con la recomendación del Portfolio Manager de cada valor (tesis, pilares, invalidación, catalizadores y plan del trader), el estado de los agentes, de la parada y de la sesión de Trade Republic, y la cabeza de la LoD3 al pie | cada mañana laborable a las 08:00, con la noche anterior (`tfg-tg-pdf@<fecha>`) |
 | `avisos.py` | avisos nuevos (cada uno una sola vez) de lo que pide una acción tuya | al empezar cada ventana (sesión de Trade Republic) y al terminarla (todo) |
 | `chat_telegram.py` | puesta en marcha: averigua el identificador de tu chat con el bot y manda un mensaje de prueba | una vez, en tu portátil |
 | `pruebas_telegram.py` | pruebas sin red con un servidor falso de Telegram | antes de sellar |
@@ -17,10 +17,11 @@ y la cabeza de la LoD3 se conservan, como pediste, por si algún día quieres us
 ## 1. Qué te llega y qué no
 
 **Te llega:**
-- **Cada noche laborable (≈ 23:15)**: el PDF con las recomendaciones de esa noche, ordenadas de compra a venta, y un
+- **Cada mañana laborable a las 08:00**: el PDF con las recomendaciones para la sesión de ese día (las decidieron los
+  agentes la noche laborable anterior con su cierre; el lunes, las del viernes), ordenadas de compra a venta, y un
   resumen en el pie del mensaje (valor y recomendación en español). Decides tú: el sistema no envía órdenes.
 - **Avisos** (solo lo nuevo):
-  - sesión de Trade Republic caducada, o que no llega a la lectura de la mañana (renuévala desde el portátil);
+  - sesión de Trade Republic caducada, o que no llega a la lectura de las 23:05 (entra en la aplicación antes de las 23:00);
   - valores que fallaron o que no se empezaron (tope de gasto u hora límite);
   - gasto de la API al 80 % y al 100 % del tope del mes, previsión por encima del tope y «sin saldo»;
   - un paso de la rutina que falló (con la orden para ver su registro: `journalctl -u <unidad>`);
@@ -56,8 +57,8 @@ Usuario `tfg-tg` (sin shell), entorno `/srv/tfg/venv`. Unidades:
 
 | Unidad | Qué ejecuta |
 |---|---|
-| `tfg-tg-sesion@noche` / `@manana` | `python -m n8n_telegram.avisos --ventana <v> --solo sesion` |
-| `tfg-tg-pdf` | `python -m n8n_telegram.pdf_diario --enviar` |
+| `tfg-tg-sesion@noche` | `python -m n8n_telegram.avisos --ventana noche --solo sesion` |
+| `tfg-tg-pdf@<fecha>` | `python -m n8n_telegram.pdf_diario --fecha <fecha> --enviar` (a las 08:00, con la noche anterior) |
 | `tfg-tg-avisos@noche` / `@manana` / `@mensual` | `python -m n8n_telegram.avisos --ventana <v>` |
 
 Probar a mano: `sudo systemctl start tfg-tg-avisos@noche` y `journalctl -u tfg-tg-avisos@noche`. Reenviar el PDF de un
@@ -66,8 +67,8 @@ día: `sudo systemd-run --pipe --wait -p User=tfg-tg -p EnvironmentFile=/run/tfg
 
 ## 4. La cabeza de la LoD3 al pie del PDF
 
-Cada mañana la auditoría (LoD3) añade un eslabón a su cadena de huellas de los registros y deja una línea
-`LoD3 · eslabón n · momento · 16 hexadecimales` en `/srv/tfg/lod3/publico/cabeza.txt`. El PDF de esa noche la lleva al
-pie, así que queda guardada en Telegram, fuera de la VM, donde nadie de la VM puede cambiarla. En febrero, exporta el
+Cada noche, en el cierre del día, la auditoría (LoD3) añade un eslabón a su cadena de huellas de los registros y deja una
+línea `LoD3 · eslabón n · momento · 16 hexadecimales` en `/srv/tfg/lod3/publico/cabeza.txt`. El PDF de la mañana
+siguiente la lleva al pie, así que queda guardada en Telegram, fuera de la VM, donde nadie de la VM puede cambiarla. En febrero, exporta el
 chat (Telegram Desktop → Exportar historial → JSON) y `auditoria_lod3 informe --telegram result.json` comprueba que
 cada cabeza publicada coincide con la cadena.

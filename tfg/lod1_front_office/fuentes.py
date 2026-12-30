@@ -3,7 +3,7 @@ Fuentes de ratings de las carteras: una tabla fecha, valor, clase por fuente, en
 
 Oficina: Front Office · Línea: primera línea (LoD1)
 Propietario: Front Office (tfg-fo)
-Cuándo corre: se importa desde libro_carteras.py (cada mañana) y alerta_cartera_real.py
+Cuándo corre: se importa desde libro_carteras.py (cada noche) y alerta_cartera_real.py
 Lee: recomendaciones del PM, diario humano, Investing.com, consenso de Yahoo, emisiones de modelos_referencia.py,
      precios (reglas de FINSABER)
 Escribe: nada: devuelve los ratings de cada fuente

@@ -74,7 +74,7 @@ La herramienta solo usa anuncios con fecha igual o anterior a la del análisis. 
 La rutina completa, con el usuario de la VM que ejecuta cada paso, está en `maquina_virtual/LEEME_MAQUINA_VIRTUAL.md`. La lanza un temporizador de systemd (no n8n). Lo que toca a los agentes:
 
 1. Ventana de noche (22:30–23:30, lunes a viernes): `tfg.lod1_front_office.ejecutar_universo` analiza los 10 valores con la fecha del día, dos a la vez (usuario `tfg-fo`), y deja la recomendación de cada uno en `intercambio/recomendaciones/<fecha>/`. A las 23:10 deja de empezar valores nuevos para terminar antes del apagado.
-2. Ventana de mañana (07:30–08:30, martes a sábado): el Back Office (usuario `tfg-bo`, unidad `tfg-bo-ledger`) escribe el ledger
+2. Cierre del día, esa misma noche después de los agentes: el Back Office (usuario `tfg-bo`, unidad `tfg-bo-ledger`) amplía el ledger
    `python -m tfg.lod1_back_office.registro_tesis ledger --logs /srv/tfg/fo/.tradingagents/logs --salida /srv/tfg/bo/ledger/thesis_ledger.jsonl`,
    así que el estado de las tesis queda listo para la noche siguiente, y las notas de tesis en Obsidian
    (`registro_tesis fichas`).

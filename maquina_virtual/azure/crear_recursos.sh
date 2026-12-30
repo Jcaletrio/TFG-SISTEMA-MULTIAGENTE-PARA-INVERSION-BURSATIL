@@ -18,7 +18,7 @@
 #      estática Standard, SSH solo desde tu IP, arranque seguro (Trusted Launch) e identidad administrada.
 #   4. Roles mínimos de la identidad de la VM: leer esos cinco secretos, escribir en respaldo y obsidian, leer diario y
 #      leer el coste del grupo (Cost Management Reader).
-#   5. Cinco Logic Apps (horario: 22:30–23:30 de lunes a viernes, 07:30–08:30 de martes a sábado y el día 1 de 09:00 a
+#   5. Cinco Logic Apps (horario: 22:30–23:30 y 07:45–08:30 de lunes a viernes y el día 1 de 09:00 a
 #      13:30) con un rol propio que solo puede leer, encender y desasignar esta VM.
 #   6. Presupuesto del grupo (12 € al mes) con aviso por correo al 80 % del gasto real y al 100 % del previsto.
 #

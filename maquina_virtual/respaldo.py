@@ -3,7 +3,7 @@ Copia de seguridad diaria a Azure Blob Storage y espejo de las notas de Obsidian
 
 Oficina: Infraestructura (root) · Línea: fuera de las líneas
 Propietario: root de la VM (tfg-vm-respaldo.service)
-Cuándo corre: al final de la ventana de mañana (hacia las 08:15) y de la mensual
+Cuándo corre: al final del cierre del día (hacia las 23:08, lunes a viernes) y de la ventana mensual
 Lee: /srv/tfg/{fo,bo,mo,lod2,lod3,intercambio} (sin cachés ni temporales) y /etc/tfg/vm.env (TFG_STORAGE)
 Escribe: en la cuenta de almacenamiento, el contenedor «respaldo» (todo, con la misma ruta relativa a /srv/tfg) y el
   contenedor «obsidian» (solo intercambio/obsidian, que copia_obsidian descarga en tu portátil en solo lectura);

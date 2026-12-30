@@ -8,7 +8,7 @@ para que el procesador deje de costar.
 
 --apagar-vm no apaga en mitad de una ventana de la rutina salvo con --forzar:
   noche     lunes a viernes, de 22:25 a 23:30
-  mañana    martes a sábado, de 07:25 a 08:30
+  mañana    lunes a viernes, de 07:40 a 08:30 (hasta el 30/12/2026, de martes a sábado)
   día 1     de 09:00 a 13:30 (ventana mensual)
 
 Equivalentes con la CLI de Azure (los mismos permisos):
@@ -36,7 +36,7 @@ API_SUSCRIPCIONES = "2022-12-01"
 # (nombre, días de la semana con lunes = 0, desde, hasta)
 VENTANAS = (
     ("noche", frozenset({0, 1, 2, 3, 4}), hora(22, 25), hora(23, 30)),
-    ("mañana", frozenset({1, 2, 3, 4, 5}), hora(7, 25), hora(8, 30)),
+    ("mañana", frozenset({0, 1, 2, 3, 4}), hora(7, 40), hora(8, 30)),
 )
 MENSUAL = ("día 1", hora(9, 0), hora(13, 30))
 

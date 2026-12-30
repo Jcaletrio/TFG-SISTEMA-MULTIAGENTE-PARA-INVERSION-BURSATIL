@@ -4,7 +4,7 @@ Description=TFG · Rutina: 2 minutos después de cada arranque (las Logic Apps e
 [Timer]
 OnBootSec=2min
 OnCalendar=Mon..Fri *-*-* 22:36:00 Europe/Madrid
-OnCalendar=Tue..Sat *-*-* 07:36:00 Europe/Madrid
+OnCalendar=Mon..Fri *-*-* 07:56:00 Europe/Madrid
 OnCalendar=*-*-01 09:06:00 Europe/Madrid
 # Sin recuperación de lo perdido: una rutina de ayer nunca se lanza fuera de su ventana
 Persistent=false

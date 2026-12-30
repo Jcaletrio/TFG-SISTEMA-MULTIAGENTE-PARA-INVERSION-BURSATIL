@@ -3,7 +3,7 @@ Construcción de las carteras del Front Office: pesos objetivo de cada cartera.
 
 Oficina: Front Office · Línea: primera línea (LoD1)
 Propietario: Front Office (tfg-fo)
-Cuándo corre: se importa desde libro_carteras.py (cada mañana) y alerta_cartera_real.py
+Cuándo corre: se importa desde libro_carteras.py (cada noche) y alerta_cartera_real.py
 Lee: ratings de cada fuente (fuentes.py; el PM, de trading_memory.md o CSV fecha,valor,rating), precios
 Escribe: nada: devuelve los pesos objetivo de cada cartera
 

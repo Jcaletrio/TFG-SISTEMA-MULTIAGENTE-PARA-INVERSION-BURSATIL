@@ -4,7 +4,7 @@ conciliacion_back_office.py — Conciliación diaria del Back Office con Trade R
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo)
-Cuándo corre: cada mañana de martes a sábado, después de la instantánea de Trade Republic (tfg-bo-conciliacion),
+Cuándo corre: cada noche laborable, después de la instantánea de Trade Republic de las 23:05 (tfg-bo-conciliacion),
   y al cierre del periodo
 Lee: tr_lectura/<instantánea>/, diario de decisiones del humano, precios (opcional)
 Escribe: conciliacion/ (informe de excepciones C0–C6, C3b y C3c; sin rendimiento)

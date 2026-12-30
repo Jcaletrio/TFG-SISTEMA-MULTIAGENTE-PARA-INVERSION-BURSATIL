@@ -3,7 +3,7 @@ Motor de riesgo del Middle Office: los cuatro planos del riesgo de mercado para 
 
 Oficina: Middle Office (riesgo) · Línea: segunda línea (LoD2)
 Propietario: Middle Office (tfg-mo); validado y sellado por la LoD2
-Cuándo corre: diario: cada mañana de martes a sábado, sobre la noche anterior (tfg-mo-motor) (en sombra mientras dure el estudio, --sombra-hasta); periodo: al cerrar
+Cuándo corre: diario: cada noche laborable en el cierre del día, sobre esa noche (tfg-mo-motor) (en sombra mientras dure el estudio, --sombra-hasta); periodo: al cerrar
               cada periodo de evaluación (el del estudio, el 1/02/2027)
 Lee: libro_carteras/resultados/catalogo.csv y diario_*.csv, precios y volúmenes, validacion_lod2/sello.json
 Escribe: motor_riesgo/sombra/<fecha>.md y .json, registro.csv; motor_riesgo/periodo/

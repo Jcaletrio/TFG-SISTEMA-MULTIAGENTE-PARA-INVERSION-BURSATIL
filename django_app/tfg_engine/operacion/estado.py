@@ -1,12 +1,13 @@
 """
 Operación: las rutinas de cada ventana de la VM (qué pasos fueron bien, pararon o fallaron), el diario que bajó la VM,
-la copia de seguridad, los avisos de Telegram, el PDF de cada noche y la sesión de Trade Republic de cada día. Todo
+la copia de seguridad, los avisos de Telegram, el PDF de cada mañana y la sesión de Trade Republic de cada día. Todo
 visible siempre.
 
 La cuadrícula ventana × paso usa los nombres legibles de n8n_telegram/avisos.py (NOMBRES_PASO). La hora de cada paso
 sale del estado que escribe maquina_virtual/bin/rutina.sh: la hora de inicio de la ventana más lo que duraron los pasos
-anteriores; la segunda comprobación de la sesión de la mañana empieza, como pronto, a las 07:55 (rutina.sh espera hasta
-esa hora para dar tiempo a renovarla).
+anteriores, con las esperas de rutina.sh: por la noche, la segunda comprobación de la sesión (si hace falta) no empieza
+antes de las 23:00 y la lectura de Trade Republic no empieza antes de las 23:05, tras su cierre; por la mañana, el PDF
+no sale antes de las 08:00 (desde el 30/12/2026; antes, la mañana esperaba a las 07:55 para leer la cartera).
 """
 
 from __future__ import annotations
@@ -23,7 +24,10 @@ ZONA = ZoneInfo("Europe/Madrid")
 NOMBRE_VENTANA = {"noche": "noche", "manana": "mañana", "mensual": "mensual"}
 TONO = {"bien": "bien", "parada": "aviso", "omitido": "omitido", "sin_tiempo": "grave", "fallo": "critico"}
 PALABRA = {"bien": "bien", "parada": "parada", "omitido": "omitido", "sin_tiempo": "sin tiempo", "fallo": "falló"}
-ESPERA_MANANA = (7, 55)
+# (ventana, paso, vez) → hora de Madrid antes de la que rutina.sh no lo empieza (esperar_hasta)
+ESPERAS = {("noche", "tfg-bo-tr-estado", 2): (23, 0), ("noche", "tfg-bo-tr", 1): (23, 5),
+           ("manana", "tfg-tg-pdf", 1): (8, 0)}
+CON_FECHA = ("tfg-bo-consenso@", "tfg-tg-pdf@")      # unidades con la fecha de los agentes en el nombre
 
 
 def rutinas(raiz: Path) -> list[dict]:
@@ -50,7 +54,7 @@ def avisos(raiz: Path) -> dict | None:
 
 
 def pdfs(raiz: Path) -> dict[str, Path]:
-    """PDF de cada noche: fecha → ruta."""
+    """PDF de cada sesión (el que llega a las 08:00 de ese día): fecha de las decisiones → ruta."""
     return {f: L.ruta(raiz, "pdf_diario", fecha=f) for f in L.valores_de(raiz, "pdf_diario", "fecha")}
 
 
@@ -70,7 +74,7 @@ NOMBRES_EXTRA = {
 def nombre_paso(unidad: str, vez: int = 1) -> str:
     base = unidad.split("@")[0]
     nombre = NOMBRES_PASO.get(base) or NOMBRES_EXTRA.get(base, base)
-    return nombre + (" (otra vez, tras esperar a las 07:55)" if vez > 1 else "")
+    return nombre + (" (otra vez, a las 23:00)" if vez > 1 else "")
 
 
 def _pasos(r: dict) -> list[dict]:
@@ -83,12 +87,12 @@ def _pasos(r: dict) -> list[dict]:
     out = []
     for p in r.get("pasos", []):
         unidad = str(p.get("unidad", "?"))
-        base = unidad.split("@")[0] if unidad.startswith("tfg-bo-consenso@") else unidad
+        base = unidad.split("@")[0] if unidad.startswith(CON_FECHA) else unidad
         vistos[base] = vistos.get(base, 0) + 1
         vez = vistos[base]
-        if t is not None and vez > 1 and base == "tfg-bo-tr-estado" and r.get("ventana") == "manana":
-            espera = t.replace(hour=ESPERA_MANANA[0], minute=ESPERA_MANANA[1], second=0)
-            t = max(t, espera)
+        espera = ESPERAS.get((r.get("ventana"), base, vez))
+        if t is not None and espera is not None:
+            t = max(t, t.replace(hour=espera[0], minute=espera[1], second=0))
         resultado = str(p.get("resultado", ""))
         out.append({"clave": base if vez == 1 else f"{base}#{vez}", "unidad": unidad, "nombre": nombre_paso(base, vez),
                     "resultado": resultado, "palabra": PALABRA.get(resultado, resultado),
@@ -167,7 +171,7 @@ def sesiones_tr(versiones: list[bytes]) -> list[dict]:
 
 def proxima_ventana(momento: datetime) -> dict:
     """La próxima ventana de la VM desde `momento` (el horario de CLAUDE.md y del temporizador tfg-rutina): noche de
-    22:30 a 23:30 de lunes a viernes, mañana de 07:30 a 08:30 de martes a sábado y el día 1 de 09:00 a 13:30. Si una
+    22:30 a 23:30 de lunes a viernes, mañana de 07:45 a 08:30 de lunes a viernes y el día 1 de 09:00 a 13:30. Si una
     ventana está en marcha, esa. Devuelve el nombre, el inicio, el fin y si está en marcha."""
     local = momento.astimezone(ZONA)
     candidatas = []
@@ -177,8 +181,8 @@ def proxima_ventana(momento: datetime) -> dict:
             return datetime(dia.year, dia.month, dia.day, h, m, tzinfo=ZONA)
         if dia.day == 1:
             candidatas.append(("día 1", hora(9, 0), hora(13, 30)))
-        if dia.weekday() in (1, 2, 3, 4, 5):                      # martes a sábado
-            candidatas.append(("mañana", hora(7, 30), hora(8, 30)))
+        if dia.weekday() in (0, 1, 2, 3, 4):                      # lunes a viernes (el PDF del día)
+            candidatas.append(("mañana", hora(7, 45), hora(8, 30)))
         if dia.weekday() in (0, 1, 2, 3, 4):                      # lunes a viernes
             candidatas.append(("noche", hora(22, 30), hora(23, 30)))
     for nombre, inicio, fin in sorted(candidatas, key=lambda c: c[1]):

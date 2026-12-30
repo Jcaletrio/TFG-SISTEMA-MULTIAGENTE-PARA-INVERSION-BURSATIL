@@ -3,7 +3,7 @@ Libro de las carteras simuladas (Back Office): una cartera por fuente y regla, t
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo)
-Cuándo corre: cada mañana de martes a sábado, con los agentes de la noche anterior (tfg-bo-libro), con el libro largo;
+Cuándo corre: cada noche laborable en el cierre del día, con los agentes de esa noche (tfg-bo-libro), con el libro largo;
               el backtesting mensual del Middle Office lee ese libro largo
 Lee: ratings de cada fuente (fuentes.py), precios; reglas de construcción de carteras.py
 Escribe: libro_carteras/resultados/catalogo.csv, diario_*.csv, diario_largo_*.csv, informe.md

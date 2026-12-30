@@ -4,7 +4,7 @@ en memoria.
 
 Oficina: Infraestructura (root) · Línea: fuera de las líneas
 Propietario: root de la VM (tfg-secretos.service, en cada arranque, antes de la rutina)
-Cuándo corre: al arrancar la VM (dos veces al día: 22:30 y 07:30)
+Cuándo corre: al arrancar la VM (dos veces al día: 22:30 y 07:45)
 Lee: /etc/tfg/vm.env (TFG_KEY_VAULT); Key Vault: anthropic-api-key, fred-api-key, telegram-token, telegram-chat
 Escribe: /run/tfg-secretos/fo.env (ANTHROPIC_API_KEY y, si está, FRED_API_KEY, para tfg-fo-agentes), lod2.env (la misma clave, para las
   herramientas de la LoD2 que llaman al modelo, que se lanzan a mano) y tg.env (TFG_TELEGRAM_TOKEN y

@@ -1,5 +1,5 @@
 """Trade Republic de verdad (pantalla 5.4) con un cliente falso: la entrada lee el teléfono y el PIN de Key Vault y solo
-se pone en verde al confirmar; cada motivo de error en claro; la ventana de la mañana; el código de la app de
+se pone en verde al confirmar; cada motivo de error en claro; la franja de la lectura de la noche; el código de la app de
 autenticación; «Cambiar el teléfono y el PIN»; el cliente de pytr con los bloqueos de tr_lectura; y la búsqueda del
 Key Vault. Sin red ni Azure."""
 
@@ -128,29 +128,31 @@ class Entrada(_ConDobles, TestCase):
         self.assertIn("az login", estado["mensaje"])
 
 
-# ── ventana de la mañana ────────────────────────────────────────────────────────────────────────────────────────
+# ── franja de la lectura de la noche (23:00–23:30) ─────────────────────────────────────────────────────────────
 @RAPIDO
-class VentanaDeLaManana(_ConDobles, TestCase):
+class VentanaDeLaLectura(_ConDobles, TestCase):
     def setUp(self):
         super().setUp()
         crear_usuario(perfil=True)
 
     def test_la_franja(self):
-        casos = {(2027, 1, 12, 7, 30): True,      # martes
-                 (2027, 1, 12, 8, 29): True,
-                 (2027, 1, 12, 8, 30): False,
-                 (2027, 1, 16, 8, 0): True,       # sábado
-                 (2027, 1, 17, 7, 45): False,     # domingo
-                 (2027, 1, 11, 7, 45): False,     # lunes
-                 (2027, 1, 12, 22, 40): False}    # la noche solo mira la fecha de la sesión: no hace falta esperar
+        casos = {(2027, 1, 12, 23, 0): True,      # martes: la VM lee la cartera a las 23:05
+                 (2027, 1, 12, 23, 29): True,
+                 (2027, 1, 12, 23, 30): False,
+                 (2027, 1, 11, 23, 5): True,      # lunes
+                 (2027, 1, 15, 23, 10): True,     # viernes
+                 (2027, 1, 16, 23, 10): False,    # sábado
+                 (2027, 1, 17, 23, 10): False,    # domingo
+                 (2027, 1, 12, 22, 40): False,    # antes de las 23:00 sí: la VM vuelve a mirar la sesión a las 23:00
+                 (2027, 1, 12, 7, 45): False}     # por la mañana la VM solo manda el PDF
         for fecha, esperado in casos.items():
-            self.assertEqual(conexion.en_ventana_manana(datetime(*fecha, tzinfo=ZONA)), esperado, fecha)
+            self.assertEqual(conexion.en_ventana_lectura(datetime(*fecha, tzinfo=ZONA)), esperado, fecha)
 
     def _sesion_guardada(self, horas):
-        """Una sesión guardada que caduca `horas` después del reloj fijado de las pruebas (12/01/2027 07:45)."""
+        """Una sesión guardada que caduca `horas` después del reloj fijado de las pruebas (12/01/2027 23:10)."""
         import tempfile
         from pathlib import Path
-        reloj_fijado = datetime(2027, 1, 12, 7, 45, tzinfo=ZONA)
+        reloj_fijado = datetime(2027, 1, 12, 23, 10, tzinfo=ZONA)
         horas += (reloj_fijado - datetime.now(ZONA)).total_seconds() / 3600
         with tempfile.TemporaryDirectory() as d:
             ruta = Path(d) / "c.txt"
@@ -160,7 +162,7 @@ class VentanaDeLaManana(_ConDobles, TestCase):
     def test_con_la_sesion_guardada_vigente_entra_sin_renovarla(self):
         self._sesion_guardada(5)
         parche, clase = tr_falso("bien")
-        with parche, reloj(2027, 1, 12, 7, 45):
+        with parche, reloj(2027, 1, 12, 23, 10):
             estado = self._entrar()
         self.assertEqual(estado["estado"], "bien")
         self.assertFalse(estado["renovada"])
@@ -170,10 +172,10 @@ class VentanaDeLaManana(_ConDobles, TestCase):
 
     def test_con_la_sesion_guardada_caducada_pide_esperar(self):
         self._sesion_guardada(-1)
-        with reloj(2027, 1, 12, 7, 45):
+        with reloj(2027, 1, 12, 23, 10):
             estado = self._entrar()
         self.assertEqual((estado["estado"], estado["motivo"]), ("error", "ventana"))
-        self.assertIn("a partir de las 08:30", estado["mensaje"])
+        self.assertIn("a partir de las 23:30", estado["mensaje"])
 
 
 # ── código de la app de autenticación (con el hilo de verdad) ───────────────────────────────────────────────────
@@ -264,10 +266,10 @@ class CambiarTelefonoYPin(_ConDobles, TestCase):
         self.assertTrue(IntentoAcceso.objects.filter(tipo="cuenta", resultado="mal").exists())
         self.assertEqual(self.kv.escrituras, [])
 
-    def test_en_la_ventana_de_la_manana_espera(self):
-        with reloj(2027, 1, 12, 8, 0):
+    def test_en_la_lectura_de_la_noche_espera(self):
+        with reloj(2027, 1, 12, 23, 10):
             r, _ = self._cambiar()
-        self.assertContains(r, "a partir de las 08:30")
+        self.assertContains(r, "a partir de las 23:30")
 
     def test_se_puede_llegar_desde_el_anillo_rojo_sin_estar_dentro(self):
         sesion = self.client.session

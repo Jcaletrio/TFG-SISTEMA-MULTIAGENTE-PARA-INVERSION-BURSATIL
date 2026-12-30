@@ -3,7 +3,7 @@ Límites de primera línea en sombra: cortacircuitos y riesgo por operación.
 
 Oficina: Front Office · Línea: primera línea (LoD1)
 Propietario: Front Office (tfg-fo); umbrales validados por la LoD2
-Cuándo corre: riesgo: cada noche laborable (tfg-fo-riesgo); cortacircuitos: cada mañana (tfg-fo-limites); en sombra (no se muestra hasta febrero); calibración antes del 27/12/2026
+Cuándo corre: riesgo: cada noche laborable (tfg-fo-riesgo); cortacircuitos: cada noche, en el cierre del día (tfg-fo-limites); en sombra (no se muestra hasta febrero); calibración antes del 27/12/2026
 Lee: libro_carteras/resultados/diario_*.csv, logs de TradingAgents, precios
 Escribe: limites/cortacircuitos/, limites/riesgo/
 

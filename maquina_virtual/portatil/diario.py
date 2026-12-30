@@ -142,7 +142,7 @@ def main(argv=None) -> int:
                      "--content-type", "text/csv; charset=utf-8"]
             if subprocess.run(orden).returncode != 0:
                 raise SystemExit(f"No se pudo subir {n} (¿az login? ¿rol Storage Blob Data Contributor?)")
-            print(f"Subido {n}. La VM lo traerá al empezar su próxima ventana (22:31 o 07:31).")
+            print(f"Subido {n}. La VM lo traerá al empezar su próxima ventana de noche (22:31, lunes a viernes).")
     return 0
 
 

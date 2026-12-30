@@ -4,7 +4,7 @@
   <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
 
   {% if not pos %}
-    {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay ninguna lectura de tu cartera" texto="La VM lee tu cartera de Trade Republic (solo lectura) cada mañana de martes a sábado y cada noche de lunes a viernes." %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay ninguna lectura de tu cartera" texto="La VM lee tu cartera de Trade Republic (solo lectura) cada noche de lunes a viernes a las 23:05, en el cierre del día." %}
   {% else %}
     <form class="filtros" method="get" action="/pestana/cartera-real/">
       <label class="filtros__campo"><span>Lectura</span>

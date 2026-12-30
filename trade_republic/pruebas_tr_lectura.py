@@ -195,10 +195,12 @@ def main() -> int:
         comprobar(VALOR_COOKIE.encode() not in todo, "la cookie no aparece en ninguna salida", fallos)
         ahora = set(Path("/dev/shm").glob("tr_*")) if Path("/dev/shm").is_dir() else set()
         comprobar(ahora <= shm, "el directorio temporal de la sesión se ha borrado", fallos)
-        modos = {p.name: stat.S_IMODE(os.stat(p).st_mode) for p in carpeta.rglob("*")}
-        comprobar(stat.S_IMODE(os.stat(carpeta).st_mode) == 0o700
-                  and all(m == 0o600 for n, m in modos.items() if (carpeta / n).is_file() or n.endswith(".json")),
-                  "permisos 0700 en la carpeta y 0600 en los ficheros", fallos)
+        modos = {p: stat.S_IMODE(os.stat(p).st_mode) for p in carpeta.rglob("*")}
+        comprobar(stat.S_IMODE(os.stat(carpeta).st_mode) == 0o750
+                  and all(m == (0o640 if q.is_file() else 0o750) for q, m in modos.items())
+                  and not any(m & 0o007 for m in modos.values()),
+                  "permisos 0750 en las carpetas y 0640 en los ficheros (la máscara de las ACL deja leer al Middle "
+                  "Office, a la LoD2 y a la LoD3; nadie más)", fallos)
         lineas = (carpeta / "huellas.sha256").read_text().splitlines()
         bien = all(t.sha256(carpeta / ln.split("  ", 1)[1]) == ln.split("  ", 1)[0] for ln in lineas)
         comprobar(bien and (salida / "huellas.csv").is_file(), f"huellas SHA-256 de {len(lineas)} ficheros", fallos)

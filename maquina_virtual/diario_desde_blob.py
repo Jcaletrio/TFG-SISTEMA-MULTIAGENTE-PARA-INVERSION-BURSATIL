@@ -3,15 +3,15 @@ Diario del humano: lo traes del portátil a la VM, y solo se acepta si amplía e
 
 Oficina: Infraestructura (root), al servicio del humano · Línea: fuera de las líneas (la LoD3 audita el resultado)
 Propietario: root de la VM (tfg-vm-diario.service)
-Cuándo corre: al empezar cada ventana (22:31 y 07:31), antes que nada de lo que lee el diario
+Cuándo corre: al empezar la ventana de noche (22:31, lunes a viernes), antes que nada de lo que lee el diario
 Lee: el contenedor «diario» de la cuenta de almacenamiento (diario_decisiones.csv e investing.csv, que subes desde el
   portátil con maquina_virtual/portatil/diario.py subir) y la copia actual de /srv/tfg/intercambio/diario/
 Escribe: /srv/tfg/intercambio/diario/{diario_decisiones.csv,investing.csv} (dueño: tu usuario; grupo tfg-bo; 0640, y
   las ACL de la carpeta dan lectura a tfg-fo, n8n y tfg-lod2, como antes); las versiones rechazadas en
   intercambio/diario/rechazados/; intercambio/estado/vm/diario.json (para el aviso)
 
-Por qué existe: la VM solo está encendida de 22:30 a 23:30 y de 07:30 a 08:30, y tú decides durante el día, antes de
-operar. El diario vive en tu portátil (una sola copia que editas tú) y la VM lo trae en cada ventana.
+Por qué existe: la VM solo está encendida de 22:30 a 23:30 y de 07:45 a 08:30, y tú decides durante el día, antes de
+operar. El diario vive en tu portátil (una sola copia que editas tú) y la VM lo trae cada noche.
 
 Regla «el diario solo se amplía», aplicada aquí y no solo auditada: una versión nueva se acepta si sus primeras líneas
 son exactamente las de la copia actual (se pueden añadir filas al final, no cambiar ni borrar las que ya había). Si no,

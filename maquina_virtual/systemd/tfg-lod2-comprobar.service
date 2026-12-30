@@ -1,5 +1,5 @@
 [Unit]
-Description=TFG · Validación (LoD2) · comprobación del sello, inventario, seguimiento de los modelos y parada (cada mañana)
+Description=TFG · Validación (LoD2) · comprobación del sello, inventario, seguimiento de los modelos y parada (cada noche, en el cierre del día)
 Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
 After=network-online.target
 Wants=network-online.target

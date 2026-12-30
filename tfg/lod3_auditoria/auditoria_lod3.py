@@ -12,16 +12,17 @@ No programa ni opera nada de lo que audita y no comparte usuario con ninguna ofi
 dependen del código auditado: calcula sus propias huellas SHA-256 con la biblioteca estándar.
 
 Subcomandos
-  cadena     (cada mañana) huella de cada registro de la VM (logs de los agentes, registro completo de cada llamada
+  cadena     (cada noche) huella de cada registro de la VM (logs de los agentes, registro completo de cada llamada
              al modelo con los mensajes enviados y la respuesta, diario del humano,
              ledger de tesis, instantáneas de Trade Republic, emisiones de los modelos de referencia, libro,
              informes en sombra, sello...) en un manifiesto, y un eslabón nuevo de una cadena de huellas:
                  eslabón_n = SHA-256(eslabón_{n−1} | n | momento | huella del manifiesto).
              Imprime una línea «LoD3 · eslabón n · momento · 16 primeros hexadecimales» (la deja en
              lod3/publico/cabeza.txt) que el PDF diario de Telegram (n8n_telegram/pdf_diario.py, usuario tfg-tg) lleva
-             al pie esa noche: así la cabeza de la cadena queda anclada fuera de la VM, en un sitio que nadie de la VM
-             puede reescribir. Corre cada mañana de martes a sábado, al final de la rutina, y avisa en el acto si un
-             registro inmutable cambió desde el eslabón anterior.
+             al pie a la mañana siguiente: así la cabeza de la cadena queda anclada fuera de la VM, en un sitio que nadie
+             de la VM puede reescribir. Corre cada noche laborable, en el cierre del día (hasta el 30/12/2026, cada
+             mañana de martes a sábado; §11 del plan), y avisa en el acto si un registro inmutable cambió desde el
+             eslabón anterior.
   verificar  rehace la cadena desde los manifiestos; comprueba que cada registro inmutable sigue igual, que
              cada registro de solo añadir conserva intacto lo que ya tenía, que no falta nada, que las cabezas
              publicadas en Telegram (exportación result.json) coinciden con la cadena, el sello de la LoD2
@@ -79,6 +80,7 @@ REGISTROS = [
     ("fo/pruebas_modelo/**/*", "recalculable", "Pruebas del modelo: repeticiones y sensibilidad (evidencia del dictamen)"),
     ("fo/.tradingagents/memory/*", "recalculable", "Memoria de TradingAgents (las reflexiones reescriben entradas)"),
     ("fo/modelos_referencia/congelado/**/*", "inmutable", "Congelado de los modelos de referencia"),
+    ("fo/modelos_referencia/vivo/huellas.csv", "solo_anadir", "Libro de huellas de las emisiones diarias (crece cada día)"),
     ("fo/modelos_referencia/vivo/**/*", "inmutable", "Emisiones diarias de los modelos de referencia"),
     ("fo/modelos_referencia/referencias_5niveles_vivo.csv", "recalculable", "Emisiones exportadas que lee el libro de carteras"),
     ("fo/limites/**/*", "recalculable", "Límites de primera línea en sombra"),
@@ -86,6 +88,7 @@ REGISTROS = [
     ("bo/ledger/*.jsonl", "solo_anadir", "Ledger de tesis que lee el PM"),
     ("bo/tr_lectura/huellas.csv", "solo_anadir", "Libro de huellas de las instantáneas de Trade Republic"),
     ("bo/tr_lectura/20*/**/*", "inmutable", "Instantáneas de Trade Republic (solo lectura)"),
+    ("bo/consenso_yahoo/capturas/huellas.csv", "solo_anadir", "Libro de huellas de las capturas del consenso (crece cada día)"),
     ("bo/consenso_yahoo/capturas/**/*", "inmutable", "Capturas diarias del consenso de Yahoo"),
     ("bo/calendario_macro/*", "inmutable", "Calendario macro congelado"),
     ("bo/estr/descargas.csv", "solo_anadir", "Registro de las descargas diarias del €STR del BCE"),
@@ -190,10 +193,13 @@ def eslabon(anterior: str, n: int, momento: str, huella: str) -> str:
 
 
 def comparar_estado(previo: dict[str, dict], actual: dict[str, dict], cuando: str) -> list[dict]:
-    """Registros de `previo` frente a `actual` (otro manifiesto o el disco)."""
+    """Registros de `previo` frente a `actual` (otro manifiesto o el disco). Manda el tipo vigente (el de `actual`):
+    si la clasificación de REGISTROS se corrige, el archivo se juzga con la regla nueva desde ese eslabón."""
     H = []
     for rel, p in previo.items():
         a = actual.get(rel)
+        if a is not None and a.get("tipo") and a["tipo"] != p["tipo"]:
+            p = {**p, "tipo": a["tipo"]}
         if a is None:
             H.append(hallazgo("Registros", "Informativa" if p["tipo"] == "recalculable" else "Alta",
                               f"{rel} ({p['tipo']}) ya no existe {cuando}", f"sha256 anterior {p['sha256'][:16]}…"))
@@ -228,7 +234,7 @@ def cadena(args) -> int:
     for rel, (tipo, tam) in sorted(inv.items()):
         h = sha256(raiz / rel)
         prefijo = "-"
-        if rel in previo and previo[rel]["tipo"] == "solo_anadir" and tam >= previo[rel]["tamano"]:
+        if rel in previo and tipo == "solo_anadir" and tam >= previo[rel]["tamano"]:
             prefijo = sha256(raiz / rel, previo[rel]["tamano"])
         actual[rel] = {"tipo": tipo, "tamano": tam, "sha256": h, "prefijo_anterior": prefijo}
         lineas.append(f"{tipo}\t{tam}\t{h}\t{prefijo}\t{rel}")
@@ -622,11 +628,13 @@ def supervision(args) -> list[dict]:
     if tardias:
         H.append(hallazgo("Supervisión", "Media", f"{len(tardias)} filas del diario añadidas dos o más días después de "
                           "su fecha (posible relleno a posteriori)", "; ".join(tardias[:8])))
-    # Límites recalculados cada noche laborable del periodo. El eslabón se hace cada mañana (martes a sábado) y cubre
-    # la noche anterior (lunes a viernes): la noche de un eslabón es la víspera de su fecha.
+    # Límites recalculados cada noche laborable del periodo. Desde el 30/12/2026 el eslabón se hace esa misma noche, en
+    # el cierre del día (hacia las 23:15 de Madrid, las 22 en UTC); antes, a la mañana siguiente, de martes a sábado
+    # (§11). Un eslabón de antes del mediodía (UTC) cubre la noche anterior; uno de la tarde o la noche, la suya.
     anterior, sin_recalcular, vistas = None, [], 0
     for momento, man in _manifiestos(carpeta):
-        dia = datetime.strptime(momento[:10], "%Y-%m-%d").date() - timedelta(days=1)
+        manana = momento[11:13].isdigit() and int(momento[11:13]) < 12
+        dia = datetime.strptime(momento[:10], "%Y-%m-%d").date() - timedelta(days=1 if manana else 0)
         m = man.get(LIMITES)
         if inicio <= str(dia) <= fin and dia.weekday() < 5:
             vistas += 1

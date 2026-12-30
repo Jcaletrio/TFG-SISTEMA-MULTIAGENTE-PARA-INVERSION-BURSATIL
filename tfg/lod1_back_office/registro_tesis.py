@@ -3,8 +3,8 @@ Registro de tesis: la ficha de cada recomendación, su seguimiento y tres audito
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo); el subcomando auditoria es de la Validación (tfg-lod2)
-Cuándo corre: fichas y ledger: cada mañana de martes a sábado (tfg-bo-ledger y tfg-bo-fichas, ventana de 07:30), con los logs de
-  la noche anterior; auditoria: 24/02/2027
+Cuándo corre: fichas y ledger: cada noche laborable en el cierre del día (tfg-bo-ledger y tfg-bo-fichas, hacia las 23:06),
+  con los logs de los agentes de esa noche; auditoria: 24/02/2027
 Lee: logs de TradingAgents, precios
 Escribe: registro_tesis/fichas.csv, notas de tesis en Obsidian, thesis_ledger.jsonl; registro_tesis/auditoria/ (febrero)
 Idea de thesis-tracker y catalyst-calendar (Claude for Financial Services, Anthropic): una
@@ -27,7 +27,8 @@ Pasos:
   2) ledger: estado de la tesis en curso de cada valor tras cada cierre, en JSONL, para
      thesis_ledger_path de TradingAgents: el Portfolio Manager ve su tesis abierta al decidir.
      Cada fila solo usa cierres hasta su fecha, y TradingAgents solo lee filas anteriores al día
-     de la ejecución. En la VM corre cada mañana con los logs de la noche anterior (tfg-bo-ledger).
+     de la ejecución. Solo se amplía: lo ya escrito no se reescribe. En la VM corre cada noche en el
+     cierre del día (tfg-bo-ledger), con los logs de esa noche.
   3) auditoria:
      A. Horizonte: ¿qué horizonte declara el PM y con cuál se le juzga? La memoria de
         TradingAgents liquida a 5 sesiones y las etiquetas de Trading-R1 miran a 3, 7 y 15. Cuenta
@@ -359,15 +360,27 @@ def ledger(args) -> None:
     filas = estados_tesis(fi, precios)
     salida = Path(args.salida).expanduser()
     salida.parent.mkdir(parents=True, exist_ok=True)
+    # Solo se amplía (la LoD3 lo comprueba): lo ya publicado no se reescribe aunque los precios se revisen, y solo se
+    # añaden los estados (valor, día) que no estaban, en orden de fecha. El PM toma el último estado anterior a la
+    # fecha de su decisión (thesis_ledger.py), así que el orden de las filas no cambia lo que lee.
+    previas = salida.read_bytes() if salida.exists() else b""
+    if previas and not previas.endswith(b"\n"):
+        previas += b"\n"
+    vistas = {(str(r.get("ticker")), str(r.get("status_date"))[:10])
+              for r in (json.loads(x) for x in previas.decode("utf-8").splitlines() if x.strip())}
+    nuevas = [r for r in sorted(filas, key=lambda r: (str(r["status_date"])[:10], str(r["ticker"])))
+              if (str(r["ticker"]), str(r["status_date"])[:10]) not in vistas]
     temporal = salida.with_suffix(".tmp")
-    with temporal.open("w", encoding="utf-8") as f:
-        for r in filas:
-            f.write(json.dumps(r, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o)) + "\n")
+    with temporal.open("wb") as f:
+        f.write(previas)
+        for r in nuevas:
+            f.write((json.dumps(r, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+                     + "\n").encode("utf-8"))
     temporal.replace(salida)                     # TradingAgents nunca lee un fichero a medio escribir
     ultimos = {}
     for r in filas:
         ultimos[r["ticker"]] = r
-    print(f"{len(filas)} estados escritos en {salida}")
+    print(f"{len(nuevas)} estados nuevos añadidos a {salida} ({len(vistas) + len(nuevas)} en total)")
     for v, r in sorted(ultimos.items()):
         print(f"  {v:8s} {r['status_date']} {r['rating']:11s} desde {r['opened']}: {r['status']}")
 

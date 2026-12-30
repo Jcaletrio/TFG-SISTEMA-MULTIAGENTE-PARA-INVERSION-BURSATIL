@@ -1,5 +1,5 @@
 [Unit]
-Description=TFG · Rutina de la ventana (noche 22:30–23:30 L–V, mañana 07:30–08:30 M–S, mensual el día 1): lanza cada unidad en orden
+Description=TFG · Rutina de la ventana (noche 22:30–23:30 L–V con el cierre del día a las 23:05, PDF a las 08:00 L–V (07:45–08:30), mensual el día 1): lanza cada unidad en orden
 Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
 After=network-online.target time-sync.target tfg-secretos.service tfg-imds.service
 Wants=network-online.target tfg-secretos.service

@@ -1,5 +1,5 @@
 [Unit]
-Description=TFG · Auditoría (LoD3) · eslabón de la cadena de huellas de los registros; su cabeza va al pie del PDF de esa noche
+Description=TFG · Auditoría (LoD3) · eslabón de la cadena de huellas de los registros; su cabeza va al pie del PDF de la mañana siguiente
 Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
 After=network-online.target
 Wants=network-online.target

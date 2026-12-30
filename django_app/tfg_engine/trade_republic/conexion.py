@@ -11,9 +11,11 @@ Tres clases de trabajo:
              acepta se guardan en Key Vault («tr-telefono», «tr-pin»). Un error al escribirlos no estropea los guardados.
   · cambio   «Cambiar el teléfono y el PIN»: igual que el alta, para un usuario que ya existe.
 
-Ventana de la mañana: de 07:30 a 08:30, de martes a sábado, la VM lee la cartera con la sesión guardada y un inicio de
-sesión nuevo podría cortarla. En esa franja la entrada no pide otra: si la guardada vale, entra con ella («no renovada»);
-si no, pide esperar a las 08:30. El alta y el cambio, que necesitan una sesión nueva, esperan también.
+Lectura de la noche: de 23:00 a 23:30, de lunes a viernes, la VM lee la cartera con la sesión guardada (a las 23:05, tras
+el cierre de Trade Republic; desde el 30/12/2026, antes por la mañana) y un inicio de sesión nuevo podría cortarla. En
+esa franja la entrada no pide otra: si la guardada vale, entra con ella («no renovada»); si no, pide esperar a las 23:30.
+El alta y el cambio, que necesitan una sesión nueva, esperan también. Antes de las 23:00 sí se puede: la VM vuelve a
+mirar la sesión en Key Vault a las 23:00 y la lee a las 23:05.
 
 La conexión real (TrabajoReal) usa las funciones de trade_republic/tr_lectura.py, exactamente como su orden «renovar»:
 importar_pytr, acallar_pytr, neutralizar_llamadas_sueltas, clase_solo_login (solo el inicio de sesión: ni WebSocket ni
@@ -50,7 +52,7 @@ ENTRADA, ALTA, CAMBIO = "entrada", "alta", "cambio"
 DURACION_SESION = timedelta(hours=24)          # medida el 27–28/12/2026 (plan, §10)
 CUENTA_ATRAS_S = 120
 TIPO_COOKIES = "text/x-netscape-cookies"       # el que pone tr_lectura al guardar la sesión
-VENTANA_MANANA = (hora(7, 30), hora(8, 30))    # martes a sábado (rutina de la mañana de la VM)
+VENTANA_LECTURA = (hora(23, 0), hora(23, 30))  # lunes a viernes (la VM lee la cartera a las 23:05)
 MARGEN_SESION = timedelta(minutes=10)
 
 # Motivos de error: siempre en claro y sin detalles técnicos
@@ -67,19 +69,19 @@ RED = ("No se ha podido llegar a Trade Republic: comprueba la conexión a Intern
        "las conexiones.")
 TR_ERROR = "Trade Republic ha respondido con un error. Vuelve a intentarlo dentro de un rato."
 SIN_PYTR = "Falta pytr en el entorno de la aplicación: instálalo como explica el LEEME (apartado 2)."
-VENTANA_SIN_SESION = ("De 07:30 a 08:30 la VM está leyendo tu cartera con la sesión guardada, y esa sesión ya no vale. "
-                      "Vuelve a entrar a partir de las 08:30.")
-VENTANA_NUEVA = ("De 07:30 a 08:30 la VM está leyendo tu cartera con Trade Republic y no se puede iniciar otra sesión: "
-                 "vuelve a partir de las 08:30.")
+VENTANA_SIN_SESION = ("De 23:00 a 23:30 la VM está leyendo tu cartera con la sesión guardada, y esa sesión ya no vale. "
+                      "Vuelve a entrar a partir de las 23:30.")
+VENTANA_NUEVA = ("De 23:00 a 23:30 la VM está leyendo tu cartera con Trade Republic y no se puede iniciar otra sesión: "
+                 "vuelve a partir de las 23:30.")
 _RED = {"ConnectionError", "Timeout", "ConnectTimeout", "ReadTimeout", "SSLError", "ProxyError"}
 
 EN_HILO = True        # las pruebas lo ponen a False para que el trabajo corra dentro de la petición
 FABRICA = None        # las pruebas ponen un cliente falso; None = cliente_tr (pytr a través de tr_lectura)
 
 
-def en_ventana_manana(ahora: datetime) -> bool:
+def en_ventana_lectura(ahora: datetime) -> bool:
     local = ahora.astimezone(ZONA)
-    return local.isoweekday() in (2, 3, 4, 5, 6) and VENTANA_MANANA[0] <= local.time() < VENTANA_MANANA[1]
+    return local.isoweekday() in (1, 2, 3, 4, 5) and VENTANA_LECTURA[0] <= local.time() < VENTANA_LECTURA[1]
 
 
 def hora_corta(instante: datetime) -> str:
@@ -144,7 +146,7 @@ class Trabajo:
         if renovada:
             texto = "Sesión iniciada" + (f" · válida hasta {hora_corta(hasta)}" if hasta else "") + " · guardada para la VM"
         else:
-            texto = ("Sesión actual, no renovada (la VM la está usando de 07:30 a 08:30)"
+            texto = ("Sesión actual, no renovada (la VM la está usando de 23:00 a 23:30)"
                      + (f" · válida hasta {hora_corta(hasta)}" if hasta else ""))
         self._poner("bien", texto, hasta=hasta)
 

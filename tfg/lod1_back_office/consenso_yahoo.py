@@ -3,16 +3,17 @@ Consenso de analistas de Yahoo Finance: captura diaria y comparación con el Por
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo); el subcomando evaluar es de la Validación (tfg-lod2)
-Cuándo corre: capturar: cada mañana de martes a sábado de enero (ventana de 07:30, tfg-bo-consenso@<fecha>), con
-  la fecha de la noche anterior; evaluar: 24/02/2027
+Cuándo corre: capturar: cada noche laborable de enero, en el cierre del día (tfg-bo-consenso@<fecha>, hacia las
+  23:01), con la fecha de esa noche; evaluar: 24/02/2027
 Lee: consenso de analistas de Yahoo Finance
 Escribe: consenso_yahoo/capturas/, consenso_yahoo/consenso.csv; evaluacion/ (febrero)
 
 Yahoo no guarda el histórico del consenso: si no se captura cada día del periodo, no se puede reconstruir
 después. Por eso se captura en vivo, con la hora de captura y la huella SHA-256 de cada archivo, y no se usa para
-decidir: el PM no lo ve. La VM solo está encendida de 22:30 a 23:30 y de 07:30 a 08:30: la captura se hace por la
-mañana (hacia las 07:40, antes de que abra Europa y muchas horas antes que Nueva York) y se fecha con el día de la
-decisión de los agentes de la noche anterior (--fecha), porque recoge el consenso tal como quedó tras ese cierre.
+decidir: el PM no lo ve. La VM solo está encendida de 22:30 a 23:30 y de 07:45 a 08:30: la captura se hace por la
+noche, en el cierre del día (después del cierre de Nueva York), y se fecha con el día de la decisión de los agentes de
+esa noche (--fecha), porque recoge el consenso tal como quedó tras ese cierre. Hasta el 30/12/2026 se hacía a las 07:40
+de la mañana siguiente, con la misma fecha.
 
 1) capturar — una vez al día, para cada valor del universo:
      recomendaciones del mes (Strong Buy, Buy, Hold, Sell, Strong Sell), media de recomendación de Yahoo
@@ -21,7 +22,7 @@ decisión de los agentes de la noche anterior (--fecha), porque recoge el consen
      siguientes); revisiones al alza y a la baja (7 y 30 días); cambios de recomendación de los últimos 7 días.
    Guarda la respuesta completa en capturas/AAAA-MM-DD.json, su huella en capturas/huellas.csv y una fila
    por valor en consenso.csv. Un valor que falla no detiene la captura: se anota el error.
-   En la VM: tfg-bo-consenso@<fecha>.service, en la rutina de mañana (martes a sábado).
+   En la VM: tfg-bo-consenso@<fecha>.service, en el cierre del día (lunes a viernes).
 
 2) evaluar — después del periodo, con referencias_finsaber.py vivo → senales_puntuadas.csv:
      a) acuerdo PM–consenso (clases): exacto, de dirección y kappa ponderada, con la misma permutación de
@@ -257,8 +258,8 @@ def main() -> None:
     c = sub.add_parser("capturar")
     c.add_argument("--valores", help="tickers separados por comas (por defecto, el universo)")
     c.add_argument("--simulado", action="store_true", help="datos inventados para probar, sin red")
-    c.add_argument("--fecha", help="fecha a la que se asigna la captura: la de la decisión de los agentes de la noche "
-                                    "anterior (la rutina de mañana la pasa); la hora real queda en hora_captura_utc")
+    c.add_argument("--fecha", help="fecha a la que se asigna la captura: la de la decisión de los agentes de esa "
+                                    "noche (la pasa el cierre del día); la hora real queda en hora_captura_utc")
     c.add_argument("--sobrescribir", action="store_true")
     e = sub.add_parser("evaluar")
     e.add_argument("--senales", required=True, help="senales_puntuadas.csv de referencias_finsaber.py vivo")

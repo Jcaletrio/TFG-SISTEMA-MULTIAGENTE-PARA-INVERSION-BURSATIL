@@ -303,7 +303,7 @@ def escribir_parada(ruta: str | Path, parar: bool, motivos: list[str], avisos: l
 
 def leer_parada(ruta: str | Path, max_horas: float = 100.0) -> tuple[bool, list[str], list[str]]:
     """(parar, motivos, avisos). Sin archivo o con uno de más de max_horas (un fin de semana largo cabe: el lunes por la
-    noche se lee el estado del sábado por la mañana), no se para: se avisa, porque un fallo de la comprobación de la
+    noche se lee el estado del viernes por la noche), no se para: se avisa, porque un fallo de la comprobación de la
     LoD2 no debe detener el estudio."""
     ruta = Path(ruta)
     if not ruta.exists():
@@ -312,7 +312,7 @@ def leer_parada(ruta: str | Path, max_horas: float = 100.0) -> tuple[bool, list[
     edad = (datetime.now(timezone.utc) - datetime.fromisoformat(d["momento_utc"])).total_seconds() / 3600
     avisos = list(d.get("avisos", []))
     if edad > max_horas:
-        return False, [], avisos + [f"el estado de parada tiene {edad:.0f} horas: la comprobación de la LoD2 de la ventana de mañana no corre"]
+        return False, [], avisos + [f"el estado de parada tiene {edad:.0f} horas: la comprobación de la LoD2 del cierre del día no corre"]
     return bool(d.get("parar")), list(d.get("motivos", [])), avisos
 
 

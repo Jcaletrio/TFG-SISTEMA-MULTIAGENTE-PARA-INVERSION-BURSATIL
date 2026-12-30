@@ -32,11 +32,12 @@ Así el humano en el bucle queda garantizado por diseño, no por una instrucció
 La sesión web de Trade Republic se sostiene con la cookie `tr_refresh`, un JWT. `tr_lectura estado` lee su caducidad
 del campo `exp` del token y del atributo de la cookie, y se queda con la menor (el atributo puede durar más que el
 token). Dura del orden de un día, así que **hay que renovarla una vez al día**. Como la VM solo está encendida de
-22:30 a 23:30 y de 07:30 a 08:30, la renovación se hace desde tu portátil y queda guardada en Key Vault; la VM la toma
+22:30 a 23:30 y de 07:45 a 08:30, la renovación se hace desde tu portátil (al entrar en la aplicación Django) y queda guardada en Key Vault; la VM la toma
 en su próxima ventana aunque estuviera apagada al renovar.
 
-**Cuándo renovar**: una vez al día, entre las 08:30 y las 22:00. Una sesión renovada a esas horas llega a la
-comprobación de la noche (22:33) y a la lectura de la cartera de la mañana siguiente (hacia las 07:55).
+**Cuándo renovar**: una vez al día, entre las 08:30 y las 22:00 (lo hace la aplicación al entrar). Una sesión renovada a
+esas horas llega a la comprobación de la noche (22:33) y a la lectura de la cartera de esa noche (23:05, justo después
+del cierre de Trade Republic a las 23:00). Desde el 30/12/2026 la lectura es por la noche; antes era a las 07:55.
 
 **Cómo** (Windows, PowerShell, en la carpeta del repositorio):
 
@@ -47,16 +48,16 @@ comprobación de la noche (22:33) y a la lectura de la cartera de la mañana sig
 Confirmas el inicio de sesión en la app de Trade Republic (o escribes el código de tu app de autenticación) y verás
 «Sesión guardada en Key Vault; utilizable hasta dd/mm hh:mm».
 
-**Avisos al móvil**: al empezar cada ventana la VM lanza `tfg-bo-tr-estado` (`tr_lectura estado --proxima 07:55`), que
+**Avisos al móvil**: al empezar la ventana de noche la VM lanza `tfg-bo-tr-estado` (`tr_lectura estado --proxima 23:05`), que
 deja el estado en `/srv/tfg/intercambio/estado/bo/tr_sesion.json`, y `tfg-tg-avisos` te manda un Telegram si:
 
 - la sesión **ya ha caducado** («Renueva la sesión de Trade Republic ya»);
-- **no llega a la lectura de la mañana** con 30 minutos de margen («Renueva hoy»);
+- **no llega a la lectura de las 23:05** con 30 minutos de margen («Entra en la aplicación antes de las 23:00»);
 - no se pudo leer (Key Vault o red).
 
-Por la mañana la instantánea se hace al final del primer bloque (hacia las 07:55) para dejarte tiempo: si a las
-07:33 te llega el aviso, renueva desde el portátil o el móvil con el portátil a mano y la lectura de las 07:55 ya usa
-la sesión nueva. Si caduca igualmente, la instantánea sale con código 2, la conciliación de ese día queda pendiente y
+La instantánea se hace a las 23:05, después de los agentes y del primer bloque del cierre, para dejarte tiempo: si a las
+22:34 te llega el aviso, entra en la aplicación antes de las 23:00; a las 23:00 la VM vuelve a mirar la sesión y la
+lectura de las 23:05 ya usa la nueva. Si caduca igualmente, la instantánea sale con código 2, la conciliación de ese día queda pendiente y
 la del día siguiente cubre los movimientos que falten (`--desde` mira tres días atrás).
 
 ### Preparar el portátil (una vez)
@@ -93,8 +94,8 @@ Tiene que terminar en «control eficaz en diseño». Las unidades de systemd (to
 
 | Unidad | Cuándo | Qué hace |
 |---|---|---|
-| `tfg-bo-tr-estado` | 22:33 y 07:33 | caducidad de la sesión, sin conectarse a Trade Republic |
-| `tfg-bo-tr` | hacia las 07:55 | instantánea de la cartera y los movimientos |
+| `tfg-bo-tr-estado` | 22:33 (y 23:00 si no estaba bien) | caducidad de la sesión, sin conectarse a Trade Republic |
+| `tfg-bo-tr` | 23:05 | instantánea de la cartera y los movimientos del día |
 | `tfg-bo-conciliacion` | justo después | conciliación con tu diario y con el Portfolio Manager |
 
 La conciliación sale con 1 si hay una rotura alta; el aviso llega por Telegram.

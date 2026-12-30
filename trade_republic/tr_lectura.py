@@ -4,9 +4,10 @@ tr_lectura.py — Trade Republic en el Sistema 2, solo lectura (Back Office, pri
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo); la sesión la guarda Key Vault
-Cuándo corre: estado: al empezar cada ventana (22:33 y 07:33, tfg-bo-tr-estado); instantanea: cada mañana,
-  antes de la conciliación (tfg-bo-tr, hacia las 07:55); comprobar: 1/01 y 24/02; renovar: el humano, una vez
-  al día, desde su portátil (la VM puede estar apagada)
+Cuándo corre: estado: al empezar cada ventana (22:33 y 07:47, tfg-bo-tr-estado); instantanea: cada noche
+  laborable a las 23:05, justo después del cierre de Trade Republic (23:00), antes de la conciliación (tfg-bo-tr,
+  cierre del día); comprobar: 1/01 y 24/02; renovar: el humano, una vez al día, desde su portátil o al entrar en
+  la aplicación (la VM puede estar apagada)
 Lee: Trade Republic en solo lectura (pytr con tres capas de bloqueo), Azure Key Vault
 Escribe: tr_lectura/<AAAA-MM-DD_HHMMZ>/ (cartera_real.csv, movimientos.csv, ordenes_abiertas.csv, crudo/, huellas) y tr_lectura/huellas.csv
 
@@ -28,7 +29,7 @@ Subcomandos
                    guardados en Azure Key Vault (login v2: confirmas en la app; sin WAF ni Playwright) y
                    guarda la sesión nueva en Key Vault, de donde la toma la VM en su próxima ventana. La
                    sesión dura unas 24 horas: renuévala una vez al día entre las 08:30 y las 22:00 y cubre
-                   las dos ventanas siguientes (22:30 y 07:30).
+                   la lectura de esa noche (23:05).
 
 Tres capas, todas por defecto denegar
   1. Métodos: todo método público de TradeRepublicApi que no esté en METODOS_PERMITIDOS se sustituye
@@ -321,10 +322,20 @@ def guardar_secreto(url: str, nombre: str, valor: str, tipo: str) -> None:
     _cliente_kv(url).set_secret(nombre, valor, content_type=tipo)
 
 
-def escribir_privado(ruta: Path, texto: str) -> None:
-    fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+def escribir_privado(ruta: Path, texto: str, modo: int = 0o600) -> None:
+    fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, modo)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(texto)
+
+
+# Las instantáneas: el dueño (tfg-bo) escribe y su grupo (tfg-bo, sin más miembros) solo lee. Con 0750/0640 la
+# máscara de las ACL de instalar_vm.sh deja leer al Middle Office, a la LoD2 y a la LoD3 (tfg-mo, tfg-lod2 y
+# tfg-lod3); con 0700/0600 la máscara quedaba en «---» y ninguno podía leer la cartera real (corregido el 30/12/2026).
+MODO_CARPETA, MODO_ARCHIVO = 0o750, 0o640
+
+
+def escribir_instantanea(ruta: Path, texto: str) -> None:
+    escribir_privado(ruta, texto, MODO_ARCHIVO)
 
 
 @contextlib.contextmanager
@@ -605,7 +616,7 @@ def sha256(ruta: Path) -> str:
 def sellar(carpeta: Path, raiz: Path, momento: str) -> None:
     archivos = sorted(p for p in carpeta.rglob("*") if p.is_file() and p.name != "huellas.sha256")
     lineas = [f"{sha256(p)}  {p.relative_to(carpeta).as_posix()}" for p in archivos]
-    escribir_privado(carpeta / "huellas.sha256", "\n".join(lineas) + "\n")
+    escribir_instantanea(carpeta / "huellas.sha256", "\n".join(lineas) + "\n")
     libro = raiz / "huellas.csv"
     nuevo = not libro.exists()
     with open(libro, "a", encoding="utf-8") as f:
@@ -614,7 +625,7 @@ def sellar(carpeta: Path, raiz: Path, momento: str) -> None:
         for linea in lineas + [f"{sha256(carpeta / 'huellas.sha256')}  huellas.sha256"]:
             h, nombre = linea.split("  ", 1)
             f.write(f"{carpeta.name},{nombre},{h},{momento}\n")
-    os.chmod(libro, 0o600)
+    os.chmod(libro, MODO_ARCHIVO)
 
 
 def ultima_instantanea(raiz: Path) -> Path | None:
@@ -791,7 +802,7 @@ def cmd_instantanea(args) -> int:
 
     raiz = Path(args.salida)
     raiz.mkdir(parents=True, exist_ok=True)
-    os.chmod(raiz, 0o700)
+    os.chmod(raiz, MODO_CARPETA)
     ahora = datetime.now(timezone.utc)
     carpeta = raiz / ahora.strftime("%Y-%m-%d_%H%MZ")
     if carpeta.exists():
@@ -826,23 +837,23 @@ def cmd_instantanea(args) -> int:
     movs, err_mov = normalizar_movimientos(eventos, Event, TransactionExporter)
 
     carpeta.mkdir()
-    os.chmod(carpeta, 0o700)
+    os.chmod(carpeta, MODO_CARPETA)
     if not args.sin_crudo:
-        (carpeta / "crudo").mkdir()
+        (carpeta / "crudo").mkdir(mode=MODO_CARPETA)
         for nombre, datos in (("cartera", estado.get("cartera")), ("efectivo", estado.get("efectivo")),
                               ("ordenes", estado.get("ordenes")), ("eventos", eventos)):
-            escribir_privado(carpeta / "crudo" / f"{nombre}.json",
+            escribir_instantanea(carpeta / "crudo" / f"{nombre}.json",
                              json.dumps(datos, ensure_ascii=False, indent=1, sort_keys=True, default=str))
-    escribir_privado(carpeta / "cartera_real.csv", cartera.to_csv(index=False, float_format="%.10g"))
-    escribir_privado(carpeta / "movimientos.csv", movs.to_csv(index=False, float_format="%.10g"))
-    escribir_privado(carpeta / "ordenes_abiertas.csv", ordenes.to_csv(index=False, float_format="%.10g"))
+    escribir_instantanea(carpeta / "cartera_real.csv", cartera.to_csv(index=False, float_format="%.10g"))
+    escribir_instantanea(carpeta / "movimientos.csv", movs.to_csv(index=False, float_format="%.10g"))
+    escribir_instantanea(carpeta / "ordenes_abiertas.csv", ordenes.to_csv(index=False, float_format="%.10g"))
     meta = {"script": f"tr_lectura.py {VERSION}", "pytr": ver, "python": sys.version.split()[0],
             "momento_utc": ahora.isoformat(), "desde": desde,
             "posiciones": int((~cartera["valor"].str.startswith("EFECTIVO")).sum()),
             "movimientos": len(movs), "ordenes_abiertas": len(ordenes), "eventos_crudos": len(eventos),
             "errores_lectura": errores, "eventos_no_interpretados": err_mov,
             "tipos_permitidos": sorted(TIPOS_LECTURA), "control": "solo lectura: métodos, WebSocket y HTTP"}
-    escribir_privado(carpeta / "meta.json", json.dumps(meta, ensure_ascii=False, indent=1))
+    escribir_instantanea(carpeta / "meta.json", json.dumps(meta, ensure_ascii=False, indent=1))
     sellar(carpeta, raiz, meta["momento_utc"])
 
     print(f"Instantánea {carpeta}: {meta['posiciones']} posiciones, {len(movs)} movimientos desde {desde}, "

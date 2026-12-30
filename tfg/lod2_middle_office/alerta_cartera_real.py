@@ -3,7 +3,7 @@ Riesgo diario de la cartera real y de la híbrida: los cuatro planos, el registr
 
 Oficina: Middle Office (riesgo) · Línea: segunda línea (LoD2)
 Propietario: Middle Office (tfg-mo)
-Cuándo corre: cada mañana de martes a sábado, después de la instantánea de Trade Republic y del libro
+Cuándo corre: cada noche laborable, después de la instantánea de Trade Republic de las 23:05 y del libro
   (tfg-mo-cartera-real; en sombra hasta --sombra-hasta)
 Lee: tr_lectura/<instantánea>/cartera_real.csv y movimientos.csv, el libro del Back Office (la híbrida), precios
 Escribe: alerta_cartera_real/alerta.json, alerta.txt, registro.csv y backtesting.md

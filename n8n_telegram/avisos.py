@@ -3,8 +3,9 @@ Avisos al móvil por Telegram: solo lo nuevo y solo lo que pide una acción tuya
 
 Oficina: Mensajería (infraestructura) · Línea: fuera de las líneas; transporta estados operativos, nunca métricas en sombra
 Propietario: usuario tfg-tg de la VM
-Cuándo corre: al empezar cada ventana, después de comprobar la sesión de Trade Republic (tfg-tg-sesion, 22:34 y 07:34),
-  y al final de cada ventana (tfg-tg-avisos, el último paso de la rutina)
+Cuándo corre: al empezar la ventana de noche, después de comprobar la sesión de Trade Republic (tfg-tg-sesion, 22:34),
+  y al final de cada ventana (tfg-tg-avisos, el último paso de la rutina). Por la mañana solo avisa si falló el PDF:
+  lo demás de la noche ya se avisó al terminar su cierre.
 Lee: todo sin secretos
   intercambio/estado/bo/tr_sesion.json          caducidad de la sesión de Trade Republic
   intercambio/estado/fo/agentes_<fecha>.json    valores que fallaron o no cupieron en el tope o en la hora
@@ -88,12 +89,13 @@ def avisos_sesion(inter: Path, fecha: str, ventana: str) -> list[tuple[str, str]
     estado = tr.get("estado")
     if estado == "caducada":
         return [(f"tr:caducada:{fecha}:{ventana}",
-                 "Trade Republic: la sesión HA CADUCADO. Renuévala ya desde el portátil "
-                 "(trade_republic/renovar_sesion.ps1); la lectura de la cartera es hacia las 07:55.")]
+                 "Trade Republic: la sesión HA CADUCADO. Entra en la aplicación antes de las 23:00 (o usa "
+                 "trade_republic/renovar_sesion.ps1): la lectura de la cartera es a las 23:05.")]
     if estado == "aviso":
         return [(f"tr:aviso:{fecha}:{ventana}",
                  f"Trade Republic: la sesión caduca el {_hora(tr.get('utilizable_hasta_utc'))} y no llega a la próxima "
-                 f"lectura de la cartera ({_hora(tr.get('proxima_lectura_utc'))}). Renuévala hoy desde el portátil.")]
+                 f"lectura de la cartera ({_hora(tr.get('proxima_lectura_utc'))}). Entra en la aplicación antes de las "
+                 "23:00 para renovarla.")]
     if estado in ("sin_sesion", "error"):
         return [(f"tr:{estado}:{fecha}:{ventana}",
                  f"Trade Republic: no se pudo leer la sesión ({estado}"
@@ -185,13 +187,16 @@ def avisos_parada(inter: Path, fecha: str) -> list[tuple[str, str]]:
     d = leer_json(inter / "parada" / "lod2" / "estado.json")
     if d and d.get("parar") is True:
         return [(f"parada:{fecha}", "Gestión del riesgo de modelo: la segunda línea ha PARADO las recomendaciones ("
-                 + "; ".join(d.get("motivos", []))[:600] + "). Esta noche no habrá recomendaciones nuevas.")]
+                 + "; ".join(d.get("motivos", []))[:600]
+                 + "). Mientras siga así, los agentes no darán recomendaciones nuevas.")]
     return []
 
 
 def componer(ventana: str, fecha: str, inter: Path, solo: str | None = None) -> list[tuple[str, str]]:
     if solo == "sesion":
         return avisos_sesion(inter, fecha, ventana)
+    if ventana == "manana":                     # por la mañana solo el PDF: lo demás se avisó la noche anterior
+        return avisos_rutina(inter, fecha, ventana)
     avisos = avisos_sesion(inter, fecha, ventana) + avisos_rutina(inter, fecha, ventana) + avisos_vm(inter, fecha, ventana)
     if ventana == "noche":
         avisos += avisos_agentes(inter, fecha) + avisos_gasto_api(inter, fecha) + avisos_parada(inter, fecha)
@@ -220,10 +225,13 @@ def guardar_registro(ruta: Path, registro: dict, nuevos: list[tuple[str, str]]) 
 
 
 def fecha_de_la_ventana(ventana: str, ahora: datetime | None = None) -> str:
-    """La noche se refiere al día de hoy; la mañana, al día laborable de la noche anterior (los agentes de anoche)."""
+    """La noche se refiere al día de hoy; la mañana, a la noche laborable anterior (la de los agentes del PDF de esa
+    mañana: el lunes, la del viernes), como rutina.sh."""
     ahora = (ahora or datetime.now(timezone.utc)).astimezone(ZONA)
     if ventana == "manana":
         d = ahora.date() - timedelta(days=1)
+        while d.weekday() >= 5:
+            d -= timedelta(days=1)
         return d.isoformat()
     return ahora.date().isoformat()
 

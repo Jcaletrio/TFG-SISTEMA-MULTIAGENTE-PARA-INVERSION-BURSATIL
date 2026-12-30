@@ -34,11 +34,11 @@
   </section>
 
   <section class="seccion">
-    <h2 class="seccion__titulo">Rutinas de la noche <span class="seccion__nota">lunes a viernes, de 22:30 a 23:30 · hora de inicio de cada paso</span></h2>
+    <h2 class="seccion__titulo">Rutinas de la noche <span class="seccion__nota">lunes a viernes, de 22:30 a 23:30: agentes y, a las 23:05, el cierre del día · hora de inicio de cada paso</span></h2>
     <div class="tarjeta">{% include "myapp/componentes/cuadricula.html" with cuadricula=noche con_hora=True vacio="No hubo rutinas de noche ese mes" %}</div>
   </section>
   <section class="seccion">
-    <h2 class="seccion__titulo">Rutinas de la mañana <span class="seccion__nota">martes a sábado, de 07:30 a 08:30</span></h2>
+    <h2 class="seccion__titulo">Rutinas de la mañana <span class="seccion__nota">lunes a viernes, de 07:45 a 08:30: el PDF con las recomendaciones del día a las 08:00</span></h2>
     <div class="tarjeta">{% include "myapp/componentes/cuadricula.html" with cuadricula=manana con_hora=True vacio="No hubo rutinas de mañana ese mes" %}</div>
   </section>
   {% if mensual.columnas %}

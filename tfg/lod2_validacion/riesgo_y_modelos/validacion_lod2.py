@@ -1399,7 +1399,10 @@ def main() -> None:
     filas_d, series = [], {}
     if datos is not None:
         print("C. Sin anticipación...")
-        dir_precios = Path(args.csv) if args.csv else next((Path(margs.carpeta) / "precios").iterdir())
+        # La caché más reciente, la que acaba de usar mr.cargar. Con carpetas de días anteriores, next(iterdir()) daba
+        # una cualquiera (en la VM, la del 27/12) y al corte del bloque C le faltaba la fecha t: «no es una sesión con
+        # precios» (corregido el 30/12/2026, §11).
+        dir_precios = Path(args.csv) if args.csv else max((Path(margs.carpeta) / "precios").iterdir())
         bloque_c(datos, margs, dir_precios)
         print(f"D. Historia larga desde {args.historico}...")
         filas_d, series = bloque_d(Path(margs.carteras), datos, args.historico)

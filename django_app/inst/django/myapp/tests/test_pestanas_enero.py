@@ -353,10 +353,12 @@ class PiezasSueltas(SimpleTestCase):
         self.assertEqual((v["nombre"], v["inicio"].hour, v["en_marcha"]), ("noche", 22, False))
         v = self._en(2027, 1, 4, 22, 45)
         self.assertTrue(v["en_marcha"])
-        v = self._en(2027, 1, 9, 7, 0)                        # sábado temprano → mañana
-        self.assertEqual((v["nombre"], v["inicio"].hour), ("mañana", 7))
-        v = self._en(2027, 1, 9, 9, 0)                        # sábado después → lunes por la noche
-        self.assertEqual((v["nombre"], v["inicio"].day, v["inicio"].hour), ("noche", 11, 22))
+        v = self._en(2027, 1, 5, 7, 0)                        # martes temprano → la mañana del PDF, a las 07:45
+        self.assertEqual((v["nombre"], v["inicio"].hour, v["inicio"].minute), ("mañana", 7, 45))
+        v = self._en(2027, 1, 9, 7, 0)                        # sábado → no hay mañana: la del lunes
+        self.assertEqual((v["nombre"], v["inicio"].day, v["inicio"].hour), ("mañana", 11, 7))
+        v = self._en(2027, 1, 8, 23, 45)                      # viernes después de la noche → la mañana del lunes
+        self.assertEqual((v["nombre"], v["inicio"].day), ("mañana", 11))
         v = self._en(2027, 2, 1, 8, 45)                       # el día 1 (lunes) → la ventana larga
         self.assertEqual((v["nombre"], v["inicio"].hour), ("día 1", 9))
 
@@ -408,4 +410,24 @@ class PiezasSueltas(SimpleTestCase):
     def test_los_pasos_que_avisos_no_nombra(self):
         self.assertEqual(op_estado.nombre_paso("tfg-tg-sesion"), "aviso de la sesión de Trade Republic")
         self.assertEqual(op_estado.nombre_paso("tfg-bo-tr-estado", 2),
-                         "comprobación de la sesión de Trade Republic (otra vez, tras esperar a las 07:55)")
+                         "comprobación de la sesión de Trade Republic (otra vez, a las 23:00)")
+
+    def test_las_esperas_de_la_rutina(self):
+        """La hora de cada paso respeta las esperas de rutina.sh: 23:00 y 23:05 por la noche, 08:00 por la mañana; y el
+        PDF, con la fecha en el nombre de la unidad, va en una sola fila."""
+        noche = {"ventana": "noche", "fecha": "2027-01-12", "inicio_utc": "2027-01-12T21:31:00Z",
+                 "pasos": [{"unidad": "tfg-bo-tr-estado", "resultado": "bien", "segundos": 5},
+                           {"unidad": "tfg-fo-agentes", "resultado": "bien", "segundos": 900},
+                           {"unidad": "tfg-bo-tr-estado", "resultado": "bien", "segundos": 5},
+                           {"unidad": "tfg-bo-tr", "resultado": "bien", "segundos": 60},
+                           {"unidad": "tfg-bo-conciliacion", "resultado": "bien", "segundos": 5}]}
+        horas = [p["hora"] for p in op_estado._pasos(noche)]
+        self.assertEqual(horas, ["22:31", "22:31", "23:00", "23:05", "23:06"])
+        mananas = [{"ventana": "manana", "fecha": f, "inicio_utc": i,
+                    "pasos": [{"unidad": "tfg-bo-tr-estado", "resultado": "bien", "segundos": 3},
+                              {"unidad": f"tfg-tg-pdf@{f}", "resultado": "bien", "segundos": 20}]}
+                   for f, i in (("2027-01-08", "2027-01-11T06:47:00Z"), ("2027-01-11", "2027-01-12T06:47:00Z"))]
+        c = op_estado.cuadricula(None, mananas)
+        self.assertEqual([f["clave"] for f in c["filas"]], ["tfg-bo-tr-estado", "tfg-tg-pdf"])
+        self.assertEqual([p["hora"] for p in c["filas"][1]["celdas"]], ["08:00", "08:00"])
+        self.assertEqual([col["dia"] for col in c["columnas"]], ["11/01", "12/01"])

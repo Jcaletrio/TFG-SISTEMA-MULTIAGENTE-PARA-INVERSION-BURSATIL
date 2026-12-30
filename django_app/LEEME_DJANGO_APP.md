@@ -127,7 +127,7 @@ django_app\.venv\Scripts\python django_app\run_django_app.py --cambiar-contrasen
 | «Trade Republic no ha aceptado ese teléfono y ese PIN» (alta) o «…el teléfono o el PIN guardados» (al entrar) | Revísalos. Si los cambiaste en Trade Republic, «Cambiar el teléfono y el PIN» (apartado 3.5) |
 | «Has rechazado el inicio de sesión» / «Se ha acabado el tiempo» / «La notificación ha caducado» | «Reintentar» y confirma la notificación en el móvil antes de que acabe la cuenta atrás |
 | «Trade Republic pide esperar» | Demasiados intentos seguidos: espera unos minutos |
-| «De 07:30 a 08:30 la VM está leyendo tu cartera…» | De 07:30 a 08:30, de martes a sábado: espera a las 08:30 (apartado 3.6) |
+| «De 23:00 a 23:30 la VM está leyendo tu cartera…» | De 23:00 a 23:30, de lunes a viernes: espera a las 23:30 (apartado 3.6) |
 
 ### 3.5 Mi cuenta
 
@@ -149,10 +149,12 @@ pone en verde y entras **solo cuando la confirmas**; si la rechazas o se acaba e
 
 - **Cada entrada renueva la sesión que usa la VM** (`tr-sesion` en Key Vault, válida 24 horas). Sustituye a
   `trade_republic/renovar_sesion.ps1`, que queda de reserva. La barra superior dice hasta cuándo vale.
-- **De 07:30 a 08:30, de martes a sábado**, la VM está leyendo tu cartera con la sesión guardada, y una sesión nueva la
-  cortaría. En esa franja la aplicación no pide otra: si la guardada sigue valiendo, entras con ella sin notificación
-  («Sesión actual, no renovada»); si no, te pide esperar a las 08:30. El alta y «Cambiar el teléfono y el PIN» también
-  esperan. Por la noche no hace falta: la VM solo mira hasta cuándo vale la sesión.
+- **De 23:00 a 23:30, de lunes a viernes**, la VM está leyendo tu cartera con la sesión guardada (a las 23:05, justo
+  después del cierre de Trade Republic), y una sesión nueva la cortaría. En esa franja la aplicación no pide otra: si la
+  guardada sigue valiendo, entras con ella sin notificación («Sesión actual, no renovada»); si no, te pide esperar a las
+  23:30. El alta y «Cambiar el teléfono y el PIN» también esperan. Antes de las 23:00 sí puedes entrar aunque la VM esté
+  encendida (por ejemplo, tras el aviso de las 22:33): la VM vuelve a mirar la sesión a las 23:00. Por la mañana no hace
+  falta esperar: la VM solo manda el PDF. Hasta el 30/12/2026 la lectura era por la mañana, de 07:30 a 08:30.
 - Las cookies de la sesión solo pasan por una carpeta temporal que se borra al terminar, y la aplicación nunca enseña
   el texto de un error de Trade Republic: solo el motivo en claro.
 
@@ -289,8 +291,8 @@ django_app\.venv\Scripts\python django_app\run_django_app.py --encender-vm
 django_app\.venv\Scripts\python django_app\run_django_app.py --apagar-vm
 ```
 
-`--apagar-vm` **no apaga en mitad de una ventana de la rutina** (lunes a viernes de 22:25 a 23:30, martes a sábado de
-07:25 a 08:30 y el día 1 de 09:00 a 13:30): dice qué ventana es y termina sin tocar nada. Solo con `--forzar` lo hace.
+`--apagar-vm` **no apaga en mitad de una ventana de la rutina** (lunes a viernes de 22:25 a 23:30 y de 07:40 a 08:30, y el
+día 1 de 09:00 a 13:30): dice qué ventana es y termina sin tocar nada. Solo con `--forzar` lo hace.
 
 Recuerda dos cosas:
 - Fuera de sus horarios la rutina no corre aunque la VM esté encendida.
@@ -388,35 +390,35 @@ Lo que está en sombra no llega al portátil antes de esa fecha.
 
 | Salida | Pestañas | Ruta (relativa a /srv/tfg) | Formato | Script | Cuándo | Visible con los datos reales |
 | --- | --- | --- | --- | --- | --- | --- |
-| `recomendaciones` | inicio, recomendaciones | `intercambio/recomendaciones/<fecha>/<valor>.json` | JSON | `tfg/lod1_front_office/ejecutar_universo.py` | cada noche laborable, 22:35–23:15 | siempre |
+| `recomendaciones` | inicio, recomendaciones | `intercambio/recomendaciones/<fecha>/<valor>.json` | JSON | `tfg/lod1_front_office/ejecutar_universo.py` | cada noche laborable, 22:35–23:00 | siempre |
 | `agentes_estado` | inicio, operacion | `intercambio/estado/fo/agentes_<fecha>.json` | JSON | `tfg/lod1_front_office/ejecutar_universo.py` | cada noche laborable | siempre |
 | `gasto_api` | inicio, operacion | `intercambio/estado/fo/gasto_api.json` | JSON (api_key.coste) | `tfg/lod1_front_office/ejecutar_universo.py` | cada noche laborable | siempre |
 | `parada_fo` | inicio | `intercambio/parada/fo/ultima.txt` | texto | `tfg/lod1_front_office/antes_de_ejecutar.py` | cada noche laborable, 22:35 | siempre |
 | `informes_analistas` | recomendaciones | `fo/.tradingagents/logs/` | JSON (full_states_log_*.json) | `TradingAgents (tfg-fo-agentes)` | cada noche laborable | desde el 01/02/2027 |
 | `llamadas_api` | operacion | `fo/.tradingagents/llamadas/` | JSONL (mensajes y respuestas completos) | `TradingAgents (registro de llamadas del parche)` | cada noche laborable | desde el 01/02/2027 |
-| `limites` | limites | `fo/limites/` | CSV y Markdown | `tfg/lod1_front_office/limites.py` | riesgo: cada noche; cortacircuitos: cada mañana | desde el 01/02/2027 |
+| `limites` | limites | `fo/limites/` | CSV y Markdown | `tfg/lod1_front_office/limites.py` | riesgo y cortacircuitos: cada noche | desde el 01/02/2027 |
 | `modelos_referencia` | modelos | `fo/modelos_referencia/` | CSV y JSON (congelado/ y vivo/<instante>/) | `tfg/lod1_front_office/modelos_referencia.py` | cada noche laborable de enero | desde el 01/02/2027 |
-| `tr_sesion` | inicio, operacion | `intercambio/estado/bo/tr_sesion.json` | JSON | `trade_republic/tr_lectura.py estado` | al empezar cada ventana (22:33 y 07:33) | siempre |
-| `cartera_real` | cartera-real | `bo/tr_lectura/<instante>/cartera_real.csv` | CSV (y movimientos.csv, ordenes_abiertas.csv) | `trade_republic/tr_lectura.py instantanea` | cada mañana de martes a sábado | siempre |
-| `conciliacion` | cartera-real | `bo/conciliacion/` | informe de excepciones C0–C6, sin rentabilidades | `tfg/lod1_back_office/conciliacion_back_office.py` | cada mañana de martes a sábado | siempre |
-| `registro_tesis` | recomendaciones | `bo/registro_tesis/` | CSV y JSONL (fichas, ledger y auditoría) | `tfg/lod1_back_office/registro_tesis.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
-| `libro_carteras` | rendimiento, riesgo | `bo/libro_carteras/resultados/` | CSV (catalogo.csv, diario_*.csv) | `tfg/lod1_back_office/libro_carteras.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
-| `precios` | cartera-real | `bo/libro_carteras/precios/<fecha>/<ticker>.csv` | CSV (Date, Close) | `tfg/lod1_back_office/libro_carteras.py` (`tfg.comun.precios`) | cada mañana de martes a sábado | siempre (decisión de Javier del 29/12: solo para valorar la cartera real, sin gráficos de precios) |
-| `consenso_yahoo` | fuentes | `bo/consenso_yahoo/` | CSV | `tfg/lod1_back_office/consenso_yahoo.py` | cada mañana de enero; evaluación en febrero | desde el 01/02/2027 |
-| `estr` | rendimiento | `bo/estr/estr.csv` | CSV (fecha, tipo en %) | `tfg/lod1_back_office/estr_bce.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
-| `riesgo_cartera_real` | cartera-real, limites | `mo/alerta_cartera_real/` | JSON y CSV (registro.csv) | `tfg/lod2_middle_office/alerta_cartera_real.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
-| `motor_riesgo` | riesgo | `mo/motor_riesgo/` | JSON y Markdown (sombra/<fecha>.json) | `tfg/lod2_middle_office/motor_riesgo.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
+| `tr_sesion` | inicio, operacion | `intercambio/estado/bo/tr_sesion.json` | JSON | `trade_republic/tr_lectura.py estado` | al empezar cada ventana (22:33, otra vez a las 23:00 si hace falta, y 07:47) | siempre |
+| `cartera_real` | cartera-real | `bo/tr_lectura/<instante>/cartera_real.csv` | CSV (y movimientos.csv, ordenes_abiertas.csv) | `trade_republic/tr_lectura.py instantanea` | cada noche laborable, en el cierre del día | siempre |
+| `conciliacion` | cartera-real | `bo/conciliacion/` | informe de excepciones C0–C6, sin rentabilidades | `tfg/lod1_back_office/conciliacion_back_office.py` | cada noche laborable, en el cierre del día | siempre |
+| `registro_tesis` | recomendaciones | `bo/registro_tesis/` | CSV y JSONL (fichas, ledger y auditoría) | `tfg/lod1_back_office/registro_tesis.py` | cada noche laborable, en el cierre del día | desde el 01/02/2027 |
+| `libro_carteras` | rendimiento, riesgo | `bo/libro_carteras/resultados/` | CSV (catalogo.csv, diario_*.csv) | `tfg/lod1_back_office/libro_carteras.py` | cada noche laborable, en el cierre del día | desde el 01/02/2027 |
+| `precios` | cartera-real | `bo/libro_carteras/precios/<fecha>/<ticker>.csv` | CSV (Date, Close) | `tfg/lod1_back_office/libro_carteras.py` (`tfg.comun.precios`) | cada noche laborable, en el cierre del día | siempre (decisión de Javier del 29/12: solo para valorar la cartera real, sin gráficos de precios) |
+| `consenso_yahoo` | fuentes | `bo/consenso_yahoo/` | CSV | `tfg/lod1_back_office/consenso_yahoo.py` | cada noche de enero, en el cierre del día; evaluación en febrero | desde el 01/02/2027 |
+| `estr` | rendimiento | `bo/estr/estr.csv` | CSV (fecha, tipo en %) | `tfg/lod1_back_office/estr_bce.py` | cada noche laborable, en el cierre del día | desde el 01/02/2027 |
+| `riesgo_cartera_real` | cartera-real, limites | `mo/alerta_cartera_real/` | JSON y CSV (registro.csv) | `tfg/lod2_middle_office/alerta_cartera_real.py` | cada noche laborable, en el cierre del día | desde el 01/02/2027 |
+| `motor_riesgo` | riesgo | `mo/motor_riesgo/` | JSON y Markdown (sombra/<fecha>.json) | `tfg/lod2_middle_office/motor_riesgo.py` | cada noche laborable, en el cierre del día | desde el 01/02/2027 |
 | `backtesting_var` | riesgo | `mo/backtesting_var/resultados/` | CSV y Markdown | `tfg/lod2_middle_office/backtesting_var.py` | el día 1 de cada mes | desde el 01/02/2027 |
 | `costes_liquidez` | rendimiento | `mo/costes_liquidez/` | CSV | `tfg/lod2_middle_office/costes_liquidez.py` | congelado el 31/12/2026; sensibilidad en febrero | desde el 01/02/2027 |
-| `parada_lod2` | inicio, validacion | `intercambio/parada/lod2/estado.json` | JSON | `tfg/lod2_validacion/gobierno/parada.py` | cada mañana de martes a sábado | siempre |
-| `historial_paradas` | validacion | `lod2/gobierno/parada/historial.csv` | CSV | `tfg/lod2_validacion/gobierno/parada.py` | cada mañana de martes a sábado | siempre |
+| `parada_lod2` | inicio, validacion | `intercambio/parada/lod2/estado.json` | JSON | `tfg/lod2_validacion/gobierno/parada.py` | cada noche laborable, en el cierre del día | siempre |
+| `historial_paradas` | validacion | `lod2/gobierno/parada/historial.csv` | CSV | `tfg/lod2_validacion/gobierno/parada.py` | cada noche laborable, en el cierre del día | siempre |
 | `inventario` | validacion | `lod2/gobierno/inventario/inventario.json` | JSON (y inventario.csv) | `tfg/lod2_validacion/gobierno/inventario_modelos.py` | al sellar y el 24/02/2027 | siempre |
-| `comprobaciones` | validacion | `lod2/gobierno/inventario/comprobaciones/` | JSON | `tfg/lod2_validacion/gobierno/inventario_modelos.py comprobar` | cada mañana de martes a sábado | siempre |
-| `seguimiento_visible` | validacion | `lod2/gobierno/seguimiento/visible/<fecha>.json` | JSON (y historial.csv) | `tfg/lod2_validacion/gobierno/seguimiento_modelos.py` | cada mañana de martes a sábado | siempre |
-| `seguimiento_sombra` | validacion | `lod2/gobierno/seguimiento/sombra/` | JSON | `tfg/lod2_validacion/gobierno/seguimiento_modelos.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
+| `comprobaciones` | validacion | `lod2/gobierno/inventario/comprobaciones/` | JSON | `tfg/lod2_validacion/gobierno/inventario_modelos.py comprobar` | cada noche laborable, en el cierre del día | siempre |
+| `seguimiento_visible` | validacion | `lod2/gobierno/seguimiento/visible/<fecha>.json` | JSON (y historial.csv) | `tfg/lod2_validacion/gobierno/seguimiento_modelos.py` | cada noche laborable, en el cierre del día | siempre |
+| `seguimiento_sombra` | validacion | `lod2/gobierno/seguimiento/sombra/` | JSON | `tfg/lod2_validacion/gobierno/seguimiento_modelos.py` | cada noche laborable, en el cierre del día | desde el 01/02/2027 |
 | `fichas_modelos` | validacion | `lod2/gobierno/inventario/fichas/` | Markdown | `tfg/lod2_validacion/gobierno/inventario_modelos.py fichas` | al sellar y el 24/02/2027 | desde el 01/02/2027 |
 | `adecuacion` | validacion | `lod2/gobierno/adecuacion/` | JSON y CSV (dictamen) | `tfg/lod2_validacion/gobierno/adecuacion_modelos.py` | inicial el 31/12/2026; final el 24/02/2027 | desde el 01/02/2027 |
-| `sello_lod2` | validacion | `lod2/validacion_lod2/` | JSON y Markdown (sello.json lleva el dictamen) | `tfg/lod2_validacion/riesgo_y_modelos/validacion_lod2.py` | al sellar; --comprobar cada mañana | desde el 01/02/2027 |
+| `sello_lod2` | validacion | `lod2/validacion_lod2/` | JSON y Markdown (sello.json lleva el dictamen) | `tfg/lod2_validacion/riesgo_y_modelos/validacion_lod2.py` | al sellar; --comprobar cada noche, en el cierre del día | desde el 01/02/2027 |
 | `robustez` | validacion | `lod2/robustez/` | CSV y Markdown | `tfg/lod2_validacion/hipotesis/robustez.py` | febrero de 2027 | desde el 01/02/2027 |
 | `sensibilidad` | validacion | `lod2/sensibilidad/` | CSV y JSON | `tfg/lod2_validacion/gobierno/sensibilidad_agentes.py` | febrero de 2027 | desde el 01/02/2027 |
 | `auditoria_cifras` | validacion | `lod2/auditoria_cifras/` | CSV y JSON | `tfg/lod2_validacion/agentes/auditoria_cifras.py` | febrero de 2027 | desde el 01/02/2027 |
@@ -428,17 +430,17 @@ Lo que está en sombra no llega al portátil antes de esa fecha.
 | `humano_en_el_bucle` | fuentes | `lod2/humano_en_el_bucle/` | CSV | `tfg/lod2_validacion/agentes/humano_en_el_bucle.py` | 24/02/2027 | desde el 01/02/2027 |
 | `concurso_fuentes` | fuentes | `lod2/concurso_fuentes/` | CSV | `tfg/lod2_validacion/agentes/concurso_fuentes.py` | febrero de 2027 | desde el 01/02/2027 |
 | `replica_investing` | fuentes | `lod2/replica_investing/` | CSV | `tfg/lod2_validacion/hipotesis/replica_investing.py` | febrero de 2027 | desde el 01/02/2027 |
-| `cadena` | inicio, auditoria | `lod3/auditoria_lod3/cadena.csv` | CSV | `tfg/lod3_auditoria/auditoria_lod3.py cadena` | cada mañana de martes a sábado | siempre |
-| `cabeza` | inicio, auditoria | `lod3/publico/cabeza.txt` | texto | `tfg/lod3_auditoria/auditoria_lod3.py cadena` | cada mañana de martes a sábado | siempre |
+| `cadena` | inicio, auditoria | `lod3/auditoria_lod3/cadena.csv` | CSV | `tfg/lod3_auditoria/auditoria_lod3.py cadena` | cada noche laborable, en el cierre del día | siempre |
+| `cabeza` | inicio, auditoria | `lod3/publico/cabeza.txt` | texto | `tfg/lod3_auditoria/auditoria_lod3.py cadena` | cada noche laborable, en el cierre del día | siempre |
 | `informe_lod3` | auditoria | `lod3/auditoria_lod3/informe_lod3.md` | Markdown | `tfg/lod3_auditoria/auditoria_lod3.py informe` | 01/02/2027 y 24/02/2027 | desde el 01/02/2027 |
 | `rutina` | inicio, operacion | `intercambio/estado/vm/rutina_<ventana>_<fecha>.json` | JSON | `maquina_virtual/bin/rutina.sh` | en cada ventana | siempre |
-| `diario_estado` | diario | `intercambio/estado/vm/diario.json` | JSON | `maquina_virtual/diario_desde_blob.py` | al empezar cada ventana (22:31 y 07:31) | siempre |
+| `diario_estado` | diario | `intercambio/estado/vm/diario.json` | JSON | `maquina_virtual/diario_desde_blob.py` | al empezar la ventana de la noche (22:31) | siempre |
 | `diario` | diario | `intercambio/diario/` | CSV (diario_decisiones.csv, investing.csv y rechazados/) | `maquina_virtual/diario_desde_blob.py` | al empezar cada ventana | siempre |
-| `gasto_azure` | inicio, operacion | `intercambio/estado/vm/gasto_azure.json` | JSON | `maquina_virtual/gasto_azure.py` | cada mañana, al final de la rutina | siempre |
-| `respaldo_estado` | operacion | `intercambio/estado/vm/respaldo.json` | JSON | `maquina_virtual/respaldo.py` | al final de la ventana de mañana (08:15) | siempre |
-| `pdf_diario` | recomendaciones | `intercambio/telegram/<fecha>/recomendaciones_<fecha>.pdf` | PDF | `n8n_telegram/pdf_diario.py` | cada noche laborable, hacia las 23:15 | siempre |
+| `gasto_azure` | inicio, operacion | `intercambio/estado/vm/gasto_azure.json` | JSON | `maquina_virtual/gasto_azure.py` | cada noche, al final de la rutina | siempre |
+| `respaldo_estado` | operacion | `intercambio/estado/vm/respaldo.json` | JSON | `maquina_virtual/respaldo.py` | al final de la ventana de la noche (23:15) | siempre |
+| `pdf_diario` | recomendaciones | `intercambio/telegram/<fecha>/recomendaciones_<fecha>.pdf` | PDF | `n8n_telegram/pdf_diario.py` | cada mañana laborable, a las 08:00 | siempre |
 | `avisos` | operacion | `intercambio/telegram/avisos_enviados.json` | JSON | `n8n_telegram/avisos.py` | en cada ventana | siempre |
-| `obsidian` | recomendaciones | `intercambio/obsidian/ (contenedor obsidian)` | Markdown (notas de tesis y de memoria) | `registro_tesis.py y memoria_a_obsidian.py` | cada noche y cada mañana | siempre |
+| `obsidian` | recomendaciones | `intercambio/obsidian/ (contenedor obsidian)` | Markdown (notas de tesis y de memoria) | `registro_tesis.py y memoria_a_obsidian.py` | cada noche | siempre |
 
 ## 12. Dudas abiertas y decisiones de la fase 0
 

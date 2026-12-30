@@ -54,7 +54,7 @@ Y estas, dichas en distintos momentos:
 - **«NO QUITES LOS PERMISOS DE LECTURA DE LOS AGENTES Y DE N8N SOBRE LA CARPETA DEL DIARIO».** El diario del humano (`/srv/tfg/intercambio/diario/`) lo pueden leer los agentes (tfg-fo) y n8n. Cualquier cambio de ACL debe respetarlo.
 - **«OLVÍDATE DEL SISTEMA 1, YA NO TIENE QUE VER NADA»** (22/12/2026) y **«NO MEZCLES UN SISTEMA CON OTRO, EL SISTEMA 1 QUEDA OBSOLETO»** (24/12/2026). El Sistema 1 se apaga (VM desasignada o grupo de recursos borrado) y su guía solo sirvió de ejemplo. Ya no queda ninguna mención en el código (la opción de reutilizar su sesión de pytr se quitó el 24/12).
 - **Coste (24/12/2026):** «LO QUE ME IMPORTA ES EL COSTE»; como mucho **50 € al mes** entre la API y Azure. Por eso los modelos son Haiku 5.5 y Sonnet 5.5, sin temperatura, que estos modelos no admiten (la regla anterior, «temperatura lo más baja posible», fijada en 0 con Opus y Sonnet 4.6 el 22/12, queda sustituida; sección 10.4).
-- **Encendido automático (24/12/2026):** dos encendidos al día, de 22:30 a 23:30 y de 07:30 a 08:30; recomendaciones y avisos al móvil por Telegram; Obsidian copiado al portátil en solo lectura y sin coste.
+- **Encendido automático (24/12/2026):** dos encendidos al día, de 22:30 a 23:30 y de 07:30 a 08:30 (desde el 30/12/2026, la mañana de 07:45 a 08:30 de lunes a viernes, solo para el PDF del día); recomendaciones y avisos al móvil por Telegram; Obsidian copiado al portátil en solo lectura y sin coste.
 - **Las métricas de rendimiento y de riesgo no se enseñan al humano en enero** (H4 compara al humano con el PM; si viera cómo van, contaminaría la comparación).
 - **El sistema está congelado del 1 al 31 de enero de 2027**: código, configuración y memoria inicial. Cualquier cambio después del sellado es una desviación que se anota en el §11 del plan **antes** de ver el resultado que afecta.
 
@@ -81,7 +81,7 @@ Y estas, dichas en distintos momentos:
 
 **Diseño.** Estudio prospectivo en vivo del 1 al 31 de enero de 2027, sin asignación aleatoria, con comparadores emparejados por valor y día. Unas 210 decisiones (21 días laborables × 10 valores; 19 sesiones con etiqueta en Nueva York y 19 en Tokio). La inferencia se hace sobre la media diaria entre valores. Las etiquetas se conocen 15 sesiones después: los resultados no se miran antes del 24/02/2027.
 
-**Sistema evaluado (Front Office).** TradingAgents v0.7.1 con el parche `refuerzo_fundamental.patch`: cuatro analistas (mercado, sentimiento, noticias, fundamental), debate alcista/bajista, Research Manager, Trader, debate de riesgo (agresivo, conservador, neutral) y Portfolio Manager, que da un rating de cinco niveles (Buy, Overweight, Hold, Underweight, Sell) con objetivo, horizonte en sesiones, pilares, condiciones de invalidación, catalizadores y convicción. Modelos: `claude-sonnet-5-5` (Research Manager y PM) y `claude-haiku-5-5` (el resto), sin temperatura (no la admiten), esfuerzo de razonamiento low, versión de la API 2026-10-21. Corre en una VM de Azure (Ubuntu 24.04) que solo se enciende de 22:30 a 23:30 y de 07:30 a 08:30; un temporizador de systemd lanza la rutina, la VM manda cada noche un PDF por Telegram y los avisos que piden actuar, y Obsidian recibe una nota de tesis y de memoria por valor, copiada al portátil en solo lectura. Gasto máximo: 50 € al mes entre la API y Azure.
+**Sistema evaluado (Front Office).** TradingAgents v0.7.1 con el parche `refuerzo_fundamental.patch`: cuatro analistas (mercado, sentimiento, noticias, fundamental), debate alcista/bajista, Research Manager, Trader, debate de riesgo (agresivo, conservador, neutral) y Portfolio Manager, que da un rating de cinco niveles (Buy, Overweight, Hold, Underweight, Sell) con objetivo, horizonte en sesiones, pilares, condiciones de invalidación, catalizadores y convicción. Modelos: `claude-sonnet-5-5` (Research Manager y PM) y `claude-haiku-5-5` (el resto), sin temperatura (no la admiten), esfuerzo de razonamiento low, versión de la API 2026-10-21. Corre en una VM de Azure (Ubuntu 24.04) que solo se enciende de 22:30 a 23:30 y de 07:45 a 08:30; un temporizador de systemd lanza la rutina, la VM manda cada mañana laborable a las 08:00 un PDF por Telegram con las recomendaciones del día y los avisos que piden actuar, y Obsidian recibe una nota de tesis y de memoria por valor, copiada al portátil en solo lectura. Gasto máximo: 50 € al mes entre la API y Azure.
 
 **Universo** (tickers comprobados el 21/12/2026):
 
@@ -229,7 +229,7 @@ Con la guía del Sistema 1 como ejemplo, Javier pidió comprobar que los scripts
 3. **Opción B:** temporizador de systemd y scripts de Python, sin n8n (el usuario `n8n` y su lectura del diario se conservan).
 4. **Haiku 5.5 y Sonnet 5.5, sin temperatura**; lo que importa es el coste. Esfuerzo low, versión de la API 2026-10-21, parche de TradingAgents ampliado (esfuerzo también en Haiku, salida estructurada nativa porque Sonnet 5.5 no acepta forzar una herramienta, catálogo de modelos).
 5. **La VM propuesta:** Standard_B2ls_v2, Ubuntu 24.04, disco StandardSSD de 32 GiB, IP pública Standard, Spain Central, identidad del sistema, Key Vault con RBAC y almacenamiento con versiones.
-6. **Dos encendidos al día**, de 22:30 a 23:30 (lunes a viernes: agentes y PDF) y de 07:30 a 08:30 (martes a sábado: Back Office, riesgo, LoD2 y LoD3), automáticos (cinco Logic Apps), y uno mensual el día 1 de 09:00 a 13:30.
+6. **Dos encendidos al día**, de 22:30 a 23:30 (lunes a viernes: agentes y, a las 23:05, el cierre del día: Back Office, Trade Republic, riesgo, LoD2 y LoD3) y de 07:45 a 08:30 (lunes a viernes: el PDF con las recomendaciones del día a las 08:00; hasta el 30/12/2026, de martes a sábado de 07:30 a 08:30 con el cierre y el PDF por la noche), automáticos (cinco Logic Apps), y uno mensual el día 1 de 09:00 a 13:30.
 7. **Obsidian copiado al portátil en solo lectura**, sin coste (espejo en Blob y `copiar_obsidian.ps1`).
 8. **El orden propuesto**, sin mezclar sistemas, y el repositorio con las carpetas `maquina_virtual/`, `trade_republic/`, `n8n_telegram/` y `api_key/`.
 
@@ -872,7 +872,7 @@ Con `TRADINGAGENTS_CALL_LOG_DIR`, cada ejecución deja `<carpeta>/<fecha>/<valor
 
 ### 10.6 Seguimiento nocturno y parada
 
-Cada mañana, de martes a sábado, en la ventana de 07:30 a 08:30 (`tfg-lod2-comprobar`, lanzada por la rutina con la fecha de la noche anterior): comprobación del sello → inventario (`comprobar`) → seguimiento → parada. El sello va con «-» para que su fallo no impida que corra lo demás.
+Cada noche laborable, en el cierre del día (`tfg-lod2-comprobar`, lanzada por la rutina después de las 23:05 con la fecha de esa noche): comprobación del sello → inventario (`comprobar`) → seguimiento → parada. El sello va con «-» para que su fallo no impida que corra lo demás.
 
 | Indicador (visible, sin cifras de rendimiento) | Semáforo | ¿Para? |
 |---|---|---|
@@ -923,7 +923,7 @@ En sombra (no se abre hasta febrero): recompensa móvil y acierto direccional de
 
 `auditoria_lod3.py` no programa ni opera nada de lo que audita, no comparte usuario con ninguna oficina y no importa código del paquete.
 
-- `cadena` (cada mañana, en la ventana de 07:30 a 08:30, con la fecha de la noche anterior): huella de cada registro de la VM en un manifiesto y un eslabón nuevo: eslabón_n = SHA-256(eslabón_{n−1} | n | momento | huella del manifiesto). Imprime «LoD3 · eslabón n · momento · 16 primeros hexadecimales», que el PDF de esa noche lleva al pie y en el texto del mensaje de Telegram: la cabeza queda anclada fuera de la VM. Avisa en el acto si un registro inmutable cambió. El último eslabón de enero (viernes 29/01) se publica el lunes 01/02 en un mensaje aparte.
+- `cadena` (cada noche laborable, en el cierre del día, con la fecha de esa noche): huella de cada registro de la VM en un manifiesto y un eslabón nuevo: eslabón_n = SHA-256(eslabón_{n−1} | n | momento | huella del manifiesto). Imprime «LoD3 · eslabón n · momento · 16 primeros hexadecimales», que el PDF de la mañana siguiente lleva al pie y en el texto del mensaje de Telegram: la cabeza queda anclada fuera de la VM. Avisa en el acto si un registro inmutable cambió. El último eslabón de enero (viernes 29/01) se publica el lunes 01/02 en un mensaje aparte.
 - Tipos de registro: **inmutable**, **solo_anadir** (lo que había debe seguir idéntico) y **recalculable** (como el libro; sus cambios son informativos).
 - `verificar`, `accesos` (SSH, sudo y Key Vault), `cambios` (commits frente al §11), `supervision` e `informe` (1/02 y 24/02/2027). Código de salida 1 si hay un hallazgo de gravedad alta. `pruebas_auditoria_lod3.py` siembra manipulaciones: log retocado, ledger reescrito, registro borrado, manifiesto editado, cadena rehecha (solo la delata el anclaje de Telegram), instantánea que no cuadra, archivo sellado cambiado y otro nuevo sin sellar, TradingAgents fuera de su commit, accesos con contraseña o sudo, escritura en Key Vault, commit de enero sin desviación.
 
@@ -1079,7 +1079,7 @@ Ninguna usa la red. Se ejecutan con el paquete en el camino (`pip install -e .` 
 - **`portatil/diario.py`** — En el portátil: `decision`, `investing`, `subir` y `ver`, con las reglas del estudio (escala del PM, motivo obligatorio, solo añadir). **`portatil/copiar_obsidian.ps1` y `.sh`** — Bajan las notas de Obsidian del Blob a una carpeta de solo lectura.
 - **`entorno/`** — `fo.env.ejemplo` (comando del lanzador, `--paralelo 2 --hasta 23:05`; sin claves), `bo.env.ejemplo`, `vm.env.ejemplo` (cuenta de almacenamiento, Key Vault, grupo de recursos) y `restricciones_ta.txt` (las 90 versiones exactas del entorno de TradingAgents).
 - **`azure/`** — `crear_recursos.sh` (todo Azure en Cloud Shell: VM, red, IP, Key Vault con RBAC y secretos «pendiente», almacenamiento con versiones, diagnóstico de Key Vault, Logic Apps, rol propio y presupuesto), `cloud-init.yaml` (solo ASCII), `logic_apps.json` (cinco, «Romance Standard Time»), `rol.json` (encender y desasignar), `presupuesto.json` (12 € al mes con avisos) y `politica_versiones.json` (versiones antiguas a los 90 días).
-- **`systemd/`** (28 archivos) — `tfg-rutina.timer` (2 minutos después de cada arranque y a las 22:36, 07:36 y el día 1 a las 09:06; `Persistent=false`) y `tfg-rutina.service`; `tfg-secretos`, `tfg-imds`; por paso: `tfg-vm-diario`, `tfg-bo-tr-estado`, `tfg-tg-sesion@`, `tfg-fo-agentes`, `tfg-fo-referencias`, `tfg-fo-memoria`, `tfg-fo-riesgo`, `tfg-tg-pdf`, `tfg-tg-avisos@`, `tfg-bo-ledger`, `tfg-bo-fichas`, `tfg-bo-consenso@`, `tfg-bo-estr`, `tfg-bo-libro`, `tfg-bo-tr`, `tfg-bo-conciliacion`, `tfg-fo-limites`, `tfg-mo-motor`, `tfg-mo-cartera-real`, `tfg-mo-backtesting`, `tfg-lod2-comprobar`, `tfg-lod3-cadena`, `tfg-vm-gasto-azure`, `tfg-vm-respaldo`. Cada una con su usuario y su aislamiento (sección 7.5); un fallo no salta los pasos siguientes.
+- **`systemd/`** (28 archivos) — `tfg-rutina.timer` (2 minutos después de cada arranque y a las 22:36, a las 07:56 de lunes a viernes y el día 1 a las 09:06; `Persistent=false`) y `tfg-rutina.service`; `tfg-secretos`, `tfg-imds`; por paso: `tfg-vm-diario`, `tfg-bo-tr-estado`, `tfg-tg-sesion@`, `tfg-fo-agentes`, `tfg-fo-referencias`, `tfg-fo-memoria`, `tfg-fo-riesgo`, `tfg-tg-pdf@`, `tfg-tg-avisos@`, `tfg-bo-ledger`, `tfg-bo-fichas`, `tfg-bo-consenso@`, `tfg-bo-estr`, `tfg-bo-libro`, `tfg-bo-tr`, `tfg-bo-conciliacion`, `tfg-fo-limites`, `tfg-mo-motor`, `tfg-mo-cartera-real`, `tfg-mo-backtesting`, `tfg-lod2-comprobar`, `tfg-lod3-cadena`, `tfg-vm-gasto-azure`, `tfg-vm-respaldo`. Cada una con su usuario y su aislamiento (sección 7.5); un fallo no salta los pasos siguientes.
 - **`pruebas_maquina_virtual.py`** — Sin Azure: secretos, diario desde el portátil, copia de seguridad, rutina (las 25 unidades que lanza existen) y cloud-init en ASCII.
 
 ### 11.11 `trade_republic/` — Trade Republic en solo lectura, usuario `tfg-bo` (7 archivos)
@@ -1131,12 +1131,12 @@ git rev-parse HEAD                                    # anotar en el plan (§1)
 
 ### 12.3 Las dos ventanas diarias
 
-Cinco Logic Apps (hora de Madrid, «Romance Standard Time») encienden la VM a las 22:30 (lunes a viernes), a las 07:30 (martes a sábado) y el día 1 a las 09:00, y la desasignan a las 08:30, a las 23:30 y el día 1 a las 13:30. Dentro, `tfg-rutina.timer` lanza `rutina.sh` 2 minutos después de cada arranque (y a las 22:36, 07:36 y 09:06 del día 1 por si ya estaba encendida); la ventana se decide por el reloj, con una marca por ventana y fecha.
+Cinco Logic Apps (hora de Madrid, «Romance Standard Time») encienden la VM a las 22:30 (lunes a viernes), a las 07:45 (lunes a viernes) y el día 1 a las 09:00, y la desasignan a las 08:30, a las 23:30 y el día 1 a las 13:30. Dentro, `tfg-rutina.timer` lanza `rutina.sh` 2 minutos después de cada arranque (y a las 22:36, a las 07:56 y a las 09:06 del día 1 por si ya estaba encendida); la ventana se decide por el reloj, con una marca por ventana y fecha.
 
-- **Noche (lunes a viernes, 22:30–23:30):** diario del portátil (`tfg-vm-diario`), sesión de Trade Republic y su aviso (`tfg-bo-tr-estado`, `tfg-tg-sesion@noche`), agentes (`tfg-fo-agentes`: comprobación previa y los 10 valores, dos a la vez, ninguno después de las 23:05), modelos de referencia, memoria en Obsidian y riesgo por operación, **PDF por Telegram hacia las 23:12** (`tfg-tg-pdf`) y avisos.
-- **Mañana (martes a sábado, 07:30–08:30; fecha = la noche anterior):** diario, sesión y aviso; ledger y fichas de tesis, consenso de Yahoo (con la fecha de los agentes), €STR, libro de carteras y calidad; instantánea de Trade Republic (desde las 07:55 si hace falta esperar) y conciliación; cortacircuitos, motor de riesgo y cartera real en sombra; LoD2 (sello, inventario, seguimiento y parada) y LoD3 (eslabón de la cadena); gasto de Azure, copia de seguridad y avisos.
+- **Noche (lunes a viernes, 22:30–23:30):** diario del portátil (`tfg-vm-diario`), sesión de Trade Republic y su aviso (`tfg-bo-tr-estado`, `tfg-tg-sesion@noche`), agentes (`tfg-fo-agentes`: comprobación previa y los 10 valores, dos a la vez, ninguno después de las 23:05), modelos de referencia, memoria en Obsidian y riesgo por operación; después, ledger y fichas de tesis, consenso de Yahoo (con la fecha de los agentes), €STR, libro de carteras y calidad. **Cierre del día a las 23:05**, tras el cierre de Trade Republic (23:00): instantánea de Trade Republic y conciliación; cortacircuitos, motor de riesgo y cartera real en sombra; LoD2 (sello, inventario, seguimiento y parada) y LoD3 (eslabón de la cadena); gasto de Azure, copia de seguridad y avisos.
+- **Mañana (lunes a viernes, 07:45–08:30; fecha = la noche laborable anterior):** a las 08:00, **el PDF con las recomendaciones del día por Telegram** (`tfg-tg-pdf@<fecha>`; el del lunes lleva las del viernes) y avisos. Hasta el 30/12/2026 el PDF salía por la noche hacia las 23:12 y el cierre iba por la mañana, de martes a sábado (§11 del plan).
 - **Mensual (día 1, 09:00–13:30):** backtesting del VaR y del ES, copia y avisos.
-- **Fin del estudio:** los agentes no corren después del 29/01/2027 (`TFG_ULTIMO_DIA_AGENTES`); la mañana del 30/01 cierra el último día; después se desactivan los encendidos de noche y de mañana y queda el mensual.
+- **Fin del estudio:** los agentes no corren después del 29/01/2027 (`TFG_ULTIMO_DIA_AGENTES`); la noche del 29/01 cierra el último día y su PDF llega el lunes 01/02 a las 08:00; después se desactivan los encendidos de noche y de mañana y queda el mensual.
 
 ### 12.4 Telegram
 
@@ -1227,7 +1227,7 @@ Hoy es jueves 24/12/2026. La lista detallada, con cada orden, es el punto 8 de l
 - [ ] Cada día: diario antes de operar, Investing a la misma hora y la sesión de Trade Republic renovada.
 - [ ] Los días de prueba que fijó la regla (13, 20 y 27, o los que quepan): repeticiones entre las 22:00 y las 23:59 con `la-tfg2-apagar` desactivada esa noche.
 - [ ] Vigilar los avisos y cualquier parada; anotar incidencias (§10 del plan) y desviaciones (§11) **antes** de ver resultados.
-- [ ] 30/01 después de las 08:30: desactivar los encendidos de noche y de mañana.
+- [ ] 01/02 después de las 08:30 (cuando haya llegado el último PDF): desactivar los encendidos de noche y de mañana.
 
 ### Febrero y marzo de 2027
 
@@ -1427,7 +1427,7 @@ python -m tfg.lod2_validacion.riesgo_y_modelos.validacion_lod2 --csv precios
 - **Key Vault / IMDS:** almacén de secretos de Azure / servicio de metadatos que da tokens a la identidad de la VM.
 - **pytr:** librería no oficial para la API privada de Trade Republic.
 - **Sistema 1 / Sistema 2:** el sistema anterior de Javier (fuera del estudio, apagado desde el 24/12) / el sistema evaluado (TradingAgents).
-- **Ventana:** cada encendido de la VM (noche 22:30–23:30, mañana 07:30–08:30, mensual el día 1 de 09:00 a 13:30). **Rutina:** `rutina.sh`, que lanza las unidades de la ventana en su orden.
+- **Ventana:** cada encendido de la VM (noche 22:30–23:30, mañana 07:45–08:30, mensual el día 1 de 09:00 a 13:30). **Rutina:** `rutina.sh`, que lanza las unidades de la ventana en su orden.
 - **Esfuerzo (effort):** cuánto razona el modelo antes de contestar (low, medium, high); en Haiku 5.5 y Sonnet 5.5, la única palanca, porque no admiten temperatura.
 - **Topes:** límites duros de gasto de la API en el lanzador (4 $ al día la rutina, 10 $ al día las pruebas, 35 $ al mes) y en el espacio de trabajo de Anthropic (35 $ al mes). **Regla del §7:** `plan-pruebas`, qué pruebas caben.
 - **Logic App:** flujo programado de Azure que enciende o desasigna la VM a su hora.

@@ -43,45 +43,50 @@ correo al 80 % del gasto real y al 100 % del previsto, y por Telegram desde la V
 | Logic App | Cuándo (Madrid) | Qué hace |
 |---|---|---|
 | `la-tfg2-encender-noche` | lunes a viernes 22:30 | enciende la VM |
-| `la-tfg2-encender-manana` | martes a sábado 07:30 | enciende la VM |
+| `la-tfg2-encender-manana` | lunes a viernes 07:45 | enciende la VM |
 | `la-tfg2-encender-mensual` | día 1, 09:00 | enciende la VM (backtesting mensual) |
 | `la-tfg2-apagar` | todos los días 08:30 y 23:30 | desasigna la VM (no cuesta cómputo) |
 | `la-tfg2-apagar-mensual` | día 1, 13:30 | desasigna la VM |
 
 Dentro de la VM, `tfg-rutina.timer` lanza `tfg-rutina.service` dos minutos después de cada arranque (y a las 22:36,
-07:36 y el día 1 a las 09:06, por si la VM ya estaba encendida). `rutina.sh auto` decide la ventana por el reloj de
+07:56 y el día 1 a las 09:06, por si la VM ya estaba encendida). `rutina.sh auto` decide la ventana por el reloj de
 Madrid, así que un arranque que se retrase un minuto no se pierde; con `Persistent=false` y una marca por ventana y
 fecha, nunca se repite ni se lanza una rutina fuera de su ventana. Si arrancas la VM a mano fuera de horario, no hace
 nada (puedes entrar por SSH a trabajar).
 
-### Ventana de noche (lunes a viernes, 22:30–23:30): los agentes
+Desde el 30/12/2026 (§11 del plan): la noche decide y cierra el día; la mañana solo entrega el PDF. Antes, la mañana
+(martes a sábado, 07:30–08:30) hacía el cierre y el PDF salía a las 23:15.
+
+### Ventana de noche (lunes a viernes, 22:30–23:30): los agentes y el cierre del día
+
+La «fecha» es la de hoy.
 
 | Hora aprox. | Unidad (usuario) | Qué hace |
 |---|---|---|
 | 22:32 | `tfg-vm-diario` (root) | trae tu diario y el resumen de Investing del portátil (solo si amplían el anterior) |
 | 22:33 | `tfg-bo-tr-estado` (tfg-bo) | caducidad de la sesión de Trade Republic, sin conectarse |
-| 22:33 | `tfg-tg-sesion@noche` (tfg-tg) | aviso si la sesión no llega a la lectura de mañana |
-| 22:34 | `tfg-fo-agentes` (tfg-fo) | comprobación previa (configuración fijada y parada de la LoD2) y TradingAgents para los 10 valores con la fecha del día, dos a la vez, con tope de gasto; no empieza ninguno después de las 23:05 |
-| ≈ 23:10 | `tfg-fo-referencias`, `tfg-fo-memoria`, `tfg-fo-riesgo` (tfg-fo) | modelos de referencia (emitir y exportar), memoria en Obsidian y riesgo por operación (en sombra), cada uno en su unidad |
-| ≈ 23:12 | `tfg-tg-pdf` (tfg-tg) | PDF de las recomendaciones por Telegram |
-| ≈ 23:13 | `tfg-tg-avisos@noche` (tfg-tg) | avisos nuevos |
-
-### Ventana de mañana (martes a sábado, 07:30–08:30): Back Office, riesgo, validación y auditoría
-
-La «fecha» es la de los agentes de la noche anterior.
-
-| Hora aprox. | Unidad (usuario) | Qué hace |
-|---|---|---|
-| 07:32 | `tfg-vm-diario`, `tfg-bo-tr-estado`, `tfg-tg-sesion@manana` | diario, sesión de Trade Republic y su aviso |
-| 07:34 | `tfg-bo-ledger`, `tfg-bo-fichas`, `tfg-bo-consenso@<fecha>`, `tfg-bo-estr`, `tfg-bo-libro` (tfg-bo) | ledger y fichas de tesis, consenso de Yahoo (con la fecha de la noche), €STR, libro de carteras y calidad de los datos, cada uno en su unidad |
-| ≥ 07:55 | `tfg-bo-tr` (tfg-bo) | instantánea de Trade Republic (si la sesión no estaba bien a las 07:33, espera a las 07:55 para darte tiempo a renovarla) |
+| 22:33 | `tfg-tg-sesion@noche` (tfg-tg) | aviso si la sesión no llega a la lectura de las 23:05 (entra en la aplicación antes de las 23:00) |
+| 22:34 | `tfg-fo-agentes` (tfg-fo) | comprobación previa (configuración fijada y parada de la LoD2) y TradingAgents para los 10 valores con el cierre del día, dos a la vez, con tope de gasto; no empieza ninguno después de las 23:05 |
+| ≈ 22:50 | `tfg-fo-referencias`, `tfg-fo-memoria`, `tfg-fo-riesgo` (tfg-fo) | modelos de referencia (emitir y exportar), memoria en Obsidian y riesgo por operación (en sombra), cada uno en su unidad |
+| ≈ 22:55 | `tfg-bo-ledger`, `tfg-bo-fichas`, `tfg-bo-consenso@<fecha>`, `tfg-bo-estr`, `tfg-bo-libro` (tfg-bo) | cierre del día: ledger (solo se amplía) y fichas de tesis, consenso de Yahoo, €STR, libro de carteras y calidad de los datos, cada uno en su unidad |
+| 23:05 | `tfg-bo-tr` (tfg-bo) | instantánea de Trade Republic justo después de su cierre (23:00): todo lo que hiciste hoy. Si la sesión no estaba bien a las 22:33, a las 23:00 se vuelve a mirar por si la renovaste |
 | | `tfg-bo-conciliacion` (tfg-bo) | conciliación con Trade Republic y con tu diario |
 | | `tfg-fo-limites` (tfg-fo) | cortacircuitos en sombra |
 | | `tfg-mo-motor`, `tfg-mo-cartera-real` (tfg-mo) | motor de riesgo y riesgo de la cartera real, en sombra |
-| | `tfg-lod2-comprobar` (tfg-lod2) | sello, inventario, seguimiento de los modelos y parada (la lee esa noche el Front Office) |
-| | `tfg-lod3-cadena` (tfg-lod3) | eslabón de la cadena de huellas; su cabeza va en el PDF de esa noche |
+| | `tfg-lod2-comprobar` (tfg-lod2) | sello, inventario, seguimiento de los modelos y parada (la lee la noche siguiente el Front Office) |
+| | `tfg-lod3-cadena` (tfg-lod3) | eslabón de la cadena de huellas; su cabeza va al pie del PDF de la mañana siguiente |
 | | `tfg-vm-gasto-azure`, `tfg-vm-respaldo` (root) | gasto de Azure y copia de seguridad (con el espejo de Obsidian) |
-| ≈ 08:15 | `tfg-tg-avisos@manana` (tfg-tg) | avisos nuevos |
+| ≈ 23:10 | `tfg-tg-avisos@noche` (tfg-tg) | avisos nuevos |
+
+### Ventana de mañana (lunes a viernes, 07:45–08:30): el PDF del día
+
+La «fecha» es la de la noche laborable anterior (el lunes, la del viernes): sus recomendaciones son para la sesión de hoy.
+
+| Hora aprox. | Unidad (usuario) | Qué hace |
+|---|---|---|
+| 07:47 | `tfg-bo-tr-estado` (tfg-bo) | caducidad de la sesión de Trade Republic, sin conectarse: el PDF dice si llega a la lectura de esta noche |
+| 08:00 | `tfg-tg-pdf@<fecha>` (tfg-tg) | PDF con las recomendaciones del día por Telegram, con la cabeza de la LoD3 al pie |
+| 08:01 | `tfg-tg-avisos@manana` (tfg-tg) | aviso solo si falló el PDF |
 
 Si un paso empezaría después de las 08:24 (o de las 23:24 por la noche), se omite y se avisa, para que el apagado no
 corte nada a mitad. Un paso que falla no para a los demás.
@@ -93,8 +98,9 @@ corte nada a mitad. Un paso que falla no para a los demás.
 ### Fin del estudio
 
 La rutina de noche no lanza los agentes después de `TFG_ULTIMO_DIA_AGENTES` (29/01/2027, en `/etc/tfg/vm.env`), aunque
-las Logic Apps sigan encendiendo la VM: así no se gasta API por olvido. La mañana del sábado 30/01 cierra el último día.
-Después, desactiva `la-tfg2-encender-noche` y `la-tfg2-encender-manana` y deja la mensual (backtesting del 1/02).
+las Logic Apps sigan encendiendo la VM: así no se gasta API por olvido. La noche del viernes 29/01 cierra el último día y
+el PDF con sus recomendaciones llega el lunes 01/02 a las 08:00. Después, desactiva `la-tfg2-encender-noche` y
+`la-tfg2-encender-manana` y deja la mensual (backtesting del 1/02).
 
 ## 4. Usuarios
 

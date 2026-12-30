@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copia en tu portátil, en solo lectura, las notas de Obsidian del Sistema 2 (tesis y memoria de los agentes).
-# Las descarga del contenedor «obsidian» de la cuenta de almacenamiento (la VM lo actualiza cada mañana).
+# Las descarga del contenedor «obsidian» de la cuenta de almacenamiento (la VM lo actualiza cada noche, en el cierre del día).
 # Uso:  maquina_virtual/portatil/copiar_obsidian.sh sttfg2xxxx ["$HOME/Obsidian/TFG Sistema 2"]
 set -euo pipefail
 CUENTA="${1:?indica la cuenta de almacenamiento (sttfg2...)}"

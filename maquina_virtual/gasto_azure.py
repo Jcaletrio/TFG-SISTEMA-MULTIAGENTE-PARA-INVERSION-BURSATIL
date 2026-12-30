@@ -3,7 +3,7 @@ Gasto del mes en Azure del grupo de recursos del Sistema 2, para el aviso de pre
 
 Oficina: Infraestructura (root) · Línea: fuera de las líneas
 Propietario: root de la VM (tfg-vm-gasto-azure.service)
-Cuándo corre: cada mañana, al final de la rutina
+Cuándo corre: cada noche laborable, en el cierre del día (hacia las 23:05), al final
 Lee: Cost Management (coste real del mes en curso del grupo de recursos) con la identidad administrada;
   /etc/tfg/vm.env (TFG_SUSCRIPCION, TFG_GRUPO, TFG_PRESUPUESTO_EUR)
 Escribe: /srv/tfg/intercambio/estado/vm/gasto_azure.json (sin secretos)

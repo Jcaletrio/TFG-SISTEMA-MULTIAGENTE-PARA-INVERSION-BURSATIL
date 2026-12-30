@@ -43,7 +43,7 @@ Los seis primeros son los de la guía del Sistema 1; los dos últimos son propio
 | 1. Solo lectura con el bróker | El conector solo llama a métodos de lectura de pytr; una prueba busca nombres de órdenes | Tres capas que deniegan por defecto (métodos, WebSocket y HTTP); pytr solo existe en venv-bo, que solo puede leer tfg-bo; ningún agente tiene una herramienta de órdenes | Cumple | 1 |
 | 2. Ningún secreto en el código ni en el repositorio | Secretos en Key Vault; la VM los lee con su identidad y genera el .env (600) | Todo en Key Vault; en cada arranque `tfg-secretos` copia la clave de la API y el token de Telegram a memoria (`/run/tfg-secretos`, root, 0600) y systemd los pasa solo a su proceso; teléfono y PIN nunca en la VM | Cumple | 2 y 3 |
 | 3. Mínimo privilegio impuesto por la plataforma | RBAC de Azure, rol a medida de tres acciones, rol de solo lectura en PostgreSQL, clave de despliegue de solo lectura | Azure: la identidad de la VM solo lee 4 secretos, escribe en 2 contenedores, lee el diario y el coste; las Logic Apps, un rol de tres acciones. VM: un usuario por oficina, ACL y unidades endurecidas; 87 casos de la matriz correctos (24/12, Ubuntu 24.04) | Cumple | 2 |
-| 4. Gasto con techo garantizado | VM encendida 2 h al día con apagado a hora fija; tope duro diario en el código | VM encendida solo 22:30–23:30 y 07:30–08:30; topes duros de la API en el lanzador (al día, 4 $ la rutina y 10 $ las pruebas; 35 $ al mes) y el mensual también en el espacio de trabajo; presupuesto de Azure de 12 € | Cumple | 4 y 5 |
+| 4. Gasto con techo garantizado | VM encendida 2 h al día con apagado a hora fija; tope duro diario en el código | VM encendida solo 22:30–23:30 y 07:45–08:30; topes duros de la API en el lanzador (al día, 4 $ la rutina y 10 $ las pruebas; 35 $ al mes) y el mensual también en el espacio de trabajo; presupuesto de Azure de 12 € | Cumple | 4 y 5 |
 | 5. Aislamiento de fallos | Un fallo de un conector o de un valor se anota y el ciclo sigue | Un valor que falla no para a los demás; un paso de la rutina que falla no para a los siguientes; parada de la LoD2 con códigos 10 y 11 | Cumple | 3 y 5 |
 | 6. Avisos solo de lo nuevo | Telegram avisa de la sesión de Trade Republic, el ciclo fallido, el saldo, el crédito y la auditoría | `avisos.py`: sesión, agentes, gasto y saldo de la API, pasos fallidos, gasto de Azure, respaldo, diario rechazado y parada; cada aviso una sola vez | Cumple | 6 |
 | 7. Skills revisadas y credenciales fuera del contexto del modelo | — | Ninguna skill instalada en vivo: de las colecciones revisadas solo se copiaron fórmulas validadas. La clave va en el entorno del proceso y los agentes no tienen herramientas de archivos ni de órdenes | Cumple | 3 |
@@ -65,8 +65,8 @@ La diferencia de fondo es la separación de funciones: en el TFG cada oficina y 
 | Clave de Claude | En Key Vault; `generar_env.sh` la copia al .env | En Key Vault; `tfg-secretos` la copia a memoria (`/run`) en cada arranque, nunca al disco | Rotarla es cambiarla en Key Vault |
 | Modelos | Haiku 4.5 (nivel rápido, temperatura 0,3) y Sonnet 5 (nivel profundo, sin temperatura) | Haiku 5.5 (rápido) y Sonnet 5.5 (profundo), sin temperatura, con esfuerzo `low` y la versión de la API 2026-10-21 | Coste (decisión del 24/12); el ruido de muestreo se mide con la repetibilidad |
 | Capa entre el código y la API | Cliente propio que calcula el coste de cada llamada y respeta un tope diario | TradingAgents con el parche (registro de cada llamada, salida estructurada nativa, esfuerzo en Haiku) + `ejecutar_universo.py` con `api_key/coste.py`: tope diario y mensual antes de cada valor | Un valor empezado nunca se corta; el siguiente solo empieza si cabe |
-| Ciclos | Matutino a las 07:45 y nocturno a las 23:00 | Noche (22:35, lunes a viernes): agentes y PDF. Mañana (07:33, martes a sábado): Back Office, Trade Republic, riesgo en sombra, LoD2, LoD3 y copia | Las recomendaciones se dan una vez al día, después del cierre de Nueva York |
-| Horario de la VM | Encendida de 07:30 a 08:30 y de 22:30 a 23:30, con dos Logic Apps | Igual: 22:30–23:30 (L–V) y 07:30–08:30 (M–S), con cinco Logic Apps (también la ventana mensual del día 1) | Decisión del 24/12 |
+| Ciclos | Matutino a las 07:45 y nocturno a las 23:00 | Noche (22:35, lunes a viernes): agentes y, a las 23:05, el cierre del día (Back Office, Trade Republic, riesgo en sombra, LoD2, LoD3 y copia). Mañana (08:00, lunes a viernes): el PDF con las recomendaciones del día (desde el 30/12/2026) | Las recomendaciones se dan una vez al día, después del cierre de Nueva York |
+| Horario de la VM | Encendida de 07:30 a 08:30 y de 22:30 a 23:30, con dos Logic Apps | 22:30–23:30 (L–V) y 07:45–08:30 (L–V), con cinco Logic Apps (también la ventana mensual del día 1) | Decisión del 24/12; la mañana, cambiada el 30/12 |
 | Telegram | Python con la librería estándar: PDF diario y avisos | Igual: `pdf_diario.py` (reportlab) y `avisos.py`, con el usuario `tfg-tg`, que no puede leer nada en sombra | H4: ninguna métrica en sombra llega al móvil |
 | Lo que ve el humano | PDF y panel web por túnel SSH | Solo el PDF, las notas de Obsidian (copia en solo lectura en el portátil) y lo que anota; riesgo, límites y modelos de referencia, en sombra | Que nada de eso influya en sus decisiones (H4) |
 | Diario del humano | — | En el portátil; se sube a Blob y la VM solo lo acepta si amplía el anterior | Decides durante el día, con la VM apagada |
@@ -88,7 +88,7 @@ La infraestructura vive en las cuatro carpetas que pediste: `maquina_virtual/`, 
 | `maquina_virtual/portatil/` | `diario.py`, `copiar_obsidian.ps1` y `.sh` | En tu portátil: anotar decisiones y subirlas; copiar Obsidian en solo lectura | No existía |
 | `maquina_virtual/entorno/` | `fo.env`, `bo.env` y `vm.env` de ejemplo; `restricciones_ta.txt` | Configuración sin secretos y versiones fijadas de las 90 dependencias de TradingAgents | `.env` y `Docker/restricciones.txt` |
 | `trade_republic/` | `tr_lectura.py`, `renovar_sesion.ps1` y `.sh`, `pruebas_tr_lectura.py`, `requirements_tr.txt` | Lectura en tres capas, caducidad por el JWT, renovación desde el portátil | `ingesta/trade_republic.py`, `notificaciones/sesion_tr.py` |
-| `n8n_telegram/` | `telegram.py`, `pdf_diario.py`, `avisos.py`, `chat_telegram.py`, `pruebas_telegram.py` | PDF de cada noche y avisos de lo nuevo, con el usuario `tfg-tg` | `notificaciones/` |
+| `n8n_telegram/` | `telegram.py`, `pdf_diario.py`, `avisos.py`, `chat_telegram.py`, `pruebas_telegram.py` | PDF de cada mañana laborable y avisos de lo nuevo, con el usuario `tfg-tg` | `notificaciones/` |
 | `api_key/` | `configuracion_agentes.env`, `coste.py`, `comprobar_clave.py`, `pruebas_api_key.py` | Modelos, esfuerzo, precios y topes fijados; una sola forma de calcular el coste | `config/settings.py`, `agentes/presupuesto.py` |
 
 Cada carpeta tiene su LEEME con el detalle. Fuera de ellas, la infraestructura toca el lanzador de los 10 valores (`tfg/lod1_front_office/ejecutar_universo.py`), la comprobación previa (`antes_de_ejecutar.py`), el parche de TradingAgents (`refuerzo_fundamental.patch`, ahora con esfuerzo en Haiku 5.5 y salida estructurada nativa), las reglas de configuración (`tfg/comun/gobierno.py`), la auditoría (`auditoria_lod3.py`) y las pruebas (`pruebas/prueba_estructura.py`, `pruebas_gobierno.py` y `pruebas_lanzador.py`).
@@ -117,9 +117,9 @@ Esta tabla sitúa en la infraestructura todo lo que hemos decidido usar: quién 
 | Organización por oficinas y líneas | Usuarios tfg-fo, tfg-bo, tfg-mo, tfg-lod2, tfg-lod3 y tfg-tg; `instalar_vm.sh` | Siempre | No |
 | Métricas de riesgo de mercado | `motor_riesgo.py`, `backtesting_var.py`, `costes_liquidez.py` | tfg-mo, cada mañana (en sombra) | No |
 | Rendimiento y contraste de predicciones | `rendimiento.py`, `contrastes_principales.py`, `rendimiento_fuentes.py` | tfg-lod2, 24/02 y 03/03/2027 | No |
-| Validación, gobierno y riesgo del modelo | `validacion_lod2.py` (sello), inventario, seguimiento, parada y adecuación | tfg-lod2, cada mañana; la parada la lee el Front Office esa noche | No, salvo las herramientas de arriba |
-| Auditoría | `auditoria_lod3.py` | tfg-lod3, cada mañana; su cabeza va en el PDF de esa noche | No |
-| Telegram | `n8n_telegram/` | tfg-tg: PDF cada noche; avisos al empezar y al terminar cada ventana | No |
+| Validación, gobierno y riesgo del modelo | `validacion_lod2.py` (sello), inventario, seguimiento, parada y adecuación | tfg-lod2, cada noche en el cierre del día; la parada la lee el Front Office la noche siguiente | No, salvo las herramientas de arriba |
+| Auditoría | `auditoria_lod3.py` | tfg-lod3, cada noche en el cierre del día; su cabeza va en el PDF de la mañana siguiente | No |
+| Telegram | `n8n_telegram/` | tfg-tg: PDF cada mañana laborable a las 08:00; avisos al empezar y al terminar cada ventana | No |
 
 Lo que llama a Claude es lo que cuesta dinero: en enero, TradingAgents (210 análisis) y, si caben en el tope, las repeticiones; del 28 al 31/12, las pruebas de repetibilidad y de sensibilidad; en febrero, además, las cinco herramientas de la LoD2. El punto 4 lo presupuesta.
 
@@ -141,9 +141,9 @@ tfg-tg · mensajería · PDF y avisos\
 root · infraestructura · rutina, secretos, diario, respaldo, gasto\
 API de Claude · solo desde tfg-fo · Sonnet y Haiku 5.5\
 Datos públicos · Yahoo, BCE, SEC · precios y cuentas\
-Telegram · PDF de cada noche · avisos a tu móvil\
+Telegram · PDF de cada mañana · avisos a tu móvil\
 Azure Blob Storage · respaldo, obsidian y diario · versiones durante 90 días\
-Logic Apps (horario) · encienden 22:30 y 07:30 · desasignan 08:30 y 23:30\
+Logic Apps (horario) · encienden 22:30 y 07:45 · desasignan 08:30 y 23:30\
 Presupuesto y coste · 12 € al mes, aviso por correo · la VM lee el gasto\
 renovar\
 diario y Obsidian
@@ -174,10 +174,10 @@ Los 15 huecos que encontró la comprobación del 24/12 están corregidos en el r
 | --- | --- | --- | --- | --- |
 | 1 | El comando de los agentes no recorría los 10 valores: `main.py` analiza solo NVDA, con fecha fija y en modo depuración | Crítica | `ejecutar_universo.py`: los 10 valores con la fecha del día, dos a la vez, cada uno aislado; lo usan la rutina, la repetibilidad y las perturbaciones | 3 |
 | 2 | Nada cortaba las llamadas al llegar al tope; precios vacíos y un único precio para dos modelos | Crítica | `api_key/coste.py`: precio por modelo (con la regla de contexto largo de Haiku); antes de cada valor, tope diario de la rutina (4 $) o de las pruebas (10 $, sin tocar el dinero de la rutina que queda del mes) y mensual de 35 $; espacio de trabajo con el mismo límite | 4 |
-| 3 | La sesión de Trade Republic caduca a las 24 horas y se leía del atributo de la cookie; textos y opciones del Sistema 1 | Crítica | Caducidad del `exp` del JWT de `tr_refresh`; `--proxima 07:55` y aviso al móvil; renovación desde el portátil con la VM apagada; nada del Sistema 1 | 1 |
-| 4 | La VM no tenía horario | Alta | Cinco Logic Apps: 22:30–23:30 (L–V), 07:30–08:30 (M–S) y el día 1 de 09:00 a 13:30 | 5 |
+| 3 | La sesión de Trade Republic caduca a las 24 horas y se leía del atributo de la cookie; textos y opciones del Sistema 1 | Crítica | Caducidad del `exp` del JWT de `tr_refresh`; `--proxima 23:05` (desde el 30/12/2026; antes, 07:55) y aviso al móvil; renovación desde el portátil (al entrar en la aplicación) con la VM apagada; nada del Sistema 1 | 1 |
+| 4 | La VM no tenía horario | Alta | Cinco Logic Apps: 22:30–23:30 (L–V), 07:45–08:30 (L–V) y el día 1 de 09:00 a 13:30 | 5 |
 | 5 | Tres temporizadores con `Persistent=true` | Alta | Un solo temporizador, `Persistent=false`, y una marca por ventana y fecha: nada se lanza fuera de su ventana | 5 |
-| 6 | La LoD2 y la LoD3 iban a hora fija | Alta | Corren en la rutina de la mañana, en orden, después de todo lo que comprueban; la parada la lee el Front Office esa noche | 5 |
+| 6 | La LoD2 y la LoD3 iban a hora fija | Alta | Corren en el cierre del día (desde el 30/12/2026; antes, en la rutina de la mañana), en orden, después de todo lo que comprueban; la parada la lee el Front Office la noche siguiente | 5 |
 | 7 | No había copia de seguridad | Alta | `respaldo.py`: copia incremental a Blob cada mañana, con versiones durante 90 días y espejo de Obsidian | 2 |
 | 8 | Dentro de una unidad, un fallo detenía las órdenes siguientes | Alta | Una unidad por paso (28 en total) y la rutina sigue aunque un paso falle; cada fallo llega como aviso | 5 |
 | 9 | No había avisos al móvil | Alta | `avisos.py`: sesión, agentes, gasto y saldo de la API, pasos fallidos, gasto de Azure, respaldo, diario rechazado y parada, cada uno una sola vez | 6 |
@@ -218,13 +218,13 @@ Las ocho decisiones están tomadas y aplicadas en el repositorio. El Sistema 1 q
 | 3 | ¿Quién lanza la rutina? | Opción B | Un temporizador de systemd lanza `rutina.sh`; `pdf_diario.py` y `avisos.py` envían el PDF y los avisos; n8n se conserva sin función, con sus permisos de lectura |
 | 4 | Modelos y temperatura | Haiku 5.5 y Sonnet 5.5; sin temperatura; manda el coste | Haiku 5.5 en el nivel rápido y Sonnet 5.5 en el profundo, esfuerzo `low`; si el 28/12 la rutina no cabe en 35 $, el profundo pasa a Haiku 5.5 antes del sello (regla del §7) |
 | 5 | Tamaño de la VM | Aceptada la propuesta | Standard\_B2ls\_v2 (2 vCPU, 4 GiB), Ubuntu 24.04, disco StandardSSD de 32 GiB, Spain Central |
-| 6 | Horario | Dos encendidos, como el Sistema 1: 22:30–23:30 y 07:30–08:30, apagada el resto, automático | Logic Apps de lunes a viernes por la noche y de martes a sábado por la mañana, más el día 1 para el backtesting |
+| 6 | Horario | Dos encendidos, como el Sistema 1: 22:30–23:30 y 07:30–08:30, apagada el resto, automático | Logic Apps de lunes a viernes por la noche y por la mañana (desde el 30/12/2026; antes, de martes a sábado), más el día 1 para el backtesting |
 | 7 | Obsidian en el portátil | Copia en solo lectura, o algo mejor gratis | La VM deja las notas en el contenedor `obsidian` cada mañana y `copiar_obsidian.ps1` las baja marcadas como de solo lectura (céntimos al mes) |
 | 8 | Orden y plazo | Aceptado | Hecho todo el 24/12; el 27/12 se monta en Azure y del 28 al 31/12 la prueba en vivo (punto 8) |
 
 ## 1. Conexión de solo lectura con Trade Republic
 
-La VM lee tu cartera en solo lectura cada mañana y tú renuevas la sesión una vez al día desde el portátil, con la VM apagada. Ningún agente tiene una herramienta que envíe órdenes.
+La VM lee tu cartera en solo lectura cada noche laborable a las 23:05, justo después del cierre de Trade Republic, y tú renuevas la sesión una vez al día al entrar en la aplicación (o con `renovar_sesion.ps1`), con la VM apagada. Ningún agente tiene una herramienta que envíe órdenes.
 
 **Sistema 1 frente a Sistema 2**
 
@@ -234,17 +234,17 @@ La VM lee tu cartera en solo lectura cada mañana y tú renuevas la sesión una 
 | Dónde está la sesión | Cookies en un volumen de Docker | Secreto `tr-sesion` en Key Vault; la VM la copia a un directorio temporal privado que borra al salir |
 | Caducidad | 24 horas desde el inicio de sesión (medido el 26/11) | Se lee del `exp` del JWT de `tr_refresh` y del atributo de la cookie; manda el menor |
 | Renovación | Por SSH, con la VM encendida | Desde el portátil (`renovar_sesion.ps1`), con la VM apagada; el teléfono y el PIN solo los lee tu usuario |
-| Aviso | Telegram, sesión a punto de caducar | Telegram al empezar cada ventana si la sesión ya caducó o no llega a la lectura de las 07:55 |
+| Aviso | Telegram, sesión a punto de caducar | Telegram al empezar cada ventana si la sesión ya caducó o no llega a la lectura de las 23:05 |
 
 **Cuándo corre**
 
 | Unidad (usuario `tfg-bo`) | Cuándo | Qué hace |
 | --- | --- | --- |
-| `tfg-bo-tr-estado` | 22:33 y 07:33 | Caducidad de la sesión, sin conectarse a Trade Republic; deja `estado/bo/tr_sesion.json` sin ningún valor |
-| `tfg-bo-tr` | Hacia las 07:55 | Instantánea: cartera, efectivo, órdenes abiertas y movimientos, con huellas SHA-256; nunca sobrescribe |
+| `tfg-bo-tr-estado` | 22:33 y 07:47 | Caducidad de la sesión, sin conectarse a Trade Republic; deja `estado/bo/tr_sesion.json` sin ningún valor |
+| `tfg-bo-tr` | A las 23:05, en el cierre del día | Instantánea: cartera, efectivo, órdenes abiertas y movimientos, con huellas SHA-256; nunca sobrescribe |
 | `tfg-bo-conciliacion` | Justo después | Compara con tu diario y con lo que recomendó el Portfolio Manager; falla si hay una rotura alta |
 
-Si a las 07:33 la sesión no está bien, la rutina espera a las 07:55 para leer la cartera: tienes ese margen para renovarla.
+Si a las 22:33 la sesión no está bien, te llega el aviso y la rutina vuelve a mirarla a las 23:00, antes de leer la cartera a las 23:05: tienes ese margen para entrar en la aplicación y renovarla.
 
 **Pasos**
 
@@ -474,19 +474,19 @@ Con el euro a 1,05 $ el máximo sube a ≈ 49,9 €. Si el euro bajara más, baj
 
 ## 5. Encendido, rutina y apagado en su horario
 
-La VM se enciende dos veces al día, como el Sistema 1: de 22:30 a 23:30 (lunes a viernes) para los agentes y de 07:30 a 08:30 (martes a sábado) para el Back Office, el riesgo, la validación y la auditoría. Fuera de esas horas está desasignada y no cuesta cómputo.
+La VM se enciende dos veces al día: de 22:30 a 23:30 (lunes a viernes) para los agentes y, a las 23:05, el cierre del día (Back Office, Trade Republic, riesgo, validación y auditoría), y de 07:45 a 08:30 (lunes a viernes) para mandarte a las 08:00 el PDF con las recomendaciones del día. Hasta el 30/12/2026 el cierre iba por la mañana, de martes a sábado, y el PDF por la noche (§11 del plan). Fuera de esas horas está desasignada y no cuesta cómputo.
 
 **Quién la enciende y la apaga** (Logic Apps, hora de Madrid)
 
 | Logic App | Cuándo | Qué hace |
 | --- | --- | --- |
 | `la-tfg2-encender-noche` | Lunes a viernes, 22:30 | Enciende la VM |
-| `la-tfg2-encender-manana` | Martes a sábado, 07:30 | Enciende la VM |
+| `la-tfg2-encender-manana` | Lunes a viernes, 07:45 | Enciende la VM |
 | `la-tfg2-encender-mensual` | Día 1, 09:00 | Enciende la VM para el backtesting mensual |
 | `la-tfg2-apagar` | Todos los días, 08:30 y 23:30 | Desasigna la VM |
 | `la-tfg2-apagar-mensual` | Día 1, 13:30 | Desasigna la VM |
 
-Dentro de la VM, `tfg-rutina.timer` lanza la rutina 2 minutos después de cada arranque (y a las 22:36, 07:36 y el día 1 a las 09:06, por si ya estaba encendida). `rutina.sh` decide la ventana por el reloj de Madrid, así que un arranque que se retrase no se pierde; una marca por ventana y fecha impide repetirla, y `Persistent=false` impide lanzar una rutina de ayer. Si la enciendes a mano fuera de horario, no hace nada.
+Dentro de la VM, `tfg-rutina.timer` lanza la rutina 2 minutos después de cada arranque (y a las 22:36, a las 07:56 de lunes a viernes y el día 1 a las 09:06, por si ya estaba encendida). `rutina.sh` decide la ventana por el reloj de Madrid, así que un arranque que se retrase no se pierde; una marca por ventana y fecha impide repetirla, y `Persistent=false` impide lanzar una rutina de ayer. Si la enciendes a mano fuera de horario, no hace nada.
 
 **Ventana de noche (lunes a viernes)**
 
@@ -495,19 +495,19 @@ Dentro de la VM, `tfg-rutina.timer` lanza la rutina 2 minutos después de cada a
 | 22:32 | `tfg-vm-diario` (root) | Trae tu diario y el resumen de Investing del portátil, solo si amplían el anterior |
 | 22:33 | `tfg-bo-tr-estado` (tfg-bo), `tfg-tg-sesion@noche` (tfg-tg) | Caducidad de la sesión de Trade Republic y su aviso |
 | 22:34 | `tfg-fo-agentes` (tfg-fo) | Comprobación previa (configuración fijada, parada de la LoD2) y los 10 valores, dos a la vez, con topes; ninguno empieza después de las 23:05 |
-| ≈ 23:10 | `tfg-fo-referencias`, `tfg-fo-memoria`, `tfg-fo-riesgo` (tfg-fo) | Modelos de referencia, memoria en Obsidian y riesgo por operación (en sombra) |
-| ≈ 23:12 | `tfg-tg-pdf`, `tfg-tg-avisos@noche` (tfg-tg) | PDF de recomendaciones y avisos |
+| ≈ 22:50 | `tfg-fo-referencias`, `tfg-fo-memoria`, `tfg-fo-riesgo` (tfg-fo) | Modelos de referencia, memoria en Obsidian y riesgo por operación (en sombra) |
+| ≈ 22:52 | `tfg-bo-ledger`, `tfg-bo-fichas`, `tfg-bo-consenso@<fecha>`, `tfg-bo-estr`, `tfg-bo-libro` (tfg-bo) | Ledger y fichas de tesis, consenso de Yahoo, €STR, libro de carteras y calidad de los datos |
+| 23:05 | `tfg-bo-tr`, `tfg-bo-conciliacion` (tfg-bo) | **Cierre del día**: instantánea de Trade Republic (tras su cierre de las 23:00) y conciliación con tu diario |
+|  | `tfg-fo-limites` (tfg-fo), `tfg-mo-motor`, `tfg-mo-cartera-real` (tfg-mo) | Cortacircuitos, motor de riesgo y riesgo de la cartera real, en sombra |
+|  | `tfg-lod2-comprobar` (tfg-lod2), `tfg-lod3-cadena` (tfg-lod3) | Sello, inventario, seguimiento y parada; eslabón de la cadena de huellas |
+| ≈ 23:15 | `tfg-vm-gasto-azure`, `tfg-vm-respaldo` (root), `tfg-tg-avisos@noche` (tfg-tg) | Gasto de Azure, copia de seguridad y avisos |
 
-**Ventana de mañana (martes a sábado; la fecha es la de los agentes de la noche anterior)**
+**Ventana de mañana (lunes a viernes; la fecha es la de los agentes de la noche laborable anterior)**
 
 | Hora aprox. | Unidad (usuario) | Qué hace |
 | --- | --- | --- |
-| 07:32 | `tfg-vm-diario`, `tfg-bo-tr-estado`, `tfg-tg-sesion@manana` | Diario, sesión de Trade Republic y su aviso |
-| 07:34 | `tfg-bo-ledger`, `tfg-bo-fichas`, `tfg-bo-consenso@<fecha>`, `tfg-bo-estr`, `tfg-bo-libro` (tfg-bo) | Ledger y fichas de tesis, consenso de Yahoo, €STR, libro de carteras y calidad de los datos |
-| ≥ 07:55 | `tfg-bo-tr`, `tfg-bo-conciliacion` (tfg-bo) | Instantánea de Trade Republic y conciliación |
-|  | `tfg-fo-limites` (tfg-fo), `tfg-mo-motor`, `tfg-mo-cartera-real` (tfg-mo) | Cortacircuitos, motor de riesgo y riesgo de la cartera real, en sombra |
-|  | `tfg-lod2-comprobar` (tfg-lod2), `tfg-lod3-cadena` (tfg-lod3) | Sello, inventario, seguimiento y parada; eslabón de la cadena de huellas |
-| ≈ 08:15 | `tfg-vm-gasto-azure`, `tfg-vm-respaldo` (root), `tfg-tg-avisos@manana` (tfg-tg) | Gasto de Azure, copia de seguridad y avisos |
+| 07:47 | `tfg-bo-tr-estado` (tfg-bo) | Caducidad de la sesión de Trade Republic, sin conectarse, para que el PDF te diga si llega a la lectura de esa noche |
+| 08:00 | `tfg-tg-pdf@<fecha>`, `tfg-tg-avisos@manana` (tfg-tg) | **PDF con las recomendaciones del día** (el del lunes, las del viernes por la noche) y avisos |
 
 El día 1 de cada mes, de 09:00 a 13:30: `tfg-mo-backtesting` (backtesting del VaR y del ES, en sombra), copia y avisos.
 
@@ -515,23 +515,24 @@ Cada paso es una unidad con su usuario y su aislamiento: si uno falla, los demá
 
 **Un día del estudio**
 
-1. **22:30–23:15.** Los agentes analizan los 10 valores y te llega el PDF.
-2. **Durante el día.** Lees el PDF, decides y, antes de operar, anotas cada decisión en tu portátil y la subes: `python -m maquina_virtual.portatil.diario decision NVDA Overweight --pm Buy --accion modifica --motivo "…"` y después `… diario subir --cuenta <st>`. Renuevas la sesión de Trade Republic (punto 1). Operas a mano en Trade Republic.
-3. **22:32 del día siguiente.** La VM trae tu diario; si cambiaste o borraste una fila, lo rechaza y te avisa.
-4. **07:30–08:30.** El Back Office concilia tus operaciones con tu diario y la LoD2 y la LoD3 cierran el día.
+1. **22:30–23:00.** Los agentes analizan los 10 valores para la sesión siguiente.
+2. **08:00.** Te llega el PDF con las recomendaciones del día.
+3. **Durante el día.** Lees el PDF, decides y, antes de operar, anotas cada decisión en tu portátil y la subes: `python -m maquina_virtual.portatil.diario decision NVDA Overweight --pm Buy --accion modifica --motivo "…"` y después `… diario subir --cuenta <st>`. Renuevas la sesión de Trade Republic al entrar en la aplicación (punto 1). Operas a mano en Trade Republic.
+4. **22:32 de ese día.** La VM trae tu diario; si cambiaste o borraste una fila, lo rechaza y te avisa.
+5. **23:05.** Cierre del día: la VM lee tu cartera, el Back Office concilia tus operaciones con tu diario y la LoD2 y la LoD3 cierran el día.
 
-**Fin del estudio.** La rutina de noche no lanza los agentes después del 29/01/2027 (`TFG_ULTIMO_DIA_AGENTES`), aunque las Logic Apps sigan encendiendo la VM. La mañana del sábado 30/01 cierra el último día. Después, desactiva `la-tfg2-encender-noche` y `la-tfg2-encender-manana` y deja la mensual (backtesting del 1/02).
+**Fin del estudio.** La rutina de noche no lanza los agentes después del 29/01/2027 (`TFG_ULTIMO_DIA_AGENTES`), aunque las Logic Apps sigan encendiendo la VM. La noche del viernes 29/01 cierra el último día (a las 23:05) y el PDF con sus recomendaciones llega el lunes 01/02 a las 08:00. Después, desactiva `la-tfg2-encender-noche` y `la-tfg2-encender-manana` y deja la mensual (backtesting del 1/02).
 
 ## 6. Recomendaciones y avisos al móvil por Telegram
 
-Cada noche laborable, hacia las 23:15, te llega un PDF con las recomendaciones; y en cualquier ventana, un aviso cuando algo pide que actúes. Lo envía Python con el usuario `tfg-tg`, sin n8n.
+Cada mañana laborable (lunes a viernes), a las 08:00, te llega un PDF con las recomendaciones del día, decididas la noche anterior; y en cualquier ventana, un aviso cuando algo pide que actúes. Lo envía Python con el usuario `tfg-tg`, sin n8n.
 
 **Qué te llega y qué no**
 
 | Te llega | No te llega nunca (H4) |
 | --- | --- |
 | PDF: la recomendación del Portfolio Manager de cada valor, ordenadas de compra a venta, con la escala en español, la tesis, los pilares, lo que la invalidaría, los catalizadores y el plan del trader; el estado de los agentes, de la parada y de la sesión de Trade Republic; la cabeza de la LoD3 al pie | Riesgo de mercado, límites, alertas de la cartera real, modelos de referencia ni rendimiento: están en sombra hasta el final del estudio |
-| Avisos: sesión de Trade Republic caducada o que no llega a la mañana; valores que fallaron o no empezaron; gasto de la API al 80 % y al 100 %, previsión por encima del tope y «sin saldo»; un paso de la rutina que falló; gasto de Azure; respaldo con fallos; diario rechazado; parada de la segunda línea | Lo garantiza el diseño: `tfg-tg` no puede leer las carpetas en sombra (lo prueba la matriz de permisos) y `n8n_telegram` no puede importar nada del resto del paquete (regla R2) |
+| Avisos: sesión de Trade Republic caducada o que no llega a la lectura de las 23:05; valores que fallaron o no empezaron; gasto de la API al 80 % y al 100 %, previsión por encima del tope y «sin saldo»; un paso de la rutina que falló; gasto de Azure; respaldo con fallos; diario rechazado; parada de la segunda línea | Lo garantiza el diseño: `tfg-tg` no puede leer las carpetas en sombra (lo prueba la matriz de permisos) y `n8n_telegram` no puede importar nada del resto del paquete (regla R2) |
 
 Cada aviso sale una sola vez (los que piden actuar cada día, como la sesión caducada, una vez por ventana). El texto va siempre en texto plano, así que nada que escriba un modelo puede meter formato o enlaces.
 
@@ -545,9 +546,9 @@ Cada aviso sale una sola vez (los que piden actuar cada día, como la sesión ca
 
 **Comprobación**: la rutina de prueba del punto 2.5 te manda el PDF; el pie del mensaje lleva las recomendaciones en una línea cada una y la cabeza `LoD3 · eslabón n · …`.
 
-**La cabeza de la LoD3.** Cada mañana la auditoría añade un eslabón a su cadena de huellas y deja su cabeza en `lod3/publico/cabeza.txt`. El PDF de esa noche la lleva al pie y en el texto del mensaje, así que queda guardada en Telegram, fuera de la VM. En febrero exportas el chat (Telegram Desktop → Exportar historial → JSON) y `auditoria_lod3 informe --telegram result.json` comprueba que cada cabeza coincide con la cadena.
+**La cabeza de la LoD3.** Cada noche, en el cierre del día, la auditoría añade un eslabón a su cadena de huellas y deja su cabeza en `lod3/publico/cabeza.txt`. El PDF de la mañana siguiente la lleva al pie y en el texto del mensaje, así que queda guardada en Telegram, fuera de la VM. En febrero exportas el chat (Telegram Desktop → Exportar historial → JSON) y `auditoria_lod3 informe --telegram result.json` comprueba que cada cabeza coincide con la cadena.
 
-**Obsidian en tu portátil (decisión 7).** Cada mañana la VM copia las notas de tesis y de memoria al contenedor `obsidian`. Cuando quieras, con la VM apagada, `.\maquina_virtual\portatil\copiar_obsidian.ps1 -Cuenta <st>` las baja a `Obsidian\TFG Sistema 2` y marca cada archivo como de solo lectura. Ábrelo en Obsidian como bóveda. Cuesta céntimos al mes (unos pocos MB) y no necesita sincronización de pago ni la VM encendida.
+**Obsidian en tu portátil (decisión 7).** Cada noche la VM copia las notas de tesis y de memoria al contenedor `obsidian`. Cuando quieras, con la VM apagada, `.\maquina_virtual\portatil\copiar_obsidian.ps1 -Cuenta <st>` las baja a `Obsidian\TFG Sistema 2` y marca cada archivo como de solo lectura. Ábrelo en Obsidian como bóveda. Cuesta céntimos al mes (unos pocos MB) y no necesita sincronización de pago ni la VM encendida.
 
 ## 7. Trampas conocidas y cómo se evitan
 
@@ -570,7 +571,7 @@ Veintiocho trampas, las del Sistema 1 que siguen valiendo y las que han salido a
 | 13 | TradingAgents no pasaba el esfuerzo a Haiku | Esfuerzo medio, más tokens y más coste | El parche se lo pasa |
 | 14 | Organización nueva en la API | Límites de velocidad bajos el primer día | Comprar créditos ya y probar la clave el 27/12; 3 reintentos por llamada; dos valores a la vez |
 | 15 | Sin saldo en la API | Valores sin analizar | Recarga automática y aviso «sin saldo» |
-| 16 | Sesión de Trade Republic de 24 horas | La lectura de la mañana falla | Caducidad por el JWT, aviso al empezar cada ventana, renovación diaria desde el portátil y espera hasta las 07:55 |
+| 16 | Sesión de Trade Republic de 24 horas | La lectura de la noche falla | Caducidad por el JWT, aviso al empezar cada ventana, renovación diaria al entrar en la aplicación y nueva comprobación a las 23:00, antes de la lectura de las 23:05 |
 | 17 | Una segunda sesión web de Trade Republic | Podría cerrar la otra | Solo hay una: la del Sistema 2 (el Sistema 1 se apaga) |
 | 18 | Excel reescribe el diario (fechas, comillas, ANSI) | La VM ve filas cambiadas | Anotar con `portatil/diario.py`; la VM normaliza CRLF, BOM y ANSI antes de comparar |
 | 19 | Repeticiones de diciembre después de medianoche | TradingAgents trata la fecha como pasada y retiene datos sin fecha | Entre las 22:00 y las 23:59, con `--hasta 23:45` |
@@ -637,11 +638,11 @@ Márcala a medida que avances. Lo del 24 al 27/12 tiene que estar hecho antes de
 **Enero**
 
 - [ ] 1/01: comprobación del sello y primera noche del estudio (es viernes y laborable en la rutina)
-- [ ] Cada día: renovar la sesión de Trade Republic entre las 08:30 y las 22:00
+- [ ] Cada día: renovar la sesión de Trade Republic (entrar en la aplicación) entre las 08:30 y las 22:00
 - [ ] Cada decisión: anotada y subida antes de operar
 - [ ] Cada aviso: atendido; si algo cambia en el repositorio, anotarlo como desviación (§11)
 - [ ] Los días de prueba que diga la regla (13, 20 y 27, o los que quepan): VM encendida a mano desde las 21:45, `la-tfg2-apagar` desactivada, repeticiones entre las 22:00 y las 23:59 y `la-tfg2-apagar` activada otra vez
-- [ ] 30/01, después de las 08:30: desactivar `la-tfg2-encender-noche` y `la-tfg2-encender-manana`
+- [ ] 01/02, después de las 08:30 (cuando haya llegado el último PDF, el de las decisiones del 29/01): desactivar `la-tfg2-encender-noche` y `la-tfg2-encender-manana`
 
 **Febrero**
 

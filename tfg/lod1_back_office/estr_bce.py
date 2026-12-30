@@ -3,7 +3,7 @@ Tipo libre de riesgo del TFG: descarga cada día el €STR del portal de datos d
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo)
-Cuándo corre: cada mañana de martes a sábado, en tfg-bo-estr, antes del libro de carteras (y en cualquier
+Cuándo corre: cada noche laborable, en el cierre del día (hacia las 23:05), en tfg-bo-estr, antes del libro de carteras (y en cualquier
   periodo posterior, igual)
 Lee: la API pública del portal de datos del BCE (sin clave ni credenciales), o un CSV descargado a mano (--archivo)
 Escribe: estr/estr.csv (fecha,tipo en %) y estr/descargas.csv (una línea por descarga, con su SHA-256)

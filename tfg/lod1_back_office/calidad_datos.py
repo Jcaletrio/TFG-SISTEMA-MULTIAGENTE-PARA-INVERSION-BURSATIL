@@ -3,7 +3,7 @@ Calidad de los datos de mercado: control nocturno de la copia de precios que usa
 
 Oficina: Back Office · Línea: primera línea (LoD1)
 Propietario: Back Office (tfg-bo); los umbrales los revisa la Validación (seguimiento_modelos.py lee el resultado)
-Cuándo corre: cada mañana de martes a sábado, en tfg-bo-libro, después del libro de carteras (y en
+Cuándo corre: cada noche laborable, en el cierre del día (hacia las 23:05), en tfg-bo-libro, después del libro de carteras (y en
   cualquier periodo posterior, igual)
 Lee: la copia de precios del día (<carpeta del libro>/precios/AAAA-MM-DD/*.csv) y la de la noche anterior, o --csv
 Escribe: calidad_datos/AAAA-MM-DD/ (incidencias.csv, resumen.csv, estado.json, informe.md)

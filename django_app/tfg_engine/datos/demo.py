@@ -59,6 +59,7 @@ VERSION = "1"
 DESDE_PRECIOS = "2012-01-02"
 FECHA_DEMO = "2027-03-05"           # «hoy» del estudio de prueba: después del cierre del 24/02 y del 3/03
 FIN_PRECIOS = FECHA_DEMO            # ningún dato pasa de «hoy» (las etiquetas a 21 sesiones acaban el 1/03)
+VISPERA = "2027-03-04"              # la última noche con cierre del día (son las 08:00 de FECHA_DEMO, un viernes)
 INICIO, FIN = "2027-01-01", "2027-01-31"
 CORTE_MODELOS = "2026-12-24"        # como el congelado de verdad
 META = "_demo"                      # carpeta propia del generador (precios de entrada, registros, demo.json)
@@ -134,8 +135,22 @@ def noches(inicio: str = INICIO, fin: str = FIN) -> list[str]:
 
 
 def mananas(desde: str, hasta: str) -> list[str]:
-    """Ventanas de mañana: de martes a sábado."""
-    return [d.strftime("%Y-%m-%d") for d in pd.date_range(desde, hasta) if d.dayofweek in (1, 2, 3, 4, 5)]
+    """Ventanas de mañana: de lunes a viernes (desde el 30/12/2026 solo mandan el PDF con las recomendaciones del día)."""
+    return [d.strftime("%Y-%m-%d") for d in pd.date_range(desde, hasta) if d.dayofweek < 5]
+
+
+def noche_anterior(dia: str) -> str:
+    """La noche laborable anterior a `dia` (el lunes, la del viernes): la «fecha» de la mañana en rutina.sh."""
+    d = pd.Timestamp(dia) - pd.Timedelta(days=1)
+    while d.dayofweek > 4:
+        d -= pd.Timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
+
+
+def manana_siguiente(dia: str) -> str:
+    """La mañana en que llega el PDF de la noche `dia` (n8n_telegram.pdf_diario.sesion_del_pdf)."""
+    from n8n_telegram.pdf_diario import sesion_del_pdf
+    return sesion_del_pdf(dia).isoformat()
 
 
 # ---------------------------------------------------------------------------
@@ -376,7 +391,7 @@ def humano(ctx: Contexto) -> None:
     pd.DataFrame(inv, columns=["fecha", "valor", "horizonte", "senal"]) \
         .to_csv(ctx.ruta("intercambio/diario/investing.csv"), index=False)
     ctx.json("intercambio/estado/vm/diario.json",
-             {"momento_utc": _utc(FECHA_DEMO, "07:31"), "aceptados": ["diario_decisiones.csv", "investing.csv"],
+             {"momento_utc": _utc(VISPERA, "22:31"), "aceptados": ["diario_decisiones.csv", "investing.csv"],
               "rechazados": {}, "huella_rechazada": {}})
     ctx.progreso(f"  humano: {len(filas)} decisiones del diario y {len(inv)} anotaciones de Investing")
 
@@ -386,7 +401,7 @@ def estr(ctx: Contexto) -> None:
     tipo = np.clip(1.9 + np.cumsum(ctx.rng.normal(0, 0.004, len(dias))), 0.5, 4.5)
     pd.DataFrame({"fecha": dias.strftime("%Y-%m-%d"), "tipo": np.round(tipo, 3)}) \
         .to_csv(ctx.ruta("bo/estr/estr.csv"), index=False)
-    pd.DataFrame([{"momento_utc": _utc(FECHA_DEMO, "07:40"), "origen": f"{MARCA_PRUEBA} (serie inventada)",
+    pd.DataFrame([{"momento_utc": _utc(VISPERA, "22:55"), "origen": f"{MARCA_PRUEBA} (serie inventada)",
                    "estado": "ok", "filas": len(dias), "ultima_fecha": dias[-1].strftime("%Y-%m-%d"), "sha256": ""}]) \
         .to_csv(ctx.ruta("bo/estr/descargas.csv"), index=False)
 
@@ -420,11 +435,10 @@ def cartera_real(ctx: Contexto) -> None:
         if r.decision in ("Buy", "Overweight", "Sell", "Underweight") and ctx.rng.random() < 0.5:
             ejecutar.setdefault(r.fecha, []).append((r.valor, 1 if r.decision in ("Buy", "Overweight") else -1))
     anterior = None
-    for dia in mananas("2027-01-02", FECHA_DEMO):
-        momento = pd.Timestamp(_utc(dia, "07:36"))
-        ayer = (pd.Timestamp(dia) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-        for valor, s in ejecutar.pop(ayer, []):      # órdenes del día anterior, a media sesión
-            precio = round(_eur(ctx, valor, ayer), 2)
+    for dia in noches("2027-01-01", VISPERA):      # el cierre del día de cada noche laborable, a las 23:05
+        momento = pd.Timestamp(_utc(dia, "23:05"))
+        for valor, s in ejecutar.pop(noche_anterior(dia), []):    # lo del PDF de esa mañana, a media sesión
+            precio = round(_eur(ctx, valor, dia), 2)
             if s < 0 and pos.get(valor, [0])[0] <= 0:
                 continue
             n = int(max(1, min(pos[valor][0], 5))) if s < 0 else int(max(1, 300 // max(precio, 1)))
@@ -437,9 +451,9 @@ def cartera_real(ctx: Contexto) -> None:
                 pos[valor] = [t + n, (t * pm + n * precio) / (t + n)]
             else:
                 pos[valor][0] -= n
-            m = pd.Timestamp(_utc(ayer, "16:05")) + pd.Timedelta(minutes=int(ctx.rng.integers(0, 60)))
-            eventos.append({"id_evento": hashlib.sha1(f"{valor}{ayer}{n}".encode()).hexdigest()[:20],
-                            "momento_utc": m.isoformat(), "fecha_madrid": ayer,
+            m = pd.Timestamp(_utc(dia, "16:05")) + pd.Timedelta(minutes=int(ctx.rng.integers(0, 60)))
+            eventos.append({"id_evento": hashlib.sha1(f"{valor}{dia}{n}".encode()).hexdigest()[:20],
+                            "momento_utc": m.isoformat(), "fecha_madrid": dia,
                             "tipo": "Buy" if s > 0 else "Sell", "tipo_tr": "TRADE_INVOICE", "estado_tr": "EXECUTED",
                             "automatico": False, "isin": un.UNIVERSO[valor]["isin"], "valor": valor,
                             "en_universo": True, "titulos": float(n), "importe_eur": round(importe, 2),
@@ -480,14 +494,14 @@ def cartera_real(ctx: Contexto) -> None:
         trl.sellar(carpeta, raiz, meta["momento_utc"])
         anterior = momento
     _hacer_escribibles(raiz)
-    _cache_precios(ctx, mananas("2027-01-02", FECHA_DEMO)[-1])
+    _cache_precios(ctx, VISPERA)
     ctx.progreso(f"  cartera real: {len(list(raiz.glob('20*Z')))} instantáneas y {len(eventos)} operaciones")
 
 
 def _cache_precios(ctx: Contexto, dia: str, sesiones: int = 90) -> None:
-    """La copia de cierres que deja el libro en la VM cada mañana (bo/libro_carteras/precios/<día>/<ticker>.csv,
+    """La copia de cierres que deja el libro en la VM cada noche (bo/libro_carteras/precios/<día>/<ticker>.csv,
     con las columnas de tfg.comun.precios: Date y Close), para el valor de mercado de la cartera real. Solo la última
-    mañana y las últimas sesiones: es lo único que lee la aplicación."""
+    noche y las últimas sesiones: es lo único que lee la aplicación."""
     carpeta = ctx.raiz / "bo/libro_carteras/precios" / dia
     carpeta.mkdir(parents=True, exist_ok=True)
     for t in [*ctx.valores, *DIVISAS]:
@@ -627,7 +641,7 @@ def calculados(ctx: Contexto) -> None:
     # memoria_a_obsidian no tiene main() y escribe la hora de hoy: se pone la del estudio de prueba
     for nota in (R / "intercambio/obsidian/Memoria agentes").glob("*.md"):
         texto = nota.read_text(encoding="utf-8")
-        nota.write_text(re.sub(r"(?m)^actualizado: .*$", f"actualizado: {FECHA_DEMO} 07:45", texto), encoding="utf-8")
+        nota.write_text(re.sub(r"(?m)^actualizado: .*$", f"actualizado: {VISPERA} 22:50", texto), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -671,9 +685,9 @@ def gobierno(ctx: Contexto) -> None:
     """Parada, inventario, comprobaciones y seguimiento: los de verdad necesitan TradingAgents y el sello real."""
     rng = ctx.rng
     hist = []
-    for dia in mananas("2027-01-02", FECHA_DEMO):
+    for dia in noches("2027-01-01", VISPERA):      # cada noche laborable, en el cierre del día
         aviso = ["el coste medio por análisis supera el 80 % del de corte"] if dia == "2027-01-15" else []
-        hist.append({"fecha": dia, "momento_utc": _utc(dia, "08:05"), "parar": False, "motivos": "",
+        hist.append({"fecha": dia, "momento_utc": _utc(dia, "23:10"), "parar": False, "motivos": "",
                      "avisos": "; ".join(aviso)})
         ind = [{"indicador": n, "valor": v, "semaforo": s, "detalle": f"{MARCA_PRUEBA}", "parada": False}
                for n, v, s in (("Ejecuciones con decisión", "10 de 10", "verde"),
@@ -690,7 +704,7 @@ def gobierno(ctx: Contexto) -> None:
                   "ejecuciones": 10, "fichas_del": "2026-12-31", "coincide": True})
     pd.DataFrame(hist).to_csv(ctx.ruta("lod2/gobierno/parada/historial.csv"), index=False)
     ctx.json("intercambio/parada/lod2/estado.json",
-             {"momento_utc": _utc(FECHA_DEMO, "08:05"), "parar": False, "motivos": [], "avisos": []})
+             {"momento_utc": _utc(VISPERA, "23:10"), "parar": False, "motivos": [], "avisos": []})
     # El inventario de los 30 modelos lo escribe el script real, el mismo que la VM el 31/12 (no lee datos del estudio);
     # si fallara, queda una ficha mínima con el mismo esquema para que la pestaña no se rompa.
     if script(ctx, "inventario de modelos", "tfg.lod2_validacion.gobierno.inventario_modelos", "--carpeta",
@@ -713,34 +727,42 @@ def operacion(ctx: Contexto) -> None:
     """Estado de la VM: rutinas de cada ventana, gasto, respaldo, sesión y avisos de Telegram."""
     import api_key.coste as ct
     rng = ctx.rng
+    # Los pasos de rutina.sh, en su orden (desde el 30/12/2026): la noche decide y, a las 23:05, cierra el día; la mañana
+    # solo manda el PDF con las recomendaciones del día
     noche = ["tfg-vm-diario", "tfg-bo-tr-estado", "tfg-tg-sesion@noche", "tfg-fo-agentes", "tfg-fo-referencias",
-             "tfg-fo-memoria", "tfg-fo-riesgo", "tfg-tg-pdf", "tfg-tg-avisos@noche"]
-    manana = ["tfg-vm-diario", "tfg-bo-tr-estado", "tfg-tg-sesion@manana", "tfg-bo-ledger", "tfg-bo-fichas",
-              "tfg-bo-consenso@{f}", "tfg-bo-estr", "tfg-bo-libro", "tfg-bo-tr", "tfg-bo-conciliacion",
-              "tfg-fo-limites", "tfg-mo-motor", "tfg-mo-cartera-real", "tfg-lod2-comprobar", "tfg-lod3-cadena",
-              "tfg-vm-gasto-azure", "tfg-vm-respaldo", "tfg-tg-avisos@manana"]
+             "tfg-fo-memoria", "tfg-fo-riesgo", "tfg-bo-ledger", "tfg-bo-fichas", "tfg-bo-consenso@{f}", "tfg-bo-estr",
+             "tfg-bo-libro", "tfg-bo-tr", "tfg-bo-conciliacion", "tfg-fo-limites", "tfg-mo-motor",
+             "tfg-mo-cartera-real", "tfg-lod2-comprobar", "tfg-lod3-cadena", "tfg-vm-gasto-azure", "tfg-vm-respaldo",
+             "tfg-tg-avisos@noche"]
+    manana = ["tfg-bo-tr-estado", "tfg-tg-pdf@{f}", "tfg-tg-avisos@manana"]
+    de_los_agentes = ("tfg-fo-agentes", "tfg-fo-referencias", "tfg-fo-memoria", "tfg-fo-riesgo")
     avisos = {}
-    vispera = (pd.Timestamp(FECHA_DEMO) - pd.Timedelta(days=1)).date().isoformat()
-    for dia in noches(INICIO, vispera):            # la noche de FECHA_DEMO aún no ha llegado (son las 08:00)
+    for dia in noches(INICIO, VISPERA):            # la noche de FECHA_DEMO aún no ha llegado (son las 08:00)
         pasos = []
         for u in noche:
-            seg = int(rng.integers(1200, 2400)) if u == "tfg-fo-agentes" else int(rng.integers(1, 40))
+            if dia > FIN and u in de_los_agentes:  # como rutina.sh: después del estudio no se lanzan los agentes
+                if u == "tfg-fo-agentes":
+                    pasos.append({"unidad": u, "codigo": 0, "resultado": "omitido", "segundos": 0})
+                continue
+            seg = int(rng.integers(600, 1500)) if u == "tfg-fo-agentes" else int(rng.integers(1, 40))
             codigo = 3 if (u == "tfg-fo-agentes" and dia == FALLO[0]) else 0
-            pasos.append({"unidad": u, "codigo": codigo, "resultado": "fallo" if codigo else "bien", "segundos": seg})
-        if dia > FIN:
-            pasos = [p for p in pasos if p["unidad"] not in ("tfg-fo-agentes", "tfg-fo-referencias",
-                                                              "tfg-fo-memoria", "tfg-fo-riesgo", "tfg-tg-pdf")]
+            pasos.append({"unidad": u.format(f=dia), "codigo": codigo, "resultado": "fallo" if codigo else "bien",
+                          "segundos": seg})
         ctx.json(f"intercambio/estado/vm/rutina_noche_{dia}.json",
                  {"ventana": "noche", "fecha": dia, "inicio_utc": _utc(dia, "22:31"), "pasos": pasos})
         if dia == FALLO[0]:
             avisos[f"rutina:noche:{dia}:tfg-fo-agentes"] = _utc(dia, "23:20")
-    for dia in mananas("2027-01-02", FECHA_DEMO):
-        # Como rutina.sh: la «fecha» de la mañana es la de los agentes de la noche anterior (date -d yesterday)
-        fecha = (pd.Timestamp(dia) - pd.Timedelta(days=1)).date().isoformat()
-        pasos = [{"unidad": u.format(f=fecha), "codigo": 0, "resultado": "bien", "segundos": int(rng.integers(2, 90))}
-                 for u in manana]
+    for dia in mananas("2027-01-04", FECHA_DEMO):
+        fecha = noche_anterior(dia)                # como rutina.sh: la noche laborable anterior (el lunes, la del viernes)
+        pasos = []
+        for u in manana:
+            if u.startswith("tfg-tg-pdf") and fecha > FIN:
+                pasos.append({"unidad": u.format(f=fecha), "codigo": 0, "resultado": "omitido", "segundos": 0})
+                continue
+            pasos.append({"unidad": u.format(f=fecha), "codigo": 0, "resultado": "bien",
+                          "segundos": int(rng.integers(2, 30))})
         ctx.json(f"intercambio/estado/vm/rutina_manana_{fecha}.json",
-                 {"ventana": "manana", "fecha": fecha, "inicio_utc": _utc(dia, "07:31"), "pasos": pasos})
+                 {"ventana": "manana", "fecha": fecha, "inicio_utc": _utc(dia, "07:47"), "pasos": pasos})
     # Gasto de la API con api_key.coste, apuntando las raíces de llamadas a las del estudio de prueba
     fijada = ct.leer_config()
     fijada = {**fijada, "TFG_RAICES_LLAMADAS": str(ctx.raiz / "fo/.tradingagents/llamadas"),
@@ -749,27 +771,32 @@ def operacion(ctx: Contexto) -> None:
     gasto["momento_utc"] = _utc(ctx.dias[-1], "23:14")
     ctx.json("intercambio/estado/fo/gasto_api.json", gasto)
     ctx.json("intercambio/estado/vm/gasto_azure.json",
-             {"momento_utc": _utc(FECHA_DEMO, "08:12"), "mes": FECHA_DEMO[:7],
+             {"momento_utc": _utc(VISPERA, "23:16"), "mes": FECHA_DEMO[:7],
               "gasto_mes": round(float(rng.uniform(5, 9)), 2), "moneda": "EUR", "presupuesto_eur": 12.0})
     ctx.json("intercambio/estado/vm/respaldo.json",
-             {"momento_utc": _utc(FECHA_DEMO, "08:15"), "subidos": int(rng.integers(20, 60)), "sin_cambios": 4000,
+             {"momento_utc": _utc(VISPERA, "23:18"), "subidos": int(rng.integers(20, 60)), "sin_cambios": 4000,
               "fallos": 0, "mb_subidos": round(float(rng.uniform(2, 8)), 2), "primeros_fallos": []})
-    sesion_tr(ctx, FECHA_DEMO, "07:33")
+    sesion_tr(ctx, FECHA_DEMO, "07:47")
     ctx.json("intercambio/telegram/avisos_enviados.json", avisos)
-    ctx.json("intercambio/telegram/enviados.json", {d: _utc(d, "23:15") for d in ctx.dias})
+    ctx.json("intercambio/telegram/enviados.json", {d: _utc(manana_siguiente(d), "08:00") for d in ctx.dias})
 
 
 def sesion_tr(ctx: Contexto, dia: str, hora: str) -> None:
-    """tr_sesion.json de tr_lectura estado a esa hora: Javier la renueva cada día hacia las 12:00 (dura 24 horas)."""
+    """tr_sesion.json de tr_lectura estado a esa hora, con --proxima 23:05 --margen 30 como tfg-bo-tr-estado y con su
+    misma regla (estado_sesion): Javier la renueva cada día hacia las 12:00 (dura 24 horas), así que por la mañana no
+    llega a la lectura de la noche («renuévala hoy») y por la noche, sí."""
+    from trade_republic import tr_lectura as trl     # no usa pytr
     momento = pd.Timestamp(_utc(dia, hora))
     renovada = pd.Timestamp(_utc(dia, "12:00"))
     if momento < renovada:
         renovada -= pd.Timedelta(days=1)
     hasta = renovada + pd.Timedelta(hours=24)
+    proxima = trl.proxima_hora("23:05", momento.to_pydatetime())
+    estado, codigo = trl.estado_sesion(hasta.timestamp(), momento.timestamp(), 30, proxima)
     ctx.json("intercambio/estado/bo/tr_sesion.json",
              {"script": f"tr_lectura.py estado ({MARCA_PRUEBA})", "momento_utc": momento.isoformat(),
-              "proxima_lectura_utc": (momento + pd.Timedelta(minutes=22)).isoformat(), "margen_min": 30,
-              "estado": "ok", "codigo": 0, "fuente": "key_vault", "utilizable_hasta_utc": hasta.isoformat(),
+              "proxima_lectura_utc": pd.Timestamp(proxima).isoformat(), "margen_min": 30,
+              "estado": estado, "codigo": codigo, "fuente": "key_vault", "utilizable_hasta_utc": hasta.isoformat(),
               "minutos_restantes": int((hasta - momento).total_seconds() // 60), "cookies": []})
 
 
@@ -777,30 +804,33 @@ EXPORTACION_TELEGRAM = "intercambio/telegram/exportacion/result.json"
 
 
 def telegram_y_cadena(ctx: Contexto) -> None:
-    """Como en la VM, por orden: cada mañana (martes a sábado) un eslabón de la cadena de la LoD3 y cada noche de enero el
-    PDF, con la sesión de Trade Republic y la cabeza de la cadena de ese momento. Al final, la exportación del chat de
+    """Como en la VM, por orden: cada noche laborable, en el cierre del día, un eslabón de la cadena de la LoD3, y a la
+    mañana siguiente, a las 08:00, el PDF de esa noche, con la sesión de Trade Republic y la cabeza de la cadena de ese
+    momento. Al final, la exportación del chat de
     Telegram que Javier descarga en febrero (result.json, con la cabeza de cada noche) y el informe de la LoD3."""
     R = ctx.raiz
     cabeza = R / "lod3/publico/cabeza.txt"
-    eventos = sorted([(d, "08:10", "cadena") for d in mananas("2027-01-02", FECHA_DEMO)]
-                     + [(d, "23:10", "pdf") for d in ctx.dias])
+    eventos = sorted([(_utc(d, "23:12"), "cadena", d) for d in noches("2027-01-01", VISPERA)]
+                     + [(_utc(manana_siguiente(d), "08:00"), "pdf", d) for d in ctx.dias])
     mensajes = []
-    for dia, hora, tipo in eventos:
+    for momento, tipo, dia in eventos:
         if tipo == "cadena":
             script(ctx, f"lod3_cadena_{dia}", "tfg.lod3_auditoria.auditoria_lod3", "cadena", "--raiz", R,
                    "--carpeta", R / "lod3/auditoria_lod3", "--publico", R / "lod3/publico",
-                   "--momento", _utc(dia, hora), cwd="lod3", reloj=_utc(dia, hora))
+                   "--momento", momento, cwd="lod3", reloj=momento)
             continue
-        sesion_tr(ctx, dia, "22:33")
+        sesion = manana_siguiente(dia)
+        sesion_tr(ctx, sesion, "07:47")
         script(ctx, f"pdf_{dia}", "n8n_telegram.pdf_diario", "--fecha", dia, "--intercambio", R / "intercambio",
-               "--cabeza", cabeza, cwd="tg", reloj=_utc(dia, hora))
+               "--cabeza", cabeza, cwd="tg", reloj=momento)
         pie = cabeza.read_text(encoding="utf-8").strip() if cabeza.is_file() else ""
-        envio = pd.Timestamp(_utc(dia, "23:15")).tz_convert("Europe/Madrid")
+        envio = pd.Timestamp(momento).tz_convert("Europe/Madrid")
         mensajes.append({"id": len(mensajes) + 1, "type": "message", "date": envio.strftime("%Y-%m-%dT%H:%M:%S"),
                          "date_unixtime": str(int(envio.timestamp())), "from": "TFG SISTEMA MULTIAGENTE",
                          "file": f"files/recomendaciones_{dia}.pdf",
-                         "text": f"{MARCA_PRUEBA} · Sistema 2 · Recomendaciones del {dia}" + (f"\n\n{pie}" if pie else "")})
-    sesion_tr(ctx, FECHA_DEMO, "07:33")
+                         "text": f"{MARCA_PRUEBA} · Sistema 2 · Recomendaciones del día {sesion} (decididas la noche del {dia})"
+                                 + (f"\n\n{pie}" if pie else "")})
+    sesion_tr(ctx, FECHA_DEMO, "07:47")
     ctx.json(EXPORTACION_TELEGRAM, {"name": "TFG SISTEMA MULTIAGENTE", "type": "bot_chat", "id": 1,
                                     "nota": MARCA_PRUEBA, "messages": mensajes})
     script(ctx, "lod3_informe", "tfg.lod3_auditoria.auditoria_lod3", "informe", "--raiz", R,

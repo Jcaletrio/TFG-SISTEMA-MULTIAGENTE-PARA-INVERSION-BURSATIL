@@ -19,8 +19,8 @@ Reglas (fase 2):
     solo queda el teléfono enmascarado; mientras se espera la confirmación, la contraseña solo está como hash y el
     teléfono y el PIN solo en la memoria del trabajo.
   · Iniciar sesión lanza la conexión real con Trade Republic (tfg_engine/trade_republic/conexion.py): el anillo solo se
-    pone en verde cuando confirmas en el móvil, y la sesión nueva queda en Key Vault para la VM. De 07:30 a 08:30, de
-    martes a sábado, no se pide otra sesión (la VM la está usando). Con --demo todo es simulado y Key Vault es un doble.
+    pone en verde cuando confirmas en el móvil, y la sesión nueva queda en Key Vault para la VM. De 23:00 a 23:30, de
+    lunes a viernes, no se pide otra sesión (la VM la está usando para leer la cartera). Con --demo todo es simulado y Key Vault es un doble.
   · Las vistas con secretos llevan sensitive_post_parameters y sensitive_variables: ni una página de error de Django
     enseñaría la contraseña, el teléfono, el PIN ni los códigos.
 """
@@ -209,7 +209,7 @@ def _trabajo_entrada(request) -> Trabajo:
     perfil = getattr(request.user, "perfil", None)
     if perfil is None or not perfil.key_vault:
         return Trabajo(ENTRADA, ahora).fallar("sin_cuenta", SIN_CUENTA)
-    return TrabajoReal(ENTRADA, ahora, perfil.key_vault, solo_comprobar=conexion.en_ventana_manana(ahora))
+    return TrabajoReal(ENTRADA, ahora, perfil.key_vault, solo_comprobar=conexion.en_ventana_lectura(ahora))
 
 
 @sensitive_variables("telefono", "pin")
@@ -230,7 +230,7 @@ def _trabajo_con_credenciales(tipo: str, telefono: str, pin: str, url: str) -> T
 
 def _sin_ventana(ahora) -> str:
     """El aviso de la ventana de la mañana si ahora no se puede pedir una sesión nueva (nunca con --demo)."""
-    return conexion.VENTANA_NUEVA if not settings.DEMO and conexion.en_ventana_manana(ahora) else ""
+    return conexion.VENTANA_NUEVA if not settings.DEMO and conexion.en_ventana_lectura(ahora) else ""
 
 
 def _empezar_trade_republic(request) -> Trabajo:

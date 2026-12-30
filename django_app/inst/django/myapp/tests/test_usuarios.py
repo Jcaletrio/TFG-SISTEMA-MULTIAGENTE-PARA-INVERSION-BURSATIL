@@ -212,11 +212,11 @@ class Alta(_ConKeyVaultFalso, TestCase):
         self.assertFalse(get_user_model().objects.exists())
         self.assertIsNone(CodigoAlta.objects.get().usado)
 
-    def test_en_la_ventana_de_la_manana_espera(self):
-        with reloj(2027, 1, 12, 7, 45):                      # martes, 07:45: la VM está leyendo la cartera
+    def test_en_la_lectura_de_la_noche_espera(self):
+        with reloj(2027, 1, 12, 23, 10):                     # martes, 23:10: la VM está leyendo la cartera
             codigo, _ = acceso.crear_codigo_alta()
             r, _ = self._alta(codigo)
-        self.assertContains(r, "a partir de las 08:30")
+        self.assertContains(r, "a partir de las 23:30")
         self.assertFalse(get_user_model().objects.exists())
 
     def test_comprueba_los_campos(self):

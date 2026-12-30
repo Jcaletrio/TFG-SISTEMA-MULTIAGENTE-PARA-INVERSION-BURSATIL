@@ -11,7 +11,7 @@ Group=tfg-bo
 WorkingDirectory=/srv/tfg/bo
 Environment=HOME=/srv/tfg/bo
 EnvironmentFile=/etc/tfg/bo.env
-ExecStart=/srv/tfg/venv-bo/bin/python -m trade_republic.tr_lectura estado --key-vault ${TFG_KEY_VAULT} --proxima 07:55 --margen 30 --json-salida /srv/tfg/intercambio/estado/bo/tr_sesion.json
+ExecStart=/srv/tfg/venv-bo/bin/python -m trade_republic.tr_lectura estado --key-vault ${TFG_KEY_VAULT} --proxima 23:05 --margen 30 --json-salida /srv/tfg/intercambio/estado/bo/tr_sesion.json
 # 1 = no llega a la próxima lectura y 2 = caducada: son estados para el aviso, no fallos de la unidad
 SuccessExitStatus=1 2
 TimeoutStartSec=5min

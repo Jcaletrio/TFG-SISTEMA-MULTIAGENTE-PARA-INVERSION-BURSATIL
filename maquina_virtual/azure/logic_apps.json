@@ -85,7 +85,7 @@
       },
       "tags": {
         "sistema": "tfg-sistema2",
-        "funcion": "enciende la VM a las 07:30 de martes a sabado"
+        "funcion": "enciende la VM a las 07:45 de lunes a viernes (PDF de las 08:00)"
       },
       "properties": {
         "state": "Enabled",
@@ -102,17 +102,17 @@
                 "timeZone": "Romance Standard Time",
                 "schedule": {
                   "weekDays": [
+                    "Monday",
                     "Tuesday",
                     "Wednesday",
                     "Thursday",
-                    "Friday",
-                    "Saturday"
+                    "Friday"
                   ],
                   "hours": [
                     7
                   ],
                   "minutes": [
-                    30
+                    45
                   ]
                 }
               }

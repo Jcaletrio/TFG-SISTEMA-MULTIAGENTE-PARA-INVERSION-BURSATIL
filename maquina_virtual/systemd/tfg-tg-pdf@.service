@@ -1,5 +1,5 @@
 [Unit]
-Description=TFG · Telegram · PDF de las recomendaciones de la noche (sin métricas en sombra), con la cabeza de la LoD3 al pie
+Description=TFG · Telegram · PDF de las recomendaciones del día (las de la noche %i; sin métricas en sombra), con la cabeza de la LoD3 al pie
 Documentation=file:///srv/tfg/repo/maquina_virtual/LEEME_MAQUINA_VIRTUAL.md
 After=network-online.target
 Wants=network-online.target
@@ -11,7 +11,7 @@ Group=tfg-tg
 WorkingDirectory=/srv/tfg/tg
 Environment=HOME=/srv/tfg/tg
 EnvironmentFile=/run/tfg-secretos/tg.env
-ExecStart=/srv/tfg/venv/bin/python -m n8n_telegram.pdf_diario --enviar
+ExecStart=/srv/tfg/venv/bin/python -m n8n_telegram.pdf_diario --fecha %i --enviar
 # 2 = no hay recomendaciones, ni parada, ni registro de los agentes: el aviso de los agentes lo cuenta
 SuccessExitStatus=2
 TimeoutStartSec=5min
