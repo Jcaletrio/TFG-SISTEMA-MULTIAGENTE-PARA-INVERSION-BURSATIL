@@ -1,0 +1,95 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block contenido %}
+  {% include "myapp/componentes/mensajes.html" %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+  {{ pm|json_script:"pm-de-hoy" }}
+
+  {% if deshabilitado %}
+    <div class="alerta alerta--aviso" role="note">Con los datos de prueba el diario no se escribe ni se sube: los formularios se ven como serán, pero están desactivados. Para anotar, elige «Datos reales».</div>
+  {% endif %}
+
+  {% if vista_previa %}
+    <section class="seccion" id="confirmar">
+      <div class="tarjeta confirmar">
+        <h2 class="tarjeta__titulo">¿Añado esta fila a tu diario?</h2>
+        <p class="tarjeta__nota">Cumple las reglas del diario. Se añadirá al final de {% if vista_previa.tipo == "decision" %}diario_decisiones.csv{% else %}investing.csv{% endif %}; las filas anteriores no se tocan. La hora será la del momento en que confirmes.</p>
+        <div class="tabla__caja"><table class="tabla"><thead><tr>{% for c in vista_previa.cabeceras %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody><tr>{% for x in vista_previa.fila %}<td>{{ x }}</td>{% endfor %}</tr></tbody></table></div>
+        <form method="post" action="/pestana/diario/anotar/" class="confirmar__acciones">{% csrf_token %}
+          <input type="hidden" name="tipo" value="{{ vista_previa.tipo }}"><input type="hidden" name="paso" value="confirmar">
+          {% for k, v in vista_previa.campos.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+          <button class="boton boton--principal" type="submit">Confirmar y anotar</button>
+          <a class="boton boton--secundario" href="/pestana/diario/">Cancelar</a>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="seccion">
+    <div class="rejilla">
+      <div class="col-6 tarjeta">
+        <h2 class="tarjeta__titulo">Anotar una decisión</h2>
+        <p class="tarjeta__nota">Antes de operar. Con «aprueba», tu decisión tiene que ser la del PM; el motivo es obligatorio siempre que elijas una acción.</p>
+        <form method="post" action="/pestana/diario/anotar/" class="formulario" data-form-decision>{% csrf_token %}
+          <fieldset class="formulario__grupo"{% if deshabilitado %} disabled{% endif %}>
+            <input type="hidden" name="tipo" value="decision"><input type="hidden" name="paso" value="revisar">
+            <label class="campo"><span class="campo__etiqueta">Valor</span>
+              <select class="campo__entrada" name="valor">{% for v, n in valores %}<option value="{{ v }}">{{ v }} · {{ n }}</option>{% endfor %}</select></label>
+            <label class="campo"><span class="campo__etiqueta">Rating del PM que tenías delante</span>
+              <select class="campo__entrada" name="pm"><option value="">—</option>{% for e in escala %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select>
+              <span class="campo__ayuda">Se rellena con el de la última noche; cámbialo si miraste otro PDF.</span></label>
+            <label class="campo"><span class="campo__etiqueta">Acción</span>
+              <select class="campo__entrada" name="accion">{% for a in acciones %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select></label>
+            <label class="campo"><span class="campo__etiqueta">Tu decisión</span>
+              <select class="campo__entrada" name="decision">{% for e in escala %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></label>
+            <label class="campo"><span class="campo__etiqueta">Motivo</span>
+              <input class="campo__entrada" type="text" name="motivo" maxlength="500" required placeholder="Por qué (también al aprobar)"></label>
+            <button class="boton boton--principal" type="submit">Revisar antes de anotar</button>
+          </fieldset>
+        </form>
+      </div>
+      <div class="col-6 tarjeta">
+        <h2 class="tarjeta__titulo">Anotar el resumen de Investing.com</h2>
+        <p class="tarjeta__nota">Cada día laborable hacia las 22:15: la señal del resumen técnico diario de cada valor.</p>
+        <form method="post" action="/pestana/diario/anotar/" class="formulario">{% csrf_token %}
+          <fieldset class="formulario__grupo"{% if deshabilitado %} disabled{% endif %}>
+            <input type="hidden" name="tipo" value="investing"><input type="hidden" name="paso" value="revisar">
+            <label class="campo"><span class="campo__etiqueta">Valor</span>
+              <select class="campo__entrada" name="valor">{% for v, n in valores %}<option value="{{ v }}">{{ v }} · {{ n }}</option>{% endfor %}</select></label>
+            <label class="campo"><span class="campo__etiqueta">Señal</span>
+              <select class="campo__entrada" name="senal">{% for s in senales %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></label>
+            <button class="boton boton--principal" type="submit">Revisar antes de anotar</button>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  {% if not deshabilitado %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Tu diario y la VM <span class="seccion__nota">la VM trae el diario al empezar cada ventana y solo acepta uno que amplíe el anterior</span></h2>
+      <div class="tarjeta">
+        {% if estados %}
+          <div class="tabla__caja"><table class="tabla">
+            <thead><tr><th>Archivo</th><th class="num">Filas en el portátil</th><th class="num">Filas en la VM</th><th>Estado</th><th>Motivo</th></tr></thead>
+            <tbody>{% for e in estados %}<tr><td class="mono">{{ e.archivo }}</td><td class="num mono">{{ e.filas_portatil }}</td><td class="num mono">{{ e.filas_vm }}</td><td>{% include "myapp/componentes/chip_estado.html" with tono=e.tono texto=e.texto %}</td><td class="texto-2 sin-corte-no">{{ e.motivo|default:"" }}</td></tr>{% endfor %}</tbody>
+          </table></div>
+        {% else %}
+          {% include "myapp/componentes/estado_vacio.html" with titulo="No se ha podido comparar con la VM" texto="Sincroniza los datos reales para traer la copia del diario que tiene la VM." %}
+        {% endif %}
+        <form method="post" action="/pestana/diario/subir/" class="subir">{% csrf_token %}
+          <button class="boton boton--secundario" type="submit">{% icono "actualizar" 14 %}Subir a la VM</button>
+          <span class="tarjeta__nota">Copia los dos archivos al contenedor «diario» de Azure con tu sesión de la CLI (az login). Tu diario está en {{ carpeta_diario }}.</span>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">{% if deshabilitado %}Diario de prueba{% else %}Tus decisiones{% endif %} <span class="seccion__nota">{% if deshabilitado %}la copia de la VM del estudio de prueba{% else %}la copia de tu portátil, de la más reciente a la más antigua{% endif %}</span></h2>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=tabla_decisiones archivo="diario_decisiones" vacio_titulo="Todavía no hay decisiones anotadas" vacio_texto="Anota la primera con el formulario de arriba." %}
+  </section>
+  <section class="seccion">
+    <h2 class="seccion__titulo">Resumen de Investing.com</h2>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=tabla_investing archivo="investing" vacio_titulo="Todavía no hay señales anotadas" vacio_texto="" %}
+  </section>
+{% endblock %}

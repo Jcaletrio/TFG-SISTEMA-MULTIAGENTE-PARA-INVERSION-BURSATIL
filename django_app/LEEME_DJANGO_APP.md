@@ -4,15 +4,16 @@ Aplicación de escritorio que corre en el portátil de Javier (`http://127.0.0.1
 Sistema 2. No recalcula nada, no forma parte del sistema evaluado y no está sellada. El planteamiento completo está en
 `docs/PROMPT_DJANGO_APP.md`; este archivo explica cómo se instala, cómo se arranca y de dónde sale cada dato.
 
-**Estado: fase 4 (los datos).** Además de lo de las fases anteriores, ya hay datos en los dos modos: el estudio de
-prueba (apartado 5.1) y la sincronización de los datos reales con Azure, con su Historial (apartado 5.2). Las pestañas
-siguen vacías hasta las fases 5 (enero) y 6 (febrero).
+**Estado: fase 5 (las pestañas de enero).** Inicio, Recomendaciones, Mi diario, Cartera real, Operación y costes y la
+parte de enero de Validación y Auditoría ya tienen contenido en los dos modos (apartado 5.2), con los datos del estudio
+de prueba (apartado 5.1) y con la copia de los datos reales que trae la sincronización (apartado 5.3). Las pestañas de
+febrero se construyen en la fase 6.
 
 **Fases 2 y 3 (usuarios y Trade Republic de verdad).** Funcionan el inicio de sesión con bloqueo por
 intentos, el registro completo (código de alta, usuario, contraseña, teléfono y PIN, comprobados con Trade Republic
 antes de guardarlos en Key Vault, que la aplicación busca sola), la conexión real con Trade Republic al entrar (con la
 notificación en el móvil y la sesión renovada para la VM), «Cambiar el teléfono y el PIN», la recuperación con códigos
-de un solo uso, Mi cuenta, la pantalla para elegir los datos, el panel con las 14 pestañas (vacías), la sombra en el
+de un solo uso, Mi cuenta, la pantalla para elegir los datos, el panel con las 14 pestañas, la sombra en el
 modo real, la galería de componentes (`--dev`) y las órdenes de la VM.
 
 ## 1. Reglas que la aplicación no rompe
@@ -133,7 +134,7 @@ django_app\.venv\Scripts\python django_app\run_django_app.py --cambiar-contrasen
 En el menú del usuario (arriba a la derecha) → **Mi cuenta**: tu nombre, usuario, teléfono enmascarado, Key Vault y
 cuántos códigos de recuperación te quedan; **cambiar la contraseña** (pide la actual) y **generar códigos nuevos**
 (pide la contraseña actual, anula los anteriores y enseña los nuevos una sola vez). También se cierra sesión desde
-ahí. En el mismo menú está el **Historial** de sincronizaciones (apartado 5.2).
+ahí. En el mismo menú está el **Historial** de sincronizaciones (apartado 5.3).
 
 **Cambiar el teléfono y el PIN** (en Mi cuenta, y también en el anillo rojo si Trade Republic ya no acepta los
 guardados): pide la contraseña de la aplicación, el teléfono y el PIN nuevos. Trade Republic los comprueba con una
@@ -189,13 +190,13 @@ Cerrar sesión vacía la sesión entera: al volver a entrar se piden otra vez Tr
 
 | | Datos de prueba | Datos reales |
 | --- | --- | --- |
-| Origen | `django_app/datos_demo/` (apartado 5.1) | `django_app/datos_locales/`: copia de los contenedores `respaldo` y `obsidian` (apartado 5.2) |
+| Origen | `django_app/datos_demo/` (apartado 5.1) | `django_app/datos_locales/`: copia de los contenedores `respaldo` y `obsidian` (apartado 5.3) |
 | Franja superior | «DATOS DE PRUEBA · NO SON DEL ESTUDIO» | Ninguna |
 | Pestañas de resultados | Abiertas | Bloqueadas hasta el 01/02/2027 |
 | Informes completos de los analistas | Sí (sintéticos) | No en enero (en sombra; decisión de Javier del 28/12) |
 | Descargas (PNG, SVG, CSV) | Llevan la marca y el sufijo `_DATOS_DE_PRUEBA` | Sin marca |
 | Línea de frescura (barra superior) | «Datos de prueba · generados el …» | «Ventana de la mañana del 26/01, sincronizado a las 09:14» |
-| «Actualizar datos» | No hay (no hay nada que sincronizar) | Sincroniza con Azure (apartado 5.2) |
+| «Actualizar datos» | No hay (no hay nada que sincronizar) | Sincroniza con Azure (apartado 5.3) |
 
 Las pestañas **Recomendaciones, Cartera real, Validación y Auditoría** son parciales: en enero se ve lo que no está en
 sombra (por ejemplo, el sello, la parada y el inventario en Validación) y el resto se abre el 01/02/2027.
@@ -230,7 +231,37 @@ preparar la memoria de demostración, sin enseñar nada del estudio real.
   dice cuándo, con qué semilla y qué pasos fallaron, y `_demo/registros/` guarda la salida de cada script. Ninguna
   de las dos carpetas se sube a git: con la misma semilla salen los mismos datos.
 
-### 5.2 Los datos reales: sincronización e historial (`django_app/datos_locales/`)
+### 5.2 Las pestañas de enero (fase 5)
+
+Las siete pestañas que se pueden ver durante el estudio, en los dos modos. Las cifras salen de los lectores de
+`tfg_engine` (que llaman a `tfg.comun`, `api_key/coste.py` y a los scripts de la VM): la aplicación no calcula nada.
+
+| Pestaña | Qué enseña |
+| --- | --- |
+| **Inicio** | Barra de estado (noche del análisis, próxima ventana de la VM, parada de la LoD2 y sesión de Trade Republic que tiene la VM), cuatro tarjetas (recomendaciones de anoche, gasto de la API frente a 35 $, gasto de Azure frente a 12 € y cadena de la LoD3), las 10 fichas con el cambio frente a la noche anterior y la cuadrícula de las últimas 7 ventanas |
+| **Recomendaciones** | Noche y valor en una fila de filtros; la tabla de la noche (rating, cambio, entrada, stop, objetivo y divisa); la ficha del PM y el plan del trader; el mapa de ratings valor × noche y la escalera del valor; la nota de tesis de Obsidian (solo lectura, sin HTML); el PDF para descargar; y el **informe completo de los agentes**: con los datos de prueba se ve entero; con los reales, candado hasta el 01/02/2027 |
+| **Mi diario** | Anotar una decisión o la señal de Investing en **dos pasos**: «Revisar» comprueba la fila con las reglas de `maquina_virtual/portatil/diario.py` sobre una copia temporal y la enseña; «Confirmar» la añade al final (nunca cambia una fila). «Subir a la VM» copia los dos archivos al contenedor `diario` con tu `az login`, y la tabla de estado dice si cada archivo está pendiente, subido, aceptado o rechazado por la VM (y por qué). **Con los datos de prueba los formularios están desactivados** y no se escribe ni se sube nada |
+| **Cartera real** | Posiciones de la última lectura (o la elegida) valoradas al último cierre de Yahoo en euros (`bo/libro_carteras/precios/`), pesos con el efectivo y las excepciones de la conciliación. El riesgo de la cartera real, desde el 01/02/2027 |
+| **Operación y costes** | Por mes: gasto diario de la rutina y de las pruebas frente a sus topes, acumulado del mes con su proyección frente a 35 $, coste medio por análisis frente al de corte de la regla del §7 (≈ 0,165 $), Azure frente a 12 €, las cuadrículas de las rutinas de noche, mañana y día 1 con la hora de cada paso, la sesión de Trade Republic que vio la VM cada día, tus conexiones desde la aplicación, la última copia a Blob y los avisos al móvil. Con los datos reales en enero, el gasto sale de los resúmenes diarios de la VM (los registros de llamadas están en sombra) |
+| **Validación** (parte de enero) | Parada de la LoD2, comprobaciones de que lo que corre es lo validado, seguimiento visible, inventario de los 30 modelos e historial de la parada. Los resultados de la validación, desde el 01/02/2027 |
+| **Auditoría** (parte de enero) | La cadena de huellas de la LoD3, con cada eslabón comprobado con la misma función que usa la VM |
+
+- **El diario del portátil** está en la carpeta `diario` junto al repositorio (la misma que usa
+  `python -m maquina_virtual.portatil.diario`). Si lo tienes en otro sitio, pon su ruta en la variable `TFG_DIARIO`
+  antes de arrancar. La aplicación solo lo abre con los datos reales.
+- **Conexiones con Trade Republic:** cada entrada correcta en la aplicación (y el alta y el cambio del teléfono y el
+  PIN) se anota en la base de datos local con la hora y hasta cuándo vale la sesión guardada para la VM. Nunca el
+  teléfono ni la sesión.
+- **Gráficos:** pasa el ratón para ver cada valor, «Ver tabla» enseña los datos y la barra de cada gráfico descarga
+  PNG o SVG; las tablas se filtran, se ordenan y se descargan en CSV (con el nombre original de cada columna, aunque
+  la pantalla enseñe una cabecera en español).
+- **Fechas de las ventanas:** las cuadrículas y la línea de frescura enseñan el día en que corrió cada ventana. En los
+  archivos de la VM, la rutina de la mañana lleva la fecha de los agentes de la noche anterior (`rutina.sh`), así que
+  `rutina_manana_2026-12-28.json` es la mañana del 29/12.
+- **Informes de los agentes:** las tablas de markdown se ven como tablas y los ratings del Research Manager, el Trader
+  y el PM con su nombre y su color; todo el texto se escapa (nunca se interpreta HTML que venga en los archivos).
+
+### 5.3 Los datos reales: sincronización e historial (`django_app/datos_locales/`)
 
 - **Cuándo:** al elegir «Datos reales» (salvo con `--sin-sincronizar`) y cada vez que pulsas **«Actualizar datos»**.
   Corre en segundo plano: la línea de frescura dice «Sincronizando con Azure…» y la página se recarga sola al acabar.
@@ -324,7 +355,12 @@ cuenta, la consola y que los nombres de los secretos son los de `tr_lectura.py`.
 prueba se genera con su marca y sin salir de su carpeta, el generador nunca mira la copia real, los agentes, el humano
 e Investing no aciertan más que el azar, los lectores de cada oficina leen el estudio de prueba, con la copia real lo
 que está en sombra no se abre en enero, el reloj fijado, y la sincronización con un Blob falso (solo baja lo visible,
-solo lo que cambia, de solo lectura, con versiones, manifiesto, «Ver así» y errores explicados). Después de cualquier cambio, pasa
+solo lo que cambia, de solo lectura, con versiones, manifiesto, «Ver así» y errores explicados). Y las pestañas
+de enero (fase 5): las siete tienen contenido con los datos de prueba, con los reales en enero no hay errores de
+sombra y el informe completo y las partes de febrero salen con candado, el gasto cuadra con `api_key/coste.py`, el
+diario solo añade filas al final (y nunca con los datos de prueba), el PDF se descarga, el modo de prueba no abre
+ningún archivo de `datos_locales` ni del diario del portátil, la cadena de la LoD3 detecta un eslabón cambiado y
+cada conexión con Trade Republic se anota. Después de cualquier cambio, pasa
 también las tres pruebas del repositorio que pide `CLAUDE.md`.
 
 ## 10. Recursos de terceros, servidos sin Internet
@@ -365,6 +401,7 @@ Lo que está en sombra no llega al portátil antes de esa fecha.
 | `conciliacion` | cartera-real | `bo/conciliacion/` | informe de excepciones C0–C6, sin rentabilidades | `tfg/lod1_back_office/conciliacion_back_office.py` | cada mañana de martes a sábado | siempre |
 | `registro_tesis` | recomendaciones | `bo/registro_tesis/` | CSV y JSONL (fichas, ledger y auditoría) | `tfg/lod1_back_office/registro_tesis.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
 | `libro_carteras` | rendimiento, riesgo | `bo/libro_carteras/resultados/` | CSV (catalogo.csv, diario_*.csv) | `tfg/lod1_back_office/libro_carteras.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
+| `precios` | cartera-real | `bo/libro_carteras/precios/<fecha>/<ticker>.csv` | CSV (Date, Close) | `tfg/lod1_back_office/libro_carteras.py` (`tfg.comun.precios`) | cada mañana de martes a sábado | siempre (decisión de Javier del 29/12: solo para valorar la cartera real, sin gráficos de precios) |
 | `consenso_yahoo` | fuentes | `bo/consenso_yahoo/` | CSV | `tfg/lod1_back_office/consenso_yahoo.py` | cada mañana de enero; evaluación en febrero | desde el 01/02/2027 |
 | `estr` | rendimiento | `bo/estr/estr.csv` | CSV (fecha, tipo en %) | `tfg/lod1_back_office/estr_bce.py` | cada mañana de martes a sábado | desde el 01/02/2027 |
 | `riesgo_cartera_real` | cartera-real, limites | `mo/alerta_cartera_real/` | JSON y CSV (registro.csv) | `tfg/lod2_middle_office/alerta_cartera_real.py` | cada mañana de martes a sábado | desde el 01/02/2027 |

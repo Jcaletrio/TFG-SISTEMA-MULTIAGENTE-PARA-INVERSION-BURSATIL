@@ -24,6 +24,9 @@ urlpatterns = [
     # programa principal (sección 6)
     path("", views.inicio, name="inicio"),
     path("cuenta/", views.cuenta, name="cuenta"),
+    path("pestana/recomendaciones/pdf/<str:fecha>/", views.pdf_recomendaciones, name="pdf_recomendaciones"),
+    path("pestana/diario/anotar/", views.diario_anotar, name="diario_anotar"),
+    path("pestana/diario/subir/", views.diario_subir, name="diario_subir"),
     path("pestana/<slug:slug>/", views.pestana, name="pestana"),
     path("componentes/", views.componentes, name="componentes"),
 ]

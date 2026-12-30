@@ -480,7 +480,21 @@ def cartera_real(ctx: Contexto) -> None:
         trl.sellar(carpeta, raiz, meta["momento_utc"])
         anterior = momento
     _hacer_escribibles(raiz)
+    _cache_precios(ctx, mananas("2027-01-02", FECHA_DEMO)[-1])
     ctx.progreso(f"  cartera real: {len(list(raiz.glob('20*Z')))} instantáneas y {len(eventos)} operaciones")
+
+
+def _cache_precios(ctx: Contexto, dia: str, sesiones: int = 90) -> None:
+    """La copia de cierres que deja el libro en la VM cada mañana (bo/libro_carteras/precios/<día>/<ticker>.csv,
+    con las columnas de tfg.comun.precios: Date y Close), para el valor de mercado de la cartera real. Solo la última
+    mañana y las últimas sesiones: es lo único que lee la aplicación."""
+    carpeta = ctx.raiz / "bo/libro_carteras/precios" / dia
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for t in [*ctx.valores, *DIVISAS]:
+        s = ctx.precios[t]["Close"]
+        s = s[s.index <= pd.Timestamp(dia)].tail(sesiones).rename("Close")
+        s.index.name = "Date"
+        s.to_frame().to_csv(carpeta / f"{t}.csv")
 
 
 def _hacer_escribibles(carpeta: Path) -> None:
@@ -677,6 +691,11 @@ def gobierno(ctx: Contexto) -> None:
     pd.DataFrame(hist).to_csv(ctx.ruta("lod2/gobierno/parada/historial.csv"), index=False)
     ctx.json("intercambio/parada/lod2/estado.json",
              {"momento_utc": _utc(FECHA_DEMO, "08:05"), "parar": False, "motivos": [], "avisos": []})
+    # El inventario de los 30 modelos lo escribe el script real, el mismo que la VM el 31/12 (no lee datos del estudio);
+    # si fallara, queda una ficha mínima con el mismo esquema para que la pestaña no se rompa.
+    if script(ctx, "inventario de modelos", "tfg.lod2_validacion.gobierno.inventario_modelos", "--carpeta",
+              "lod2/gobierno", "fichas", reloj=_utc("2026-12-31", "08:00")):
+        return
     ctx.json("lod2/gobierno/inventario/inventario.json",
              {"fecha": "2026-12-31", "configuracion": {}, "huella_configuracion": "0" * 64,
               "problemas_configuracion": [], "avisos_configuracion": [], "tradingagents": AJUSTES["version"],
@@ -707,7 +726,7 @@ def operacion(ctx: Contexto) -> None:
         for u in noche:
             seg = int(rng.integers(1200, 2400)) if u == "tfg-fo-agentes" else int(rng.integers(1, 40))
             codigo = 3 if (u == "tfg-fo-agentes" and dia == FALLO[0]) else 0
-            pasos.append({"unidad": u, "codigo": codigo, "resultado": "bien", "segundos": seg})
+            pasos.append({"unidad": u, "codigo": codigo, "resultado": "fallo" if codigo else "bien", "segundos": seg})
         if dia > FIN:
             pasos = [p for p in pasos if p["unidad"] not in ("tfg-fo-agentes", "tfg-fo-referencias",
                                                               "tfg-fo-memoria", "tfg-fo-riesgo", "tfg-tg-pdf")]
@@ -716,10 +735,12 @@ def operacion(ctx: Contexto) -> None:
         if dia == FALLO[0]:
             avisos[f"rutina:noche:{dia}:tfg-fo-agentes"] = _utc(dia, "23:20")
     for dia in mananas("2027-01-02", FECHA_DEMO):
-        pasos = [{"unidad": u.format(f=dia), "codigo": 0, "resultado": "bien", "segundos": int(rng.integers(2, 90))}
+        # Como rutina.sh: la «fecha» de la mañana es la de los agentes de la noche anterior (date -d yesterday)
+        fecha = (pd.Timestamp(dia) - pd.Timedelta(days=1)).date().isoformat()
+        pasos = [{"unidad": u.format(f=fecha), "codigo": 0, "resultado": "bien", "segundos": int(rng.integers(2, 90))}
                  for u in manana]
-        ctx.json(f"intercambio/estado/vm/rutina_manana_{dia}.json",
-                 {"ventana": "manana", "fecha": dia, "inicio_utc": _utc(dia, "07:31"), "pasos": pasos})
+        ctx.json(f"intercambio/estado/vm/rutina_manana_{fecha}.json",
+                 {"ventana": "manana", "fecha": fecha, "inicio_utc": _utc(dia, "07:31"), "pasos": pasos})
     # Gasto de la API con api_key.coste, apuntando las raíces de llamadas a las del estudio de prueba
     fijada = ct.leer_config()
     fijada = {**fijada, "TFG_RAICES_LLAMADAS": str(ctx.raiz / "fo/.tradingagents/llamadas"),

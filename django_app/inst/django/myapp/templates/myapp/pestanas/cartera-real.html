@@ -1,0 +1,90 @@
+{% extends "myapp/base.html" %}{% load ui_tags static %}
+{% block contenido %}
+  {% include "myapp/componentes/mensajes.html" %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if not pos %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay ninguna lectura de tu cartera" texto="La VM lee tu cartera de Trade Republic (solo lectura) cada mañana de martes a sábado y cada noche de lunes a viernes." %}
+  {% else %}
+    <form class="filtros" method="get" action="/pestana/cartera-real/">
+      <label class="filtros__campo"><span>Lectura</span>
+        <select class="campo__entrada campo__entrada--peque" name="instante" data-enviar-al-cambiar>{% for i, etiqueta in instantes %}<option value="{{ i }}"{% if i == instante %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+      </label>
+      <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+    </form>
+
+    <section class="seccion">
+      <div class="rejilla">
+        <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Valor de la cartera" valor=pos.total|num_es unidad=" €" pie=pie_precio %}</div>
+        <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Efectivo" valor=pos.efectivo|num_es unidad=" €" pie=pie_efectivo %}</div>
+        <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Posiciones" valor=pos.filas|length pie="Valores del universo y otros" %}</div>
+        <div class="col-3">{% if excepciones %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Roturas de la conciliación (C0–C6)" valor=n_roturas pie=pie_conciliacion %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Excepciones de la conciliación" valor="—" pie="Aún no hay conciliación" %}{% endif %}</div>
+      </div>
+    </section>
+
+    <section class="seccion">
+      <h2 class="seccion__titulo">Posiciones <span class="seccion__nota">títulos y precio medio de Trade Republic; valor al último cierre de Yahoo en euros</span></h2>
+      <div class="rejilla">
+        <div class="col-8 col--apilar tarjeta" data-tabla data-archivo="cartera_real">
+          {% include "myapp/componentes/tabla_barra.html" %}
+          <div class="tabla__caja">
+            <table class="tabla tabla--compacta">
+              <thead><tr><th data-orden="texto">Valor</th><th data-orden="texto">Nombre</th><th class="num" data-orden="numero">Títulos</th><th class="num" data-orden="numero">Precio medio</th><th class="num" data-orden="numero">Último cierre</th><th class="num" data-orden="numero">Valor</th><th class="num" data-orden="numero">Peso</th></tr></thead>
+              <tbody>
+                {% for f in pos.filas %}
+                  <tr><td class="mono">{{ f.valor }}</td><td>{{ f.nombre }}</td>
+                    <td class="num mono" data-valor="{{ f.titulos }}">{{ f.titulos|num_es:4 }}</td>
+                    <td class="num mono" data-valor="{{ f.precio_medio_eur|default_if_none:'' }}">{{ f.precio_medio_eur|euros }}</td>
+                    <td class="num mono" data-valor="{{ f.cierre_eur|default_if_none:'' }}">{{ f.cierre_eur|euros }}</td>
+                    <td class="num mono" data-valor="{{ f.valor_eur|default_if_none:'' }}">{{ f.valor_eur|euros }}</td>
+                    <td class="num mono" data-valor="{{ f.peso|default_if_none:'' }}">{{ f.peso|pct }}</td></tr>
+                {% endfor %}
+                {% if pos.efectivo is not None %}<tr><td class="mono">EFECTIVO</td><td>Efectivo</td><td></td><td></td><td></td><td class="num mono" data-valor="{{ pos.efectivo }}">{{ pos.efectivo|euros }}</td><td class="num mono" data-valor="{{ pos.peso_efectivo|default_if_none:'' }}">{{ pos.peso_efectivo|pct }}</td></tr>{% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-4 col--apilar">
+          {% if graficos.pesos %}
+            {% include "myapp/componentes/tarjeta_grafico.html" with id="g-pesos" datos_id="g-pesos-datos" figura=graficos.pesos titulo="Peso de cada posición" subtitulo="Sobre el valor total, efectivo incluido" fuente="bo/tr_lectura/ y bo/libro_carteras/precios/" archivo="pesos_cartera_real" %}
+          {% else %}
+            {% include "myapp/componentes/estado_vacio.html" with titulo="Sin pesos" texto="Falta la copia de precios de esa mañana: se ven los títulos y el precio medio." %}
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="seccion">
+      <h2 class="seccion__titulo">Excepciones de la conciliación <span class="seccion__nota">lo que no cuadra entre Trade Republic, tu diario y las ejecuciones</span></h2>
+      {% if excepciones %}
+        {% if excepciones.roturas %}
+          <div class="tarjeta" data-tabla data-archivo="roturas_conciliacion">
+            <h3 class="tarjeta__titulo">Controles que no se cumplen</h3>
+            {% include "myapp/componentes/tabla_barra.html" %}
+            <div class="tabla__caja"><table class="tabla"><thead><tr>{% for c in columnas_roturas %}<th data-orden="texto" data-valor="{{ c }}">{{ c|etiqueta_columna }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for f in excepciones.roturas %}<tr>{% for c in columnas_roturas %}<td>{{ f|get:c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+          </div>
+        {% else %}
+          <div class="alerta alerta--bien" role="status">✓ Todos los controles de la conciliación (C0 a C6) se cumplen.</div>
+        {% endif %}
+        {% if excepciones.cruce %}
+          <div class="tarjeta" data-tabla data-archivo="cruce_diario_ejecuciones">
+            <h3 class="tarjeta__titulo">Decisiones sin operación y operaciones sin decisión</h3>
+            {% include "myapp/componentes/tabla_barra.html" %}
+            <div class="tabla__caja"><table class="tabla"><thead><tr>{% for c in columnas_cruce %}<th data-orden="texto" data-valor="{{ c }}">{{ c|etiqueta_columna }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for f in excepciones.cruce %}<tr>{% for c in columnas_cruce %}<td>{{ f|get:c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+          </div>
+        {% endif %}
+        {% if excepciones.resumen %}<div class="tarjeta"><h3 class="tarjeta__titulo">Resumen del informe</h3><ul class="md__lista">{% for l in excepciones.resumen %}<li>{{ l }}</li>{% endfor %}</ul></div>{% endif %}
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay conciliación" texto="El Back Office concilia cada mañana tu cartera con tu diario." %}
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% include "myapp/componentes/parte_febrero.html" with titulo="Riesgo de la cartera real" texto_fase6="VaR, ES y alertas de tu cartera real con los datos de prueba." %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

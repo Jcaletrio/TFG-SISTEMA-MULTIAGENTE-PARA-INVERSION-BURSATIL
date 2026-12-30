@@ -1,0 +1,14 @@
+{% load ui_tags %}{# tabla (dict con columnas y filas), archivo, vacio_titulo, vacio_texto #}
+{% if tabla and tabla.filas %}
+  <div class="tarjeta" data-tabla data-archivo="{{ archivo }}">
+    {% include "myapp/componentes/tabla_barra.html" %}
+    <div class="tabla__caja">
+      <table class="tabla">
+        <thead><tr>{% for c in tabla.columnas %}<th data-orden="texto" data-valor="{{ c }}">{{ c|etiqueta_columna }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for f in tabla.filas %}<tr>{% for x in f %}<td>{{ x }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  {% include "myapp/componentes/estado_vacio.html" with titulo=vacio_titulo texto=vacio_texto %}
+{% endif %}

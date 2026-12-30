@@ -2,14 +2,42 @@
 Front Office: las recomendaciones de cada noche (rating, tesis y plan del trader), el estado de los agentes, la última
 decisión de seguir o parar y, en sombra con los datos reales hasta el 01/02/2027, el registro de tesis, los informes
 completos de los analistas y las llamadas a la API. Recibe la raíz del modo (rutas.raiz) y lee con datos/lector.py.
+
+Una sola forma: lo que lleva el PDF de cada noche se reúne con n8n_telegram.pdf_diario.reunir y sus campos con
+pdf_diario.campos_pm; los niveles del trader (entrada, stop) y el objetivo del PM, con tfg.comun.registro.campo_precio;
+los ratings de los informes completos, con tfg.comun.registro.leer_ejecuciones.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from tfg.comun.universo import VALORES
+from n8n_telegram import pdf_diario
+from tfg.comun import registro
+from tfg.comun.escala import CINCO, TRES
+from tfg.comun.universo import NOMBRES, VALORES, moneda_de
 from tfg_engine.datos import lector as L
+
+ESCALA = tuple(pdf_diario.ORDEN)                 # Buy … Sell (de más alcista a más bajista)
+FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+CAMPO_OBJETIVO = r"(?:price target|precio objetivo|objetivo)"
+
+# Secciones del full_states_log de TradingAgents, en el orden en que trabaja el grafo
+SECCIONES = (
+    ("Analista de mercado", "market_report"),
+    ("Analista de sentimiento", "sentiment_report"),
+    ("Analista de noticias", "news_report"),
+    ("Analista fundamental", "fundamentals_report"),
+    ("Investigador alcista", ("investment_debate_state", "bull_history")),
+    ("Investigador bajista", ("investment_debate_state", "bear_history")),
+    ("Research Manager", "investment_plan"),
+    ("Trader", "trader_investment_plan"),
+    ("Riesgo agresivo", ("risk_debate_state", "aggressive_history")),
+    ("Riesgo conservador", ("risk_debate_state", "conservative_history")),
+    ("Riesgo neutral", ("risk_debate_state", "neutral_history")),
+    ("Portfolio Manager", "final_trade_decision"),
+)
 
 
 def _orden(valor: str) -> int:
@@ -24,10 +52,102 @@ def fechas(raiz: Path) -> list[str]:
 def recomendaciones(raiz: Path, fecha: str | None = None) -> list[dict]:
     """Las recomendaciones de una noche (la última si no se dice), en el orden del universo."""
     fecha = fecha or (fechas(raiz) or [None])[-1]
-    if fecha is None:
+    if fecha is None or not FECHA.match(fecha):
         return []
     filas = [L.json_de(p) for p in L.archivos(raiz, "recomendaciones", f"{fecha}/*.json")]
     return sorted((f for f in filas if isinstance(f, dict)), key=lambda f: _orden(f.get("valor", "")))
+
+
+def dia(raiz: Path, fecha: str | None = None) -> dict | None:
+    """Lo que lleva el PDF de esa noche (pdf_diario.reunir): recomendaciones con sus campos, estado de los agentes,
+    parada de la LoD2, sesión de Trade Republic y cabeza de la LoD3. Las recomendaciones, en el orden del universo."""
+    fecha = fecha or (fechas(raiz) or [None])[-1]
+    if fecha is None or not FECHA.match(fecha):
+        return None
+    for clave in ("recomendaciones", "agentes_estado", "parada_lod2", "parada_fo", "tr_sesion", "cabeza"):
+        L.comprobar(raiz, clave)                 # todas son visibles siempre; así lo dice el inventario
+    datos = pdf_diario.reunir(fecha, Path(raiz) / "intercambio", L.ruta(raiz, "cabeza"))
+    datos["recomendaciones"].sort(key=lambda r: _orden(r["valor"]))
+    return datos
+
+
+def historial(raiz: Path) -> dict[str, dict[str, str]]:
+    """El rating de cada valor en cada noche: {fecha: {valor: rating}}."""
+    out: dict[str, dict[str, str]] = {}
+    for p in L.archivos(raiz, "recomendaciones"):
+        r = L.json_de(p)
+        if isinstance(r, dict) and r.get("fecha") and r.get("valor"):
+            out.setdefault(r["fecha"], {})[r["valor"]] = r.get("rating")
+    return dict(sorted(out.items()))
+
+
+def cambio(hoy: str | None, antes: str | None) -> dict:
+    """Cambio de rating frente a la noche anterior: sube (más alcista), baja, igual o nuevo."""
+    if hoy not in ESCALA:
+        return {"tipo": "sin", "simbolo": "", "texto": ""}
+    if antes not in ESCALA:
+        return {"tipo": "nuevo", "simbolo": "•", "texto": "nuevo"}
+    d = ESCALA.index(antes) - ESCALA.index(hoy)
+    if d > 0:
+        return {"tipo": "sube", "simbolo": "↑", "texto": f"sube desde {antes}"}
+    if d < 0:
+        return {"tipo": "baja", "simbolo": "↓", "texto": f"baja desde {antes}"}
+    return {"tipo": "igual", "simbolo": "=", "texto": "igual que la noche anterior"}
+
+
+def anterior(raiz: Path, fecha: str) -> str | None:
+    lista = [f for f in fechas(raiz) if f < fecha]
+    return lista[-1] if lista else None
+
+
+def niveles(rec: dict) -> dict:
+    """Entrada y stop del plan del trader y objetivo del PM (tfg.comun.registro.campo_precio), con la divisa."""
+    entrada, t_e = registro.campo_precio(rec.get("plan_trader", ""), registro.CAMPO_ENTRADA)
+    stop, t_s = registro.campo_precio(rec.get("plan_trader", ""), registro.CAMPO_STOP)
+    objetivo, t_o = registro.campo_precio(rec.get("decision_pm", ""), CAMPO_OBJETIVO)
+    return {"entrada": entrada, "entrada_tipo": t_e, "stop": stop, "stop_tipo": t_s, "objetivo": objetivo,
+            "objetivo_tipo": t_o, "divisa": moneda_de(rec.get("valor", ""))}
+
+
+# El trader de TradingAgents cierra su plan con «FINAL TRANSACTION PROPOSAL: **HOLD**», que campos_pm pega al último
+# campo; aquí solo se quita para enseñarlo (la acción ya va en su propio campo).
+_PROPUESTA_FINAL = re.compile(r"\s*FINAL TRANSACTION PROPOSAL:.*$", re.IGNORECASE | re.DOTALL)
+
+
+def _sin_propuesta_final(valor):
+    return _PROPUESTA_FINAL.sub("", valor).strip() if isinstance(valor, str) else valor
+
+
+def ficha(rec: dict) -> dict:
+    """Los campos de la decisión del PM (pdf_diario.campos_pm) y los del plan del trader, como en el PDF."""
+    pm = pdf_diario.campos_pm(rec.get("decision_pm", ""))
+    trader = {k: _sin_propuesta_final(v) for k, v in pdf_diario.campos_pm(rec.get("plan_trader", "")).items()}
+
+    def lista(x):
+        return x if isinstance(x, list) else ([x] if x else [])
+
+    return {
+        "resumen": pm.get("Executive Summary", ""), "tesis": pm.get("Investment Thesis", ""),
+        "pilares": lista(pm.get("Thesis Pillars")), "invalidaria": lista(pm.get("Invalidation Conditions")),
+        "catalizadores": lista(pm.get("Catalysts")), "horizonte": pm.get("Time Horizon", ""),
+        "conviccion": pm.get("Conviction", ""), "objetivo": pm.get("Price Target", ""),
+        "accion_trader": trader.get("Action", ""), "razon_trader": trader.get("Reasoning", ""),
+        "tamano": trader.get("Position Sizing", ""), "entrada": trader.get("Entry Price", ""),
+        "stop": trader.get("Stop Loss", ""),
+    }
+
+
+def nota_tesis(raiz: Path, valor: str) -> str | None:
+    """La nota de tesis de Obsidian del valor (la que ve el humano), en solo lectura."""
+    if valor not in NOMBRES:
+        return None
+    return L.texto_de(L.base(raiz, "obsidian") / "Tesis" / f"Tesis - {NOMBRES[valor]}.md")
+
+
+def nota_memoria(raiz: Path, valor: str) -> str | None:
+    if valor not in NOMBRES:
+        return None
+    return L.texto_de(L.base(raiz, "obsidian") / "Memoria agentes" / f"{valor}.md")
 
 
 def estado_agentes(raiz: Path, fecha: str | None = None) -> dict | None:
@@ -50,8 +170,38 @@ def fichas(raiz: Path):
 
 def informe(raiz: Path, valor: str, fecha: str) -> dict | None:
     """El full_states_log de TradingAgents de un valor y una noche (en sombra con los datos reales)."""
+    if valor not in NOMBRES or not FECHA.match(fecha or ""):
+        return None
     return L.json_de(L.base(raiz, "informes_analistas") / valor / "TradingAgentsStrategy_logs" /
                      f"full_states_log_{fecha}.json")
+
+
+# leer_ejecuciones da los ratings en código (tfg.comun.escala): se enseñan con su nombre
+_DE_CINCO = {codigo: nombre.capitalize() for nombre, codigo in CINCO.items()}
+_DE_TRES = {codigo: nombre.capitalize() for nombre, codigo in TRES.items()}
+
+
+def informe_completo(raiz: Path, valor: str, fecha: str) -> dict | None:
+    """El informe completo de un valor y una noche, por secciones y con los ratings que lee
+    tfg.comun.registro.leer_ejecuciones (Research Manager, Trader y PM). En sombra con los datos reales."""
+    estado = informe(raiz, valor, fecha)
+    if not isinstance(estado, dict):
+        return None
+    secciones = []
+    for titulo, clave in SECCIONES:
+        texto = estado.get(clave) if isinstance(clave, str) else (estado.get(clave[0]) or {}).get(clave[1])
+        if texto:
+            secciones.append({"titulo": titulo, "texto": str(texto)})
+    ratings = {}
+    carpeta = L.base(raiz, "informes_analistas") / valor
+    for e in registro.leer_ejecuciones(carpeta):
+        if e.get("fecha") == fecha:
+            ratings = {"research_manager": _DE_CINCO.get(e.get("research_manager")),
+                       "trader": _DE_TRES.get(e.get("trader")),
+                       "portfolio_manager": _DE_CINCO.get(e.get("portfolio_manager"))}
+    ajustes = estado.get("run_settings") or {}
+    return {"valor": valor, "fecha": fecha, "secciones": secciones, "ratings": ratings,
+            "modelos": {"profundo": ajustes.get("deep_think_llm"), "rapido": ajustes.get("quick_think_llm")}}
 
 
 def llamadas(raiz: Path, fecha: str) -> list[dict]:

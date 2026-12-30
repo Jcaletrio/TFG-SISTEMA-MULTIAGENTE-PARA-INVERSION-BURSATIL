@@ -10,6 +10,11 @@ solo queda el teléfono enmascarado y los nombres de los secretos.
   IntentoAcceso        cada intento de entrar, recuperar, dar de alta o cambiar la contraseña: fecha, usuario escrito y
                        resultado. Nunca la contraseña ni ningún código.
   Sincronizacion       el historial de sincronizaciones con Blob (lo usa la fase 4).
+  ConexionTR           cada conexión correcta con Trade Republic desde la aplicación (al entrar, en el alta o al cambiar
+                       el teléfono y el PIN): cuándo y hasta cuándo vale la sesión que se guardó para la VM. Ni el
+                       teléfono ni la sesión: solo las horas (Operación y costes).
+  SubidaDiario         cada «Subir a la VM» de Mi diario: cuándo y la huella SHA-256 de cada archivo subido, para saber
+                       si la versión del portátil ya está subida y pendiente de que la VM la traiga.
 """
 
 from django.conf import settings
@@ -72,3 +77,24 @@ class Sincronizacion(models.Model):
 
     class Meta:
         ordering = ["-inicio"]
+
+
+class ConexionTR(models.Model):
+    ENTRADA, ALTA, CAMBIO = "entrada", "alta", "cambio"
+    TIPOS = [(ENTRADA, "Al entrar"), (ALTA, "En el alta"), (CAMBIO, "Al cambiar el teléfono y el PIN")]
+
+    fecha = models.DateTimeField(default=timezone.now)
+    hasta = models.DateTimeField(null=True, blank=True)
+    tipo = models.CharField(max_length=10, choices=TIPOS, default=ENTRADA)
+    simulado = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-fecha"]
+
+
+class SubidaDiario(models.Model):
+    fecha = models.DateTimeField(default=timezone.now)
+    huellas = models.JSONField(default=dict)         # {"diario_decisiones.csv": sha256, "investing.csv": sha256}
+
+    class Meta:
+        ordering = ["-fecha"]

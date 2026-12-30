@@ -30,7 +30,9 @@ class PestanasEnSombra(TestCase):
         with reloj(2027, 1, 15):
             for slug in PARCIALES:
                 r = self.client.get(f"/pestana/{slug}/" if slug != "inicio" else "/")
-                self.assertContains(r, "El resto de la pestaña", msg_prefix=slug)
+                self.assertTrue(r.context["parte_bloqueada"], slug)
+                self.assertContains(r, "Se verá el 01/02/2027", msg_prefix=slug)
+                self.assertContains(r, "bloqueado__icono", msg_prefix=slug)
 
     def test_el_panel_lateral_lleva_candado_en_enero(self):
         dentro(self.client, modo="real")

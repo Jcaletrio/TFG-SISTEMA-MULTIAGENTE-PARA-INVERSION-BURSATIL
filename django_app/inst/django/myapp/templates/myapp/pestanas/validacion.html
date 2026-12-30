@@ -1,0 +1,74 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block contenido %}
+  {% include "myapp/componentes/mensajes.html" %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  <section class="seccion">
+    <div class="rejilla">
+      <div class="col-4 tarjeta">
+        <h3 class="tarjeta__titulo">Parada de la LoD2</h3>
+        <p>{% if not parada %}{% include "myapp/componentes/chip_estado.html" with tono="aviso" texto="Sin datos" %}{% elif parado %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="Sistema parado" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="Sin parada" %}{% endif %}</p>
+        {% if parada.motivos %}<ul class="md__lista">{% for m in parada.motivos %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+        {% if parada.avisos %}<p class="tarjeta__nota">Avisos: {{ parada.avisos|join:"; " }}</p>{% endif %}
+        <p class="tarjeta__nota">La LoD2 comprueba cada mañana si hay que parar el sistema; aquí solo se ve si paró y por qué, sin cifras.</p>
+      </div>
+      <div class="col-8 tarjeta">
+        <h3 class="tarjeta__titulo">¿Lo que corre es lo validado?</h3>
+        {% if comprobaciones %}
+          <div class="tabla__caja tabla__caja--baja"><table class="tabla">
+            <thead><tr><th>Día</th><th>Resultado</th><th class="num">Ejecuciones</th><th>Fichas del</th><th>Diferencias</th></tr></thead>
+            <tbody>{% for c in comprobaciones %}<tr>
+              <td class="mono">{{ c.fecha|fecha_es }}</td>
+              <td>{% if c.coincide %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="Coincide" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="Diferencias" %}{% endif %}</td>
+              <td class="num mono">{{ c.ejecuciones }}</td><td class="mono">{{ c.fichas_del|fecha_es }}</td>
+              <td class="sin-corte-no">{% for x in c.configuracion %}<div>configuración: {{ x }}</div>{% endfor %}{% for x in c.huellas %}<div>código: {{ x }}</div>{% endfor %}{% for x in c.registro %}<div>registro: {{ x }}</div>{% endfor %}{% for x in c.sin_registro %}<div class="texto-2">{{ x }}</div>{% endfor %}{% if c.coincide and not c.sin_registro %}<span class="texto-2">ninguna</span>{% endif %}</td>
+            </tr>{% endfor %}</tbody>
+          </table></div>
+        {% else %}
+          {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay comprobaciones" texto="La LoD2 compara cada mañana la configuración, el código y los registros con las fichas del 31/12." %}
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if seguimiento %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Seguimiento de la mañana del {{ seguimiento.fecha|fecha_es }} <span class="seccion__nota">los indicadores que se pueden ver en enero</span></h2>
+      <div class="tarjeta"><div class="tabla__caja"><table class="tabla">
+        <thead><tr><th>Indicador</th><th>Valor</th><th>Estado</th></tr></thead>
+        <tbody>{% for i in seguimiento.indicadores %}<tr><td>{{ i.indicador }}</td><td class="mono">{{ i.valor|decimal_es }}</td><td>{% if i.semaforo == "verde" %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="verde" %}{% elif i.semaforo == "ambar" or i.semaforo == "ámbar" %}{% include "myapp/componentes/chip_estado.html" with tono="aviso" texto="ámbar" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto=i.semaforo %}{% endif %}</td></tr>{% endfor %}</tbody>
+      </table></div></div>
+    </section>
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Inventario de modelos <span class="seccion__nota">{{ modelos|length }} modelos · fichas del {{ inventario.fecha|fecha_es }}</span></h2>
+    {% if modelos %}
+      <div class="tarjeta" data-tabla data-archivo="inventario_modelos">
+        {% include "myapp/componentes/tabla_barra.html" %}
+        <div class="tabla__caja">
+          <table class="tabla">
+            <thead><tr><th data-orden="texto">Id</th><th data-orden="texto">Modelo</th><th data-orden="texto">Tipo</th><th data-orden="texto">Oficina y línea</th><th data-orden="texto">Materialidad</th><th data-orden="texto">Propietario</th><th data-orden="texto">Dictamen propio</th></tr></thead>
+            <tbody>{% for m in modelos %}<tr><td class="mono">{{ m.id }}</td><td title="{{ m.uso_previsto }}">{{ m.nombre }}{% if m.componente_de %} <span class="texto-2">(de {{ m.componente_de }})</span>{% endif %}</td><td>{{ m.tipo }}</td><td>{{ m.oficina_linea }}</td><td>{{ m.materialidad }}</td><td>{{ m.propietario }}</td><td>{{ m.evaluable|yesno:"sí,no" }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin inventario" texto="La LoD2 escribe el inventario y las fichas el 31/12." %}
+    {% endif %}
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Historial de la parada <span class="seccion__nota">una fila por mañana</span></h2>
+    {% if paradas %}
+      <div class="tarjeta"><div class="tabla__caja tabla__caja--baja"><table class="tabla">
+        <thead><tr><th>Día</th><th>Resultado</th><th>Motivos</th><th>Avisos</th></tr></thead>
+        <tbody>{% for p in paradas %}<tr><td class="mono">{{ p.fecha|fecha_es }}</td><td>{% if p.parar == "True" %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="parada" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="sigue" %}{% endif %}</td><td>{{ p.motivos|default:"—" }}</td><td class="texto-2">{{ p.avisos|default:"" }}</td></tr>{% endfor %}</tbody>
+      </table></div></div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin historial" texto="" %}
+    {% endif %}
+  </section>
+
+  {% include "myapp/componentes/parte_febrero.html" with titulo="Resultados de la validación" texto_fase6="Dictamen, robustez, sensibilidad, auditoría de cifras y control de anticipación con los datos de prueba." %}
+{% endblock %}

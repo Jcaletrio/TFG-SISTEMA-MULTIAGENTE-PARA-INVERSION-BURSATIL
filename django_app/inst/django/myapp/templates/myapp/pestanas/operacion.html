@@ -1,0 +1,94 @@
+{% extends "myapp/base.html" %}{% load ui_tags static %}
+{% block contenido %}
+  {% include "myapp/componentes/mensajes.html" %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  <form class="filtros" method="get" action="/pestana/operacion/">
+    <label class="filtros__campo"><span>Mes</span>
+      <select class="campo__entrada campo__entrada--peque" name="mes" data-enviar-al-cambiar>{% for m in meses %}<option value="{{ m }}"{% if m == mes %} selected{% endif %}>{{ m|slice:"5:7" }}/{{ m|slice:":4" }}</option>{% empty %}<option value="{{ mes }}">{{ mes|slice:"5:7" }}/{{ mes|slice:":4" }}</option>{% endfor %}</select>
+    </label>
+    <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+    {% if gasto.origen == "resumenes" %}<span class="filtros__nota">Gasto de la API: de los resúmenes diarios de la VM (los registros de llamadas llevan los informes completos y están en sombra hasta el {{ fin_sombra|date:"d/m/Y" }}).</span>{% endif %}
+  </form>
+
+  <section class="seccion">
+    <div class="rejilla">
+      <div class="col-3">{% if gasto and gasto.dias %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor=gastado|num_es unidad=" $" progreso=barra_mes.progreso progreso_pct=barra_mes.pct tono_progreso=barra_mes.tono pie=pie_mes %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor="—" pie="Sin gasto anotado ese mes" %}{% endif %}</div>
+      <div class="col-3">{% if coste_medio %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Coste medio por análisis" valor=coste_medio|num_es:3 unidad=" $" progreso=barra_corte.progreso progreso_pct=barra_corte.pct tono_progreso=barra_corte.tono pie=pie_corte %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Coste medio por análisis" valor="—" pie=pie_corte %}{% endif %}</div>
+      <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Análisis del mes" valor=gasto.ejecuciones|default:0 pie="Una ejecución de los agentes por valor y noche" %}</div>
+      <div class="col-3">{% if azure.gasto_mes is not None %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor=azure.gasto_mes|num_es unidad=" €" progreso=barra_azure.progreso progreso_pct=barra_azure.pct tono_progreso=barra_azure.tono pie="Presupuesto: 12 €" %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor="—" pie="La VM aún no lo ha leído" %}{% endif %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Gasto de la API <span class="seccion__nota">en dólares, con los precios y los topes de la configuración fijada (api_key/coste.py)</span></h2>
+    {% if graficos.rutina %}
+      <div class="rejilla">
+        <div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-rutina" datos_id="g-rutina-datos" figura=graficos.rutina titulo="Gasto diario de la rutina" subtitulo="Los agentes de cada noche, frente al tope diario" fuente=fuente_gasto archivo="gasto_rutina_"|add:mes %}</div>
+        <div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-acumulado" datos_id="g-acumulado-datos" figura=graficos.acumulado titulo="Gasto acumulado del mes" subtitulo="Con la proyección a fin de mes y el tope del mes" fuente=fuente_gasto archivo="gasto_acumulado_"|add:mes %}</div>
+        {% if graficos.pruebas %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-pruebas" datos_id="g-pruebas-datos" figura=graficos.pruebas titulo="Gasto diario de las pruebas" subtitulo="Repetibilidad y perturbaciones, frente a su tope diario" fuente=fuente_gasto archivo="gasto_pruebas_"|add:mes %}</div>{% endif %}
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin gasto ese mes" texto="El resumen del gasto lo deja la VM cada noche al terminar la rutina." %}
+    {% endif %}
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Rutinas de la noche <span class="seccion__nota">lunes a viernes, de 22:30 a 23:30 · hora de inicio de cada paso</span></h2>
+    <div class="tarjeta">{% include "myapp/componentes/cuadricula.html" with cuadricula=noche con_hora=True vacio="No hubo rutinas de noche ese mes" %}</div>
+  </section>
+  <section class="seccion">
+    <h2 class="seccion__titulo">Rutinas de la mañana <span class="seccion__nota">martes a sábado, de 07:30 a 08:30</span></h2>
+    <div class="tarjeta">{% include "myapp/componentes/cuadricula.html" with cuadricula=manana con_hora=True vacio="No hubo rutinas de mañana ese mes" %}</div>
+  </section>
+  {% if mensual.columnas %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Rutina del día 1 <span class="seccion__nota">de 09:00 a 13:30</span></h2>
+      <div class="tarjeta">{% include "myapp/componentes/cuadricula.html" with cuadricula=mensual con_hora=True %}</div>
+    </section>
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Sesión de Trade Republic</h2>
+    <div class="rejilla">
+      <div class="col-6 tarjeta">
+        <h3 class="tarjeta__titulo">Lo que vio la VM cada día</h3>
+        {% if sesiones %}
+          <div class="tabla__caja tabla__caja--baja"><table class="tabla"><thead><tr><th>Día</th><th>Lectura</th><th>Estado</th><th>Válida hasta</th></tr></thead>
+            <tbody>{% for s in sesiones %}<tr><td class="mono">{{ s.dia|fecha_es }}</td><td class="mono">{{ s.momento|date:"H:i" }}</td><td>{% include "myapp/componentes/chip_estado.html" with tono=s.chip.tono texto=s.chip.texto %}</td><td class="mono">{{ s.hasta|date:"d/m H:i"|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
+          {% if not es_prueba %}<p class="tarjeta__nota">Un día por cada sincronización en la que cambió el archivo de la VM.</p>{% endif %}
+        {% else %}
+          {% include "myapp/componentes/estado_vacio.html" with titulo="Sin lecturas" texto="La VM comprueba la sesión al empezar cada ventana." %}
+        {% endif %}
+      </div>
+      <div class="col-6 tarjeta">
+        <h3 class="tarjeta__titulo">Tus conexiones desde la aplicación</h3>
+        {% if es_prueba %}
+          <p class="tarjeta__nota">Con los datos de prueba no se enseñan: son de tu cuenta real.</p>
+        {% elif conexiones %}
+          <div class="tabla__caja tabla__caja--baja"><table class="tabla"><thead><tr><th>Cuándo</th><th>Cómo</th><th>Válida hasta</th></tr></thead>
+            <tbody>{% for c in conexiones %}<tr><td class="mono">{{ c.fecha|date:"d/m/Y H:i" }}</td><td>{{ c.get_tipo_display }}</td><td class="mono">{{ c.hasta|date:"d/m H:i"|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
+          <p class="tarjeta__nota">Cada entrada en la aplicación renueva la sesión de la VM en Key Vault.</p>
+        {% else %}
+          {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay conexiones anotadas" texto="Se anotan desde la fase 5, cada vez que entras." %}
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Copia de seguridad y avisos</h2>
+    <div class="rejilla">
+      <div class="col-6 tarjeta"><h3 class="tarjeta__titulo">Última copia a Azure Blob</h3>
+        {% if respaldo %}<dl class="lista-datos">{% for k, v in respaldo.items %}<dt>{{ k }}</dt><dd class="mono">{{ v }}</dd>{% endfor %}</dl>
+        {% else %}<p class="tarjeta__nota">Sin datos de la copia.</p>{% endif %}</div>
+      <div class="col-6 tarjeta"><h3 class="tarjeta__titulo">Avisos enviados al móvil</h3>
+        {% if avisos_lista %}<ul class="md__lista">{% for a in avisos_lista %}<li>{{ a }}</li>{% endfor %}</ul>
+        {% else %}<p class="tarjeta__nota">Ningún aviso enviado.</p>{% endif %}</div>
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

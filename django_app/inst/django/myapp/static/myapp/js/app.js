@@ -218,6 +218,27 @@
     consultar();
   }
 
+  // ── Filtros de las pestañas: al cambiar un desplegable se envía su formulario (sin botón) ──────────────────
+  document.querySelectorAll("[data-enviar-al-cambiar]").forEach(function (s) {
+    s.addEventListener("change", function () { if (s.form) s.form.submit(); });
+  });
+
+  // ── Mi diario: con «aprueba», la decisión es la del PM; el motivo es obligatorio si no apruebas ───────────────
+  var formDecision = document.querySelector("[data-form-decision]");
+  if (formDecision) {
+    var pmDe = JSON.parse(document.getElementById("pm-de-hoy").textContent || "{}");
+    var campoValor = formDecision.querySelector("[name=valor]");
+    var campoPm = formDecision.querySelector("[name=pm]");
+    var campoDecision = formDecision.querySelector("[name=decision]");
+    var campoAccion = formDecision.querySelector("[name=accion]");
+    var alinear = function () { if (campoAccion.value === "aprueba" && campoPm.value) campoDecision.value = campoPm.value; };
+    var ponerPm = function () { if (pmDe[campoValor.value]) campoPm.value = pmDe[campoValor.value]; alinear(); };
+    campoValor.addEventListener("change", ponerPm);
+    campoPm.addEventListener("change", alinear);
+    campoAccion.addEventListener("change", alinear);
+    ponerPm();
+  }
+
   // ── Sincronización de los datos reales: mientras dura, la línea de frescura pregunta cada 2 s y al acabar recarga ──
   var frescura = document.querySelector("[data-frescura][data-sincronizando]");
   if (frescura) {

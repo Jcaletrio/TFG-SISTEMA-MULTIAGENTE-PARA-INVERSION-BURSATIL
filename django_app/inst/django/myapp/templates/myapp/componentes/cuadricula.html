@@ -1,0 +1,16 @@
+{% load ui_tags %}{# cuadricula (op_estado.cuadricula), con_hora (pone la hora de cada paso bajo el símbolo), vacio #}
+{% if cuadricula.columnas %}
+  <div class="tabla__caja cuadricula">
+    <table class="tabla tabla--cuadricula">
+      <thead><tr><th>Paso</th>{% for c in cuadricula.columnas %}<th class="cuadricula__col" title="Ventana de la {{ c.nombre }} del {{ c.dia }}{% if c.inicio %}, desde las {{ c.inicio }}{% endif %}">{{ c.nombre }}<span class="cuadricula__dia mono">{{ c.dia }}</span></th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for f in cuadricula.filas %}
+          <tr><td class="cuadricula__paso">{{ f.nombre }}</td>{% for p in f.celdas %}<td class="cuadricula__celda">{% if p %}<span class="punto punto--{{ p.tono }}" title="{{ p.nombre }} · {{ p.palabra }}{% if p.hora %} · {{ p.hora }}{% endif %} · {{ p.segundos }} s" aria-label="{{ p.palabra }}">{% if p.tono == "bien" %}✓{% elif p.tono == "aviso" %}!{% elif p.tono == "grave" %}▲{% elif p.tono == "omitido" %}–{% else %}✕{% endif %}</span>{% if con_hora and p.hora %}<span class="cuadricula__hora mono">{{ p.hora }}</span>{% endif %}{% else %}<span class="cuadricula__no" aria-label="no es de esta ventana">·</span>{% endif %}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="leyenda"><span class="punto punto--bien">✓</span> bien <span class="punto punto--aviso">!</span> parada <span class="punto punto--omitido">–</span> omitido <span class="punto punto--grave">▲</span> sin tiempo <span class="punto punto--critico">✕</span> falló · pasa el ratón por encima para ver la hora y la duración</p>
+{% else %}
+  {% include "myapp/componentes/estado_vacio.html" with titulo=vacio|default:"Todavía no hay rutinas" texto="La VM deja un resumen de cada ventana en intercambio/estado/vm/." %}
+{% endif %}

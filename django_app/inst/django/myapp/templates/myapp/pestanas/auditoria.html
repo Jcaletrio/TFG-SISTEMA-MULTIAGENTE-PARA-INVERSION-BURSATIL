@@ -1,0 +1,30 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block contenido %}
+  {% include "myapp/componentes/mensajes.html" %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Cadena de huellas de la LoD3 <span class="seccion__nota">cada eslabón encadena el anterior con la huella de lo que se guardó esa ventana</span></h2>
+    {% if eslabones %}
+      {% if todos_bien %}
+        <div class="alerta alerta--bien" role="status">✓ Los {{ eslabones|length }} eslabones enlazan con el anterior y son la huella de sus datos{% if cabeza %} · cabeza publicada: <span class="mono">{{ cabeza|truncatechars:40 }}</span>{% endif %}</div>
+      {% else %}
+        <div class="alerta alerta--critico" role="alert">✕ {{ rotos|length }} eslabón(es) no verifican: la cadena está rota a partir del n.º {{ rotos.0.n }}.</div>
+      {% endif %}
+      <div class="tarjeta" data-tabla data-archivo="cadena_lod3">
+        {% include "myapp/componentes/tabla_barra.html" %}
+        <div class="tabla__caja">
+          <table class="tabla">
+            <thead><tr><th class="num" data-orden="numero">N.º</th><th data-orden="texto">Momento (hora de Madrid)</th><th class="num" data-orden="numero">Archivos</th><th data-orden="texto">Eslabón</th><th data-orden="texto">Comprobación</th></tr></thead>
+            <tbody>{% for e in eslabones %}<tr><td class="num mono">{{ e.n }}</td><td class="mono" data-valor="{{ e.momento_utc }}" title="{{ e.momento_utc }} (UTC)">{{ e.momento_local|date:"d/m/Y H:i"|default:e.momento_utc }}</td><td class="num mono">{{ e.archivos }}</td><td class="mono" title="{{ e.eslabon }}">{{ e.corto }}…</td><td>{% if e.verifica %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="verifica" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto=e.motivo %}{% endif %}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        <p class="tarjeta__nota tarjeta__nota--pie">Los manifiestos de cada eslabón no se copian al portátil: su huella la comprueba la VM (auditoria_lod3.py verificar).</p>
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay eslabones" texto="La LoD3 añade un eslabón al final de cada ventana." %}
+    {% endif %}
+  </section>
+
+  {% include "myapp/componentes/parte_febrero.html" with titulo="Informe de auditoría" texto_fase6="El informe de la LoD3 con los datos de prueba." %}
+{% endblock %}

@@ -1,13 +1,29 @@
-"""Operación: las rutinas de cada ventana de la VM (qué pasos fueron bien, pararon o fallaron), el diario que bajó la VM,
-la copia de seguridad, los avisos de Telegram y el PDF de cada noche. Todo visible siempre."""
+"""
+Operación: las rutinas de cada ventana de la VM (qué pasos fueron bien, pararon o fallaron), el diario que bajó la VM,
+la copia de seguridad, los avisos de Telegram, el PDF de cada noche y la sesión de Trade Republic de cada día. Todo
+visible siempre.
+
+La cuadrícula ventana × paso usa los nombres legibles de n8n_telegram/avisos.py (NOMBRES_PASO). La hora de cada paso
+sale del estado que escribe maquina_virtual/bin/rutina.sh: la hora de inicio de la ventana más lo que duraron los pasos
+anteriores; la segunda comprobación de la sesión de la mañana empieza, como pronto, a las 07:55 (rutina.sh espera hasta
+esa hora para dar tiempo a renovarla).
+"""
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from n8n_telegram.avisos import NOMBRES_PASO
 from tfg_engine.datos import lector as L
 
+ZONA = ZoneInfo("Europe/Madrid")
 NOMBRE_VENTANA = {"noche": "noche", "manana": "mañana", "mensual": "mensual"}
+TONO = {"bien": "bien", "parada": "aviso", "omitido": "omitido", "sin_tiempo": "grave", "fallo": "critico"}
+PALABRA = {"bien": "bien", "parada": "parada", "omitido": "omitido", "sin_tiempo": "sin tiempo", "fallo": "falló"}
+ESPERA_MANANA = (7, 55)
 
 
 def rutinas(raiz: Path) -> list[dict]:
@@ -36,3 +52,149 @@ def avisos(raiz: Path) -> dict | None:
 def pdfs(raiz: Path) -> dict[str, Path]:
     """PDF de cada noche: fecha → ruta."""
     return {f: L.ruta(raiz, "pdf_diario", fecha=f) for f in L.valores_de(raiz, "pdf_diario", "fecha")}
+
+
+def pdf(raiz: Path, fecha: str) -> Path | None:
+    """El PDF de una noche, si existe (la fecha ya validada por quien llama)."""
+    p = L.ruta(raiz, "pdf_diario", fecha=fecha)
+    return p if p.is_file() else None
+
+
+# Pasos de rutina.sh que avisos.py no nombra (avisos.py está sellado): sus nombres legibles, solo para la aplicación.
+NOMBRES_EXTRA = {
+    "tfg-tg-sesion": "aviso de la sesión de Trade Republic",
+    "tfg-tg-avisos": "avisos al móvil",
+}
+
+
+def nombre_paso(unidad: str, vez: int = 1) -> str:
+    base = unidad.split("@")[0]
+    nombre = NOMBRES_PASO.get(base) or NOMBRES_EXTRA.get(base, base)
+    return nombre + (" (otra vez, tras esperar a las 07:55)" if vez > 1 else "")
+
+
+def _pasos(r: dict) -> list[dict]:
+    """Los pasos de una rutina con su hora de inicio (Madrid) y su clave (la unidad sin la instancia de la fecha)."""
+    try:
+        t = datetime.fromisoformat(str(r.get("inicio_utc")).replace("Z", "+00:00")).astimezone(ZONA)
+    except ValueError:
+        t = None
+    vistos: dict[str, int] = {}
+    out = []
+    for p in r.get("pasos", []):
+        unidad = str(p.get("unidad", "?"))
+        base = unidad.split("@")[0] if unidad.startswith("tfg-bo-consenso@") else unidad
+        vistos[base] = vistos.get(base, 0) + 1
+        vez = vistos[base]
+        if t is not None and vez > 1 and base == "tfg-bo-tr-estado" and r.get("ventana") == "manana":
+            espera = t.replace(hour=ESPERA_MANANA[0], minute=ESPERA_MANANA[1], second=0)
+            t = max(t, espera)
+        resultado = str(p.get("resultado", ""))
+        out.append({"clave": base if vez == 1 else f"{base}#{vez}", "unidad": unidad, "nombre": nombre_paso(base, vez),
+                    "resultado": resultado, "palabra": PALABRA.get(resultado, resultado),
+                    "tono": TONO.get(resultado, "critico"), "codigo": p.get("codigo"),
+                    "segundos": int(p.get("segundos") or 0), "hora": t.strftime("%H:%M") if t else ""})
+        if t is not None:
+            t = t + timedelta(seconds=int(p.get("segundos") or 0))
+    return out
+
+
+def dia_de_la_ventana(r: dict) -> str:
+    """El día (AAAA-MM-DD, Madrid) en que corrió la ventana. La «fecha» de rutina.sh es la de los agentes: en la mañana,
+    la de la noche anterior; para enseñar cuándo corrió se usa la hora de inicio."""
+    try:
+        return datetime.fromisoformat(str(r["inicio_utc"]).replace("Z", "+00:00")).astimezone(ZONA).strftime("%Y-%m-%d")
+    except (KeyError, ValueError):
+        return str(r.get("fecha", ""))
+
+
+def cuadricula(raiz: Path, ventanas: list[dict]) -> dict:
+    """Cuadrícula paso × ventana: una columna por rutina (en el orden dado) y una fila por paso, en el orden en que
+    corren; None donde ese paso no es de esa ventana."""
+    columnas, filas, orden = [], {}, []
+    for r in ventanas:
+        pasos = _pasos(r)
+        inicio = pasos[0]["hora"] if pasos else ""
+        fecha, corrio = str(r.get("fecha", "")), dia_de_la_ventana(r)
+        columnas.append({"ventana": r.get("ventana"), "nombre": NOMBRE_VENTANA.get(r.get("ventana"), r.get("ventana")),
+                         "fecha": fecha, "dia": f"{corrio[8:10]}/{corrio[5:7]}" if len(corrio) == 10 else corrio,
+                         "inicio": inicio, "fallos": sum(p["tono"] in ("critico", "grave") for p in pasos)})
+        for p in pasos:
+            if p["clave"] not in filas:
+                filas[p["clave"]] = {"clave": p["clave"], "nombre": p["nombre"], "celdas": {}}
+                orden.append(p["clave"])
+            filas[p["clave"]]["celdas"][len(columnas) - 1] = p
+    return {"columnas": columnas,
+            "filas": [{**filas[k], "celdas": [filas[k]["celdas"].get(i) for i in range(len(columnas))]}
+                      for k in orden]}
+
+
+def ultimas(raiz: Path, n: int = 7) -> dict:
+    return cuadricula(raiz, rutinas(raiz)[-n:])
+
+
+def del_mes(raiz: Path, mes: str, ventana: str) -> dict:
+    """La cuadrícula de un mes (AAAA-MM) y un tipo de ventana (noche, manana o mensual)."""
+    return cuadricula(raiz, [r for r in rutinas(raiz) if str(r.get("fecha", "")).startswith(mes)
+                             and r.get("ventana") == ventana])
+
+
+def meses(raiz: Path) -> list[str]:
+    return sorted({str(r.get("fecha", ""))[:7] for r in rutinas(raiz) if r.get("fecha")})
+
+
+def sesiones_tr(versiones: list[bytes]) -> list[dict]:
+    """La sesión de Trade Republic que vio la VM cada día (de las versiones de tr_sesion.json que han pasado por las
+    sincronizaciones): una fila por día con la última lectura de ese día."""
+    por_dia: dict[str, dict] = {}
+    for datos in versiones:
+        try:
+            s = json.loads(datos.decode("utf-8"))
+            momento = datetime.fromisoformat(s["momento_utc"].replace("Z", "+00:00")).astimezone(ZONA)
+        except (ValueError, KeyError, UnicodeDecodeError, AttributeError):
+            continue
+        hasta = s.get("utilizable_hasta_utc")
+        try:
+            hasta_l = datetime.fromisoformat(hasta.replace("Z", "+00:00")).astimezone(ZONA) if hasta else None
+        except ValueError:
+            hasta_l = None
+        dia = momento.strftime("%Y-%m-%d")
+        if dia not in por_dia or por_dia[dia]["momento"] < momento:
+            por_dia[dia] = {"dia": dia, "momento": momento, "estado": s.get("estado", ""), "hasta": hasta_l,
+                            "minutos": s.get("minutos_restantes")}
+    return [por_dia[d] for d in sorted(por_dia)]
+
+
+def proxima_ventana(momento: datetime) -> dict:
+    """La próxima ventana de la VM desde `momento` (el horario de CLAUDE.md y del temporizador tfg-rutina): noche de
+    22:30 a 23:30 de lunes a viernes, mañana de 07:30 a 08:30 de martes a sábado y el día 1 de 09:00 a 13:30. Si una
+    ventana está en marcha, esa. Devuelve el nombre, el inicio, el fin y si está en marcha."""
+    local = momento.astimezone(ZONA)
+    candidatas = []
+    for k in range(0, 9):
+        dia = (local + timedelta(days=k)).date()
+        def hora(h, m):
+            return datetime(dia.year, dia.month, dia.day, h, m, tzinfo=ZONA)
+        if dia.day == 1:
+            candidatas.append(("día 1", hora(9, 0), hora(13, 30)))
+        if dia.weekday() in (1, 2, 3, 4, 5):                      # martes a sábado
+            candidatas.append(("mañana", hora(7, 30), hora(8, 30)))
+        if dia.weekday() in (0, 1, 2, 3, 4):                      # lunes a viernes
+            candidatas.append(("noche", hora(22, 30), hora(23, 30)))
+    for nombre, inicio, fin in sorted(candidatas, key=lambda c: c[1]):
+        if fin > local:
+            return {"nombre": nombre, "inicio": inicio, "fin": fin, "en_marcha": inicio <= local}
+    return {"nombre": "", "inicio": None, "fin": None, "en_marcha": False}
+
+
+def falta(momento: datetime, hasta: datetime | None) -> str:
+    """«dentro de 3 h 12 min» (o «en marcha»)."""
+    if hasta is None:
+        return ""
+    segundos = int((hasta - momento).total_seconds())
+    if segundos <= 0:
+        return "en marcha"
+    h, m = divmod(segundos // 60, 60)
+    if h >= 24:
+        return f"dentro de {h // 24} d {h % 24} h"
+    return f"dentro de {h} h {m:02d} min" if h else f"dentro de {m} min"

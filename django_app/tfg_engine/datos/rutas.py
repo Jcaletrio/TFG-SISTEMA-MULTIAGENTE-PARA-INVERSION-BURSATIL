@@ -17,6 +17,7 @@ Reglas que salen de aquí:
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,9 @@ DATOS_DEMO = APP / "datos_demo"
 DATOS_LOCALES = APP / "datos_locales"
 RESPALDO_LOCAL = DATOS_LOCALES / "respaldo"         # espejo del contenedor «respaldo» (mismas rutas que /srv/tfg)
 OBSIDIAN_LOCAL = DATOS_LOCALES / "obsidian"         # espejo del contenedor «obsidian» (notas que ya ve el humano)
+# El diario del portátil (el que escribe Javier y sube al contenedor «diario»): la carpeta «diario» junto al
+# repositorio, la misma que usa por defecto maquina_virtual/portatil/diario.py. TFG_DIARIO, si está puesta, manda.
+DIARIO_LOCAL = Path(os.environ["TFG_DIARIO"]) if os.environ.get("TFG_DIARIO") else APP.parent.parent / "diario"
 
 SIEMPRE = "siempre"
 SOMBRA = "sombra"                                   # visible desde el fin de la sombra (01/02/2027, H4)
@@ -88,6 +92,12 @@ SALIDAS: tuple[Salida, ...] = (
     Salida("libro_carteras", ("rendimiento", "riesgo"), "bo/libro_carteras/resultados/",
            "CSV (catalogo.csv, diario_*.csv)", "tfg/lod1_back_office/libro_carteras.py",
            "cada mañana de martes a sábado", SOMBRA),
+    # Copia de los cierres de Yahoo que baja el libro cada mañana (tfg.comun.precios: Date, Close; divisas EUR…=X).
+    # Visible siempre (decisión de Javier del 29/12/2026): solo da el último cierre de lo que ya tiene en Trade
+    # Republic, para su valor de mercado; la aplicación no dibuja precios ni los cruza con ratings en enero.
+    Salida("precios", ("cartera-real",), "bo/libro_carteras/precios/<fecha>/<ticker>.csv",
+           "CSV (Date, Close)", "tfg/lod1_back_office/libro_carteras.py (tfg.comun.precios)",
+           "cada mañana de martes a sábado", SIEMPRE),
     Salida("consenso_yahoo", ("fuentes",), "bo/consenso_yahoo/",
            "CSV", "tfg/lod1_back_office/consenso_yahoo.py", "cada mañana de enero; evaluación en febrero", SOMBRA),
     Salida("estr", ("rendimiento",), "bo/estr/estr.csv",

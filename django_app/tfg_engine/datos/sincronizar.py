@@ -453,3 +453,32 @@ def restaurar(manifiesto: Path, destino: Path, respaldo: Path | None = None, obs
         _solo_lectura(salida)
         hechos += 1
     return hechos
+
+
+def versiones_de(nombre: str, respaldo: Path | None = None, locales: Path | None = None) -> list[bytes]:
+    """Las versiones distintas de un archivo del contenedor «respaldo» (ruta relativa a /srv/tfg) que han pasado por
+    las sincronizaciones, de la más antigua a la más reciente. Sirve para lo que la VM reescribe cada día (el resumen
+    del gasto de la API, la sesión de Trade Republic): cada sincronización guarda la que había ese día. Solo las que
+    siguen en datos_locales/versiones/ o en la copia actual; las que no se bajaron (días sin sincronizar) no están."""
+    respaldo = respaldo or rutas.RESPALDO_LOCAL
+    locales = locales or rutas.DATOS_LOCALES
+    clave, actual = f"{RESPALDO}/{nombre}", ruta_local(respaldo, nombre)
+    sha_actual = _huellas(actual)[1] if actual is not None and actual.is_file() else ""
+    vistos: list[str] = []
+    for man in sorted((locales / MANIFIESTOS).glob("*.json")):
+        try:
+            sha = json.loads(man.read_text(encoding="utf-8")).get("archivos", {}).get(clave)
+        except (OSError, ValueError):
+            continue
+        if sha and sha not in vistos:
+            vistos.append(sha)
+    if sha_actual and sha_actual not in vistos:
+        vistos.append(sha_actual)
+    out = []
+    for sha in vistos:
+        origen = actual if sha == sha_actual else locales / VERSIONES / sha[:2] / sha
+        try:
+            out.append(origen.read_bytes())
+        except OSError:
+            continue
+    return out

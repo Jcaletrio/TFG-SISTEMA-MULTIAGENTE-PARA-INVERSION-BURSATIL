@@ -36,3 +36,27 @@ def seguimiento_sombra(raiz: Path, fecha: str | None = None) -> dict | None:
     if fecha:
         return L.json_de(L.base(raiz, "seguimiento_sombra") / f"{fecha}.json")
     return L.json_de(L.ultimo(raiz, "seguimiento_sombra", "*.json"))
+
+
+def ultimas_comprobaciones(raiz: Path, n: int = 10) -> list[dict]:
+    """Las últimas comprobaciones de que lo que corre es lo validado (fecha, si coincide y qué cambió)."""
+    out = []
+    for p in L.archivos(raiz, "comprobaciones", "*.json")[-n:]:
+        c = L.json_de(p)
+        if isinstance(c, dict):
+            out.append(c)
+    return out
+
+
+def paradas(raiz: Path) -> list[dict]:
+    """El historial de la parada (una fila por mañana), del más reciente al más antiguo."""
+    tabla = historial_paradas(raiz)
+    if tabla is None:
+        return []
+    return list(reversed(tabla.fillna("").astype(str).to_dict("records")))
+
+
+def modelos(raiz: Path) -> list[dict]:
+    """El inventario de los modelos (uso, materialidad, propietario…), en el orden de sus identificadores."""
+    inv = inventario(raiz) or {}
+    return sorted((m for m in inv.get("modelos", []) if isinstance(m, dict)), key=lambda m: str(m.get("id", "")))

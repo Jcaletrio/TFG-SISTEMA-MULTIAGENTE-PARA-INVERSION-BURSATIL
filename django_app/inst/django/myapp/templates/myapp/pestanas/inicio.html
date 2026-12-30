@@ -1,0 +1,63 @@
+{% extends "myapp/base.html" %}{% load ui_tags %}
+{% block contenido %}
+  {% include "myapp/componentes/mensajes.html" %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  <section class="seccion">
+    <div class="tarjeta estado-hoy" role="status">
+      <div class="estado-hoy__item">
+        <span class="estado-hoy__etiqueta">Análisis</span>
+        <span class="estado-hoy__valor">{% if dia %}Noche del {{ dia.fecha|fecha_es }}{% else %}Sin recomendaciones todavía{% endif %}</span>
+      </div>
+      <div class="estado-hoy__item">
+        <span class="estado-hoy__etiqueta">Próxima ventana de la VM</span>
+        <span class="estado-hoy__valor">{% if ventana.inicio %}{{ ventana.nombre|capfirst }} · {{ ventana.inicio|date:"d/m H:i" }} <span class="estado-hoy__nota">{% if ventana.en_marcha %}en marcha hasta las {{ ventana.fin|date:"H:i" }}{% else %}{{ falta }}{% endif %}</span>{% else %}—{% endif %}</span>
+      </div>
+      <div class="estado-hoy__item">
+        <span class="estado-hoy__etiqueta">Parada de la LoD2</span>
+        <span class="estado-hoy__valor">{% if not parada %}{% include "myapp/componentes/chip_estado.html" with tono="aviso" texto="Sin datos" %}{% elif parado %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="Sistema parado" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="Sin parada" %}{% endif %}</span>
+      </div>
+      <div class="estado-hoy__item">
+        <span class="estado-hoy__etiqueta">Sesión de Trade Republic (VM)</span>
+        <span class="estado-hoy__valor">{% include "myapp/componentes/chip_estado.html" with tono=chip_sesion_vm.tono texto=chip_sesion_vm.texto %}{% if sesion_vm_hasta %} <span class="estado-hoy__nota">hasta el {{ sesion_vm_hasta|date:"d/m H:i" }}</span>{% endif %}</span>
+      </div>
+    </div>
+    {% if parado %}
+      <div class="alerta alerta--critico" role="alert">La LoD2 ha parado el sistema: {{ motivos_parada|join:"; "|default:"sin motivo escrito" }}.</div>
+    {% elif avisos_parada %}
+      <div class="alerta alerta--aviso" role="status">Avisos de la LoD2: {{ avisos_parada|join:"; " }}.</div>
+    {% endif %}
+  </section>
+
+  <section class="seccion">
+    <div class="rejilla">
+      <div class="col-3">{% if dia %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones de anoche" valor=con_decision unidad=" de 10" pie=pie_recs variacion=variacion_recs tono_variacion="critico" %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones de anoche" valor="—" pie="Aún no hay ninguna noche" %}{% endif %}</div>
+      <div class="col-3">{% if gasto %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor=gastado|num_es unidad=" $" progreso=barra_api.progreso progreso_pct=barra_api.pct tono_progreso=barra_api.tono pie=pie_api %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor="—" pie="Sin gasto anotado todavía" %}{% endif %}</div>
+      <div class="col-3">{% if azure.gasto_mes is not None %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor=azure.gasto_mes|num_es unidad=" €" progreso=barra_azure.progreso progreso_pct=barra_azure.pct tono_progreso=barra_azure.tono pie="Presupuesto: 12 €" %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor="—" pie="La VM aún no lo ha leído" %}{% endif %}</div>
+      <div class="col-3">{% if ultimo_eslabon %}{% with pie="Cabeza "|add:ultimo_eslabon.corto|add:"…" %}{% if eslabones_bien %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor=ultimo_eslabon.n unidad=" eslabones" variacion="✓ verificada" tono_variacion="bien" pie=pie %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor=ultimo_eslabon.n unidad=" eslabones" variacion="✕ hay eslabones que no verifican" tono_variacion="critico" pie=pie %}{% endif %}{% endwith %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor="—" pie="Aún no hay eslabones" %}{% endif %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Recomendaciones de anoche <span class="seccion__nota">rating del Portfolio Manager y cambio frente a la noche anterior</span></h2>
+    {% if fichas %}
+      <div class="fichas-valor">
+        {% for f in fichas %}
+          <a class="tarjeta ficha-valor" href="/pestana/recomendaciones/?fecha={{ dia.fecha }}&amp;valor={{ f.valor|urlencode }}">
+            <span class="ficha-valor__cabecera"><b class="mono">{{ f.valor }}</b><span class="ficha-valor__nombre">{{ f.nombre }}</span></span>
+            {% if f.rating %}{% include "myapp/componentes/ficha_rating.html" with nombre=f.rating %}{% else %}<span class="ficha-valor__sin">Sin decisión</span>{% endif %}
+            <span class="ficha-valor__cambio ficha-valor__cambio--{{ f.cambio.tipo }}">{% if f.cambio.simbolo %}<span aria-hidden="true">{{ f.cambio.simbolo }}</span> {% endif %}{{ f.cambio.texto }}</span>
+            {% if f.conviccion %}<span class="ficha-valor__nota">Convicción: {{ f.conviccion }}</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay recomendaciones" texto="Llegan cada noche de lunes a viernes, hacia las 23:00." %}
+    {% endif %}
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Últimas 7 ventanas de la VM <span class="seccion__nota">cada paso de la rutina y cómo acabó</span></h2>
+    <div class="tarjeta">{% include "myapp/componentes/cuadricula.html" with cuadricula=cuadricula %}</div>
+  </section>
+{% endblock %}

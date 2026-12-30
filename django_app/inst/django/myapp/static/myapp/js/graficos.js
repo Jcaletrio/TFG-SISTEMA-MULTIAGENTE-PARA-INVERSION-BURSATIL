@@ -82,6 +82,8 @@
     var origen = document.getElementById(div.dataset.grafico);
     if (!origen) return;
     var figura = JSON.parse(origen.textContent);
+    // Si la figura fija su alto (mapas y barras con una fila por valor), el lienzo crece con ella y no se sale
+    if (figura.layout && figura.layout.height) div.style.height = figura.layout.height + "px";
     Plotly.newPlot(div, figura.data, figura.layout, {
       displaylogo: false,
       responsive: true,

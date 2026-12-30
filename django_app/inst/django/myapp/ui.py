@@ -175,7 +175,7 @@ def _ventana(raiz_real: Path) -> str:
         return ""
     if not r or not r.get("fecha"):
         return ""
-    dia = datetime.fromisoformat(r["fecha"])
+    dia = datetime.fromisoformat(estado.dia_de_la_ventana(r))          # el día en que corrió, no el de los agentes
     return f"Ventana de la {estado.NOMBRE_VENTANA.get(r.get('ventana'), r.get('ventana'))} del {dia:%d/%m}"
 
 
@@ -313,3 +313,80 @@ def moneda(valor, simbolo: str = "€", decimales: int = 2) -> str:
 def porcentaje(valor, decimales: int = 1) -> str:
     texto = num_es(None if valor is None else float(valor) * 100, decimales)
     return texto if texto == "—" else f"{texto}\u202f%"
+
+
+# ── texto de Obsidian y de los informes, sin HTML ajeno ─────────────────────────────────────────────────────────
+def markdown_seguro(texto: str | None) -> str:
+    """Un markdown mínimo y seguro para las notas de Obsidian y los informes de los agentes: todo el texto se escapa
+    (nunca se interpreta HTML que venga en los archivos) y solo se reconocen títulos (#), listas (- o *), negritas
+    (**…**), citas (>), tablas de markdown (como tabla HTML; si no cuadran, como texto monoespaciado) y párrafos. Los
+    enlaces de Obsidian [[…]] quedan como texto."""
+    import html
+    import re
+
+    if not texto:
+        return ""
+    def linea(s: str) -> str:
+        s = html.escape(s)
+        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    out, lista, tabla = [], False, []
+
+    def cerrar():
+        nonlocal lista, tabla
+        if lista:
+            out.append("</ul>")
+            lista = False
+        if tabla:
+            out.append(tabla_html(tabla))
+            tabla = []
+
+    def celdas(fila: str) -> list[str]:
+        partes = fila.strip().split("|")
+        return [c.strip() for c in partes[1:-1 if fila.strip().endswith("|") else None]]
+
+    def tabla_html(filas: list[str]) -> str:
+        filas_c = [celdas(f) for f in filas]
+        ancho = len(filas_c[0])
+        separador = len(filas_c) > 1 and all(re.fullmatch(r":?-{3,}:?", c) for c in filas_c[1] if c)
+        if not separador or ancho == 0 or any(len(f) != ancho for f in filas_c):
+            return '<pre class="md__tabla">' + html.escape("\n".join(filas)) + "</pre>"
+
+        def td(c: str, etiqueta: str) -> str:
+            num = ' class="num"' if re.fullmatch(r"[-+−]?[\d.,]+\s*[%$€]?", c) else ""
+            return f"<{etiqueta}{num}>{linea(c)}</{etiqueta}>"
+        cabecera = "".join(td(c, "th") for c in filas_c[0])
+        cuerpo = "".join("<tr>" + "".join(td(c, "td") for c in f) + "</tr>" for f in filas_c[2:])
+        return (f'<div class="md__caja"><table class="md__tabla-html"><thead><tr>{cabecera}</tr></thead>'
+                f"<tbody>{cuerpo}</tbody></table></div>")
+    for bruta in str(texto).replace("\r\n", "\n").split("\n"):
+        s = bruta.rstrip()
+        if s.lstrip().startswith("|"):
+            if lista:
+                out.append("</ul>")
+                lista = False
+            tabla.append(s)
+            continue
+        if tabla:
+            cerrar()
+        m = re.match(r"^(#{1,6})\s+(.*)$", s)
+        if m:
+            cerrar()
+            nivel = min(len(m.group(1)) + 2, 6)
+            out.append(f'<h{nivel} class="md__titulo">{linea(m.group(2))}</h{nivel}>')
+        elif re.match(r"^\s*[-*]\s+", s):
+            if not lista:
+                out.append('<ul class="md__lista">')
+                lista = True
+            out.append(f"<li>{linea(re.sub(r'^\s*[-*]\s+', '', s))}</li>")
+        elif not s.strip():
+            cerrar()
+        elif s.lstrip().startswith(">"):
+            cerrar()
+            out.append(f'<blockquote class="md__cita">{linea(s.lstrip()[1:].strip())}</blockquote>')
+        else:
+            if lista:
+                out.append("</ul>")
+                lista = False
+            out.append(f"<p>{linea(s)}</p>")
+    cerrar()
+    return mark_safe("\n".join(out))

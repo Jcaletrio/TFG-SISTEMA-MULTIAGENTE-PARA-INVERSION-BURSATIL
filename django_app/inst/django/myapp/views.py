@@ -28,4 +28,7 @@ historial = acceso.historial
 
 inicio = server.inicio
 pestana = server.pestana
+pdf_recomendaciones = server.pdf_recomendaciones
+diario_anotar = server.diario_anotar
+diario_subir = server.diario_subir
 componentes = server.componentes

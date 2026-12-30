@@ -32,7 +32,7 @@ import math
 import secrets
 import shutil
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -57,7 +57,7 @@ from tfg_engine.trade_republic.conexion import ALTA, CAMBIO, ENTRADA, Trabajo, T
 from . import ui
 from .forms import (FormularioAcceso, FormularioAlta, FormularioCambiarContrasena, FormularioCodigosNuevos,
                     FormularioRecuperar, FormularioTelefonoYPin)
-from .models import CodigoAlta, CodigoRecuperacion, IntentoAcceso, Perfil, Sincronizacion
+from .models import CodigoAlta, CodigoRecuperacion, ConexionTR, IntentoAcceso, Perfil, Sincronizacion
 
 ERROR_GENERICO = "Usuario o contraseña incorrectos"
 ERROR_RECUPERAR = "Usuario o código de recuperación incorrectos"
@@ -417,6 +417,16 @@ def _crear_usuario_del_alta(trabajo):
     return usuario, None
 
 
+def _anotar_conexion(datos: dict, tipo: str, simulado: bool) -> None:
+    """Deja constancia de una conexión correcta con Trade Republic (cuándo y hasta cuándo vale la sesión guardada para
+    la VM). Solo horas: ni el teléfono ni la sesión."""
+    try:
+        hasta = datetime.fromisoformat(datos["hasta"]) if datos.get("hasta") else None
+    except (TypeError, ValueError):
+        hasta = None
+    ConexionTR.objects.create(fecha=ui.ahora(), hasta=hasta, tipo=tipo, simulado=bool(simulado))
+
+
 def alta_estado(request):
     trabajo = _trabajo_de_alta(request)
     datos = _estado_json(trabajo, "/acceso/alta/codigos/")
@@ -431,6 +441,7 @@ def alta_estado(request):
         request.session["tr_ok"] = True
         request.session["tr_hasta"] = datos["hasta"]
         request.session["alta_codigos"] = True
+        _anotar_conexion(datos, ConexionTR.ALTA, trabajo.simulado)
         conexion.REGISTRO.trasladar(vieja, _clave_sesion(request))
     return JsonResponse(datos)
 
@@ -533,6 +544,7 @@ def tr_estado(request):
         trabajo.visto = True
         request.session["tr_ok"] = True
         request.session["tr_hasta"] = datos["hasta"]
+        _anotar_conexion(datos, ConexionTR.CAMBIO if trabajo.tipo == CAMBIO else ConexionTR.ENTRADA, trabajo.simulado)
         if trabajo.tipo == CAMBIO:
             perfil, _creado = Perfil.objects.get_or_create(usuario=request.user, defaults={"creado": ui.ahora()})
             perfil.key_vault, perfil.telefono_enmascarado = trabajo.key_vault, trabajo.mascara

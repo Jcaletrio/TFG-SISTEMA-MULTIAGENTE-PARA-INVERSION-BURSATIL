@@ -2,9 +2,10 @@
 
 Protección para todas: al cargar las pruebas, Trade Republic, Key Vault, la búsqueda del Key Vault y Blob se cambian
 por dobles en memoria, y los trabajos de Trade Republic y la sincronización corren dentro de la petición (sin hilo).
-La carpeta datos_locales de los datos reales (copia de Blob, Obsidian, versiones, manifiestos e historial) se cambia por
-una temporal que se borra al acabar. Ninguna prueba puede llegar a Azure ni a Trade Republic ni tocar la copia real del
-portátil aunque se olvide de ponerlos; cada prueba que necesita otro comportamiento pone el suyo con mock.patch.
+La carpeta datos_locales de los datos reales (copia de Blob, Obsidian, versiones, manifiestos e historial) y la del
+diario del portátil se cambian por una temporal que se borra al acabar. Ninguna prueba puede llegar a Azure ni a Trade
+Republic ni tocar la copia real del portátil aunque se olvide de ponerlos; cada prueba que necesita otro comportamiento
+pone el suyo con mock.patch.
 """
 
 import atexit
@@ -24,6 +25,7 @@ LOCALES_DE_PRUEBA = Path(tempfile.mkdtemp(prefix="tfg_pruebas_"))
 rutas.DATOS_LOCALES = LOCALES_DE_PRUEBA
 rutas.RESPALDO_LOCAL = LOCALES_DE_PRUEBA / "respaldo"
 rutas.OBSIDIAN_LOCAL = LOCALES_DE_PRUEBA / "obsidian"
+rutas.DIARIO_LOCAL = LOCALES_DE_PRUEBA / "diario"           # el diario del portátil: nunca el de verdad
 sincronizar.FALSO = sincronizar.ClienteFalso({})
 importlib.import_module("myapp.global").SINC_EN_HILO = False
 

@@ -38,3 +38,50 @@ def pct(valor, decimales=1):
 def rating(nombre):
     """Color, símbolo y palabra de un rating del PM (Buy… Sell)."""
     return RATINGS.get(nombre, {"clase": "", "color": "#6B7486", "simbolo": "·", "es": nombre})
+
+
+@register.filter
+def markdown(texto):
+    """Markdown mínimo y escapado (ui.markdown_seguro)."""
+    return ui.markdown_seguro(texto)
+
+
+@register.filter
+def dia_mes(fecha):
+    """«2027-01-04» → «04/01»."""
+    f = str(fecha or "")
+    return f"{f[8:10]}/{f[5:7]}" if len(f) >= 10 else f
+
+
+@register.filter
+def fecha_es(fecha):
+    """«2027-01-04» → «04/01/2027»."""
+    f = str(fecha or "")
+    return f"{f[8:10]}/{f[5:7]}/{f[:4]}" if len(f) >= 10 else f
+
+
+@register.filter
+def get(dic, clave):
+    try:
+        return dic.get(clave)
+    except AttributeError:
+        return None
+
+
+# Nombres de columna de los CSV del sistema → cabecera legible (el CSV descargado conserva el nombre original)
+_ETIQUETAS_COLUMNA = {"decision": "Decisión", "rating_pm": "Rating del PM", "accion": "Acción", "senal": "Señal",
+                      "isin": "ISIN", "pm": "PM"}
+
+
+@register.filter
+def etiqueta_columna(nombre):
+    nombre = str(nombre)
+    return _ETIQUETAS_COLUMNA.get(nombre) or nombre.replace("_", " ").capitalize()
+
+
+@register.filter
+def decimal_es(texto):
+    """«0.167 $» → «0,167 $»: la coma decimal en los valores que llegan como texto de los archivos de la VM."""
+    import re
+
+    return re.sub(r"(?<![\d.])(\d+)\.(\d+)(?![\d.])", r"\1,\2", str(texto)) if texto is not None else ""
