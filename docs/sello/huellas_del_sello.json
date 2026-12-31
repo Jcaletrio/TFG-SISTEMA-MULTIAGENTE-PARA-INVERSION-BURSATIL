@@ -1,0 +1,13 @@
+{
+ "commit_del_sello": "7e9c27ac34e91c96055865bbab1f0d684dbd8815",
+ "zip": "codigo_sellado_2026-12-31.zip",
+ "zip_sha256": "2cd54ad4616c2c64d8664075b189d3afd5f318845d87d18234c6c2e2005d75c0",
+ "zip_archivos": 177,
+ "pdf": "plan_preregistrado_2026-12-31.pdf",
+ "pdf_sha256": "3bf25ed75f22ed0112af6c7b7d20f5b291fad146b424ecd91b478a7cd30ead95",
+ "tradingagents_commit": "c4544913a14ed3df5f1ed7b9e8483270ce20682a",
+ "tradingagents_diff_sha256": "d39ca2ad1c0cc96f3125e5896736638a21c76ec80d49926af68c56217335b583",
+ "congelado_archivos": 19,
+ "vm_igual_que_el_commit": true,
+ "archivos_sellados": 155
+}
