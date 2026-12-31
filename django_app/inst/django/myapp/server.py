@@ -87,7 +87,10 @@ def _parametro(request, nombre: str, validos, defecto):
 
 
 def _fichas_del_dia(raiz, dia: dict | None) -> list[dict]:
-    """Las 10 fichas de la noche, en el orden del universo, con el cambio frente a la noche anterior."""
+    """Las 10 fichas de la noche, en el orden del universo, con el cambio frente a la noche anterior y la convicción y
+    el horizonte en sesiones con las palabras del PDF (pdf_diario.conviccion_es y horizonte_sesiones)."""
+    from n8n_telegram import pdf_diario
+
     if not dia:
         return []
     antes = fo_rec.anterior(raiz, dia["fecha"])
@@ -97,9 +100,11 @@ def _fichas_del_dia(raiz, dia: dict | None) -> list[dict]:
     for v in VALORES:
         r = por_valor.get(v)
         rating = r.get("rating") if r else None
+        campos = (r or {}).get("campos") or {}
         filas.append({"valor": v, "nombre": NOMBRES[v], "rating": rating,
                       "cambio": fo_rec.cambio(rating, previos.get(v)),
-                      "conviccion": (r or {}).get("campos", {}).get("Conviction", "") if r else "",
+                      "conviccion": pdf_diario.conviccion_es(campos) if r else "",
+                      "horizonte": pdf_diario.horizonte_sesiones(campos) if r else "",
                       "niveles": fo_rec.niveles(r) if r else {}})
     return filas
 
@@ -180,7 +185,8 @@ def inicio(request):
     return _pestana(request, "inicio", {
         "dia": dia, "fichas": _fichas_del_dia(raiz, dia), "con_decision": con_decision,
         "fallidos": agentes.get("fallidos") or {},
-        "pie_recs": f"Noche del {dia['fecha'][8:10]}/{dia['fecha'][5:7]}/{dia['fecha'][:4]}" if dia else "",
+        "dia_recs": fo_rec.dia_de(dia["fecha"]) if dia else None,
+        "pie_recs": f"Para el {fo_rec.texto_dia(fo_rec.dia_de(dia['fecha']))}" if dia else "",
         "variacion_recs": (f"✕ {len(agentes.get('fallidos') or {})} valor(es) sin decisión"
                            if agentes.get("fallidos") else ""),
         "parada": parada, "parado": parada.get("parar") is True,
@@ -197,29 +203,40 @@ def inicio(request):
 
 
 def recomendaciones(request):
+    """Se busca por el día para el que valen las recomendaciones (el del PDF de las 08:00); el sistema las guarda por
+    la noche en que las decidieron los agentes, la anterior. `?fecha=<noche>` sigue valiendo, para enlaces antiguos."""
     raiz = ui.raiz(request)
-    fechas = _abrir(fo_rec.fechas, raiz, defecto=[]) or []
-    fecha = _parametro(request, "fecha", fechas, fechas[-1] if fechas else None)
+    por_dia = _abrir(fo_rec.dias, raiz, defecto={}) or {}
+    noches = {n: d for d, n in por_dia.items()}
+    dia_pedido = request.GET.get("dia", "")
+    if dia_pedido not in por_dia:
+        dia_pedido = noches.get(request.GET.get("fecha", ""), "")
+    dia_sel = dia_pedido or (list(por_dia)[-1] if por_dia else None)
+    fecha = por_dia.get(dia_sel) if dia_sel else None
     valor = _parametro(request, "valor", VALORES, VALORES[0])
     dia = _abrir(fo_rec.dia, raiz, fecha) if fecha else None
     historial = _abrir(fo_rec.historial, raiz, defecto={}) or {}
+    historial_dias = {fo_rec.dia_de(f): r for f, r in historial.items()}
     rec = next((r for r in (dia or {}).get("recomendaciones", []) if r.get("valor") == valor), None)
     graficos = {}
-    if historial:
-        graficos["mapa"] = _fig(request, figuras.mapa_ratings(list(historial), VALORES, NOMBRES, historial))
-        graficos["escalones"] = _fig(request, figuras.escalones(list(historial),
-                                                                  [historial[f].get(valor) for f in historial],
+    if historial_dias:
+        graficos["mapa"] = _fig(request, figuras.mapa_ratings(list(historial_dias), VALORES, NOMBRES, historial_dias))
+        graficos["escalones"] = _fig(request, figuras.escalones(list(historial_dias),
+                                                                  [historial_dias[d].get(valor) for d in historial_dias],
                                                                   NOMBRES[valor]))
     informe_bloqueado = ui.en_sombra(request)
     informe = None if informe_bloqueado or not fecha else _abrir(fo_rec.informe_completo, raiz, valor, fecha)
     pdf = op_estado.pdf(raiz, fecha) if fecha and _abrir(lector.comprobar, raiz, "pdf_diario") else None
     return _pestana(request, "recomendaciones", {
-        "fechas": list(reversed(fechas)), "fecha": fecha, "valor": valor, "valores": VALORES, "nombres": NOMBRES,
+        "fechas": [{"dia": d, "texto": fo_rec.texto_dia(d)} for d in reversed(list(por_dia))],
+        "fecha": fecha, "dia_sel": dia_sel, "texto_dia": fo_rec.texto_dia(dia_sel) if dia_sel else "",
+        "texto_noche": fo_rec.texto_dia(fecha) if fecha else "",
+        "valor": valor, "valores": VALORES, "nombres": NOMBRES,
         "dia": dia, "fichas": _fichas_del_dia(raiz, dia), "rec": rec,
         "ficha": fo_rec.ficha(rec) if rec else None, "niveles": fo_rec.niveles(rec) if rec else None,
         "nota": _abrir(fo_rec.nota_tesis, raiz, valor), "graficos": graficos,
         "informe": informe, "informe_bloqueado": informe_bloqueado, "hay_pdf": pdf is not None,
-        "historial_tabla": [{"fecha": f, "rating": historial[f].get(valor)} for f in reversed(list(historial))],
+        "historial_tabla": [{"fecha": d, "rating": historial_dias[d].get(valor)} for d in reversed(list(historial_dias))],
         **({"febrero": _recomendaciones_febrero(request, raiz, valor)} if not informe_bloqueado else {}),
     })
 
@@ -240,11 +257,12 @@ def _recomendaciones_febrero(request, raiz, valor: str) -> dict:
         "grafico": _fig(request, figuras.precio_con_ratings(datos["fechas"], datos["cierres"], decisiones,
                                                             NOMBRES.get(valor, valor), moneda_de(valor)),
                         serie_temporal=True),
-        "titulo": f"El PM acierta {aciertos} de {len(con_etiqueta)} noches con etiqueta" if con_etiqueta
+        "titulo": f"El PM acierta {aciertos} de {len(con_etiqueta)} días con etiqueta" if con_etiqueta
         else "Aún no se conoce ninguna etiqueta",
         "subtitulo": f"Cierre de {NOMBRES.get(valor, valor)} en {moneda_de(valor)} y el rating del PM de cada noche",
         "fuente": f"bo/libro_carteras/precios/{datos['copia']}/{valor}.csv y senales_puntuadas.csv",
-        "filas": [{"fecha": _dia_es(d["fecha"]), "orden": d["fecha"], "rating": por_clase.get(d["clase"], d["clase"]),
+        "filas": [{"fecha": _dia_es(fo_rec.dia_de(d["fecha"])), "orden": fo_rec.dia_de(d["fecha"]),
+                   "rating": por_clase.get(d["clase"], d["clase"]),
                    "etiqueta": por_clase.get(d["etiqueta"], "") if isinstance(d["etiqueta"], str) else "",
                    "conocida": _dia_es(d["conocida_en"]) if d["conocida_en"] and isinstance(d["etiqueta"], str) else "",
                    "acierto": d["acierto"]} for d in reversed(decisiones)],
@@ -252,13 +270,15 @@ def _recomendaciones_febrero(request, raiz, valor: str) -> dict:
 
 
 def pdf_recomendaciones(request, fecha: str):
-    """El PDF de una noche (el mismo que llega por Telegram), para descargar."""
+    """El PDF de un día (el mismo que llega por Telegram a las 08:00 de ese día), para descargar. `fecha` es el día
+    para el que valen las recomendaciones; el PDF está en la carpeta de la noche en que se decidieron."""
     if not FECHA.match(fecha) or ui.modo_de(request) not in (PRUEBA, REAL):
-        raise Http404("No hay PDF de esa noche")
+        raise Http404("No hay PDF de ese día")
     raiz = ui.raiz(request)
-    ruta = _abrir(op_estado.pdf, raiz, fecha)
+    noche = (_abrir(fo_rec.dias, raiz, defecto={}) or {}).get(fecha)
+    ruta = _abrir(op_estado.pdf, raiz, noche) if noche else None
     if ruta is None:
-        raise Http404("No hay PDF de esa noche")
+        raise Http404("No hay PDF de ese día")
     sufijo = "_DATOS_DE_PRUEBA" if _prueba(request) else ""
     return FileResponse(open(ruta, "rb"), as_attachment=True, filename=f"recomendaciones_{fecha}{sufijo}.pdf",
                         content_type="application/pdf")
@@ -286,8 +306,10 @@ def diario(request):
     carpeta = _carpeta_diario()
     pm = _pm_de_hoy(raiz)
     contexto = {
-        "valores": [(v, NOMBRES[v]) for v in VALORES], "escala": bo_diario.ESCALA, "acciones": bo_diario.ACCIONES,
-        "senales": bo_diario.SENALES, "pm": pm, "deshabilitado": prueba,
+        "valores": [(v, NOMBRES[v]) for v in VALORES],
+        # el diario guarda las palabras de la escala en inglés (su formato, lo leen los agentes); se ven en español
+        "escala": [(e, _ES_RATING.get(e, e)) for e in bo_diario.ESCALA], "acciones": bo_diario.ACCIONES,
+        "senales": [(s, _ES_SENAL.get(s, s)) for s in bo_diario.SENALES], "pm": pm, "deshabilitado": prueba,
         "vista_previa": request.session.pop("diario_previa", None),
     }
     if prueba:
@@ -305,8 +327,17 @@ def diario(request):
             orden = [c for c in ("fecha", "hora") if c in tabla.columns]
             if orden:
                 tabla = tabla.sort_values(orden, ascending=False, kind="stable")
+            for col, nombres in (("pm", _ES_RATING), ("decision", _ES_RATING), ("senal", _ES_SENAL)):
+                if col in tabla.columns:
+                    tabla[col] = tabla[col].map(lambda x, n=nombres: n.get(x, x))
             contexto[clave] = {"columnas": list(tabla.columns), "filas": tabla.values.tolist()}
     return _pestana(request, "diario", contexto)
+
+
+# Las palabras de las escalas en español, para enseñarlas (los archivos siguen con las suyas)
+_ES_RATING = {k: v["es"] for k, v in tema.RATINGS.items()}
+_ES_SENAL = {"Strong Buy": "Compra fuerte", "Buy": "Compra", "Neutral": "Neutral", "Sell": "Venta",
+             "Strong Sell": "Venta fuerte"}
 
 
 def _campos_decision(post) -> dict:
@@ -467,9 +498,7 @@ def _columnas_con_datos(filas: list[dict] | None) -> list[str]:
 
 def _con_nombres_de_rating(filas: list[dict]) -> list[dict]:
     """Las columnas de clase (SB, B, H, S, SS de tfg.comun.escala) con el nombre del rating."""
-    from tfg.comun.escala import CINCO
-
-    nombres = {codigo: nombre.capitalize() for nombre, codigo in CINCO.items()}
+    nombres = {r["clase"]: r["es"] for r in tema.RATINGS.values()}                 # SB → Comprar …
     return [{k: (nombres.get(v, v) if k.startswith("clase") else v) for k, v in f.items()} for f in filas]
 
 
@@ -1160,7 +1189,6 @@ def modelos(request):
     """Los modelos de referencia: la señal de cada uno por noche para un valor (con la del Portfolio Manager encima),
     cuánto coinciden con el PM, cómo reparten sus señales y la calibración congelada el 27/12/2026."""
     import pandas as pd
-    from tfg.comun.escala import CINCO
     from tfg_engine.front_office import modelos as fo_modelos
 
     raiz = ui.raiz(request)
@@ -1169,8 +1197,8 @@ def modelos(request):
     valores = [v for v in VALORES if sen is not None and v in set(sen["valor"])]
     valor = _parametro(request, "valor", valores, valores[0] if valores else None)
     graficos = {}
-    por_clase = {r["clase"]: (r["color"], r["simbolo"], f"{nombre} ({r['es']})")
-                 for nombre, r in tema.RATINGS.items()}                     # SB … SS, con color, símbolo y nombre
+    por_clase = {r["clase"]: (r["color"], r["simbolo"], r["es"])
+                 for r in tema.RATINGS.values()}                            # SB … SS, con color, símbolo y nombre
     escala = {c: por_clase[c] for c in reversed(fo_modelos.CLASES)}
     puntuadas = _abrir(res_aciertos.senales_puntuadas, raiz)
     if sen is not None and valor:
@@ -1200,7 +1228,7 @@ def modelos(request):
                                                                   [x["coinciden"] for x in orden], formato=".0%"))
     reparto = fo_modelos.reparto(sen) if sen is not None else {}
     if reparto:
-        nombre = {c: n.capitalize() for n, c in CINCO.items()}                # SB → Buy …
+        nombre = {r["clase"]: r["es"] for r in tema.RATINGS.values()}        # SB → Comprar …
         series = {nombre[c]: [reparto[m][c] for m in reparto] for c in reversed(fo_modelos.CLASES)}
         graficos["reparto"] = _fig(request, figuras.apiladas_h(
             list(reparto), series, paleta={nombre[c]: por_clase[c][0] for c in fo_modelos.CLASES}))

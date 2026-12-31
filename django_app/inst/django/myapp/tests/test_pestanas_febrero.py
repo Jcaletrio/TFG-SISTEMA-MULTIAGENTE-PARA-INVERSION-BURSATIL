@@ -202,15 +202,16 @@ class ConDatosDePrueba(_ConEstudio, TestCase):
 
     def test_recomendaciones_precio_rating_y_etiqueta(self):
         f = self.client.get("/pestana/recomendaciones/?valor=NVDA").context["febrero"]
-        self.assertEqual(f["titulo"], "El PM acierta 1 de 2 noches con etiqueta")
+        self.assertEqual(f["titulo"], "El PM acierta 1 de 2 días con etiqueta")
+        # por el día para el que valen (las noches del 19, 18 y 15/01 → los días 20, 19 y 18/01)
         self.assertEqual([(d["fecha"], d["rating"], d["etiqueta"]) for d in f["filas"]],
-                         [("19/01/2027", "Hold", ""), ("18/01/2027", "Sell", "Hold"), ("15/01/2027", "Overweight",
+                         [("20/01/2027", "Hold", ""), ("19/01/2027", "Sell", "Hold"), ("18/01/2027", "Overweight",
                                                                                          "Overweight")])
         self.assertEqual(f["filas"][0]["conocida"], "")                       # sin etiqueta, sin fecha
         linea, *puntos = f["grafico"]["data"]
         cierres = dict(zip(linea["x"], linea["y"]))
         self.assertEqual(cierres["2027-01-18"], 101.0)                         # el festivo lleva el último cierre
-        venta = next(p for p in puntos if p["name"] == "Sell")
+        venta = next(p for p in puntos if p["name"] == "Vender")                # la leyenda, en español
         self.assertEqual((venta["x"], venta["y"]), (["2027-01-18"], [101.0]))   # y el punto cae sobre la línea
 
 
@@ -269,5 +270,5 @@ class ConDatosRealesEnEnero(_ConCopiaReal, TestCase):
         self.assertFalse(cartera.context["parte_bloqueada"])
         self.assertEqual(cartera.context["febrero"]["datos"]["n_excepciones"], 2)
         self.assertEqual(auditoria.context["febrero"]["resumen"]["dictamen"], "Con salvedades")
-        self.assertEqual(recomendaciones.context["febrero"]["titulo"], "El PM acierta 1 de 2 noches con etiqueta")
+        self.assertEqual(recomendaciones.context["febrero"]["titulo"], "El PM acierta 1 de 2 días con etiqueta")
         self.assertNotContains(cartera, "DATOS DE PRUEBA</span>")

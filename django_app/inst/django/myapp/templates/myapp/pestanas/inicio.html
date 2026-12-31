@@ -7,7 +7,7 @@
     <div class="tarjeta estado-hoy" role="status">
       <div class="estado-hoy__item">
         <span class="estado-hoy__etiqueta">Análisis</span>
-        <span class="estado-hoy__valor">{% if dia %}Noche del {{ dia.fecha|fecha_es }}{% else %}Sin recomendaciones todavía{% endif %}</span>
+        <span class="estado-hoy__valor">{% if dia %}Para el {{ dia_recs|fecha_es }} <span class="estado-hoy__nota">decididas la noche del {{ dia.fecha|fecha_es }}</span>{% else %}Sin recomendaciones todavía{% endif %}</span>
       </div>
       <div class="estado-hoy__item">
         <span class="estado-hoy__etiqueta">Próxima ventana de la VM</span>
@@ -31,7 +31,7 @@
 
   <section class="seccion">
     <div class="rejilla">
-      <div class="col-3">{% if dia %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones de anoche" valor=con_decision unidad=" de 10" pie=pie_recs variacion=variacion_recs tono_variacion="critico" %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones de anoche" valor="—" pie="Aún no hay ninguna noche" %}{% endif %}</div>
+      <div class="col-3">{% if dia %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones del día" valor=con_decision unidad=" de 10" pie=pie_recs variacion=variacion_recs tono_variacion="critico" %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Recomendaciones de anoche" valor="—" pie="Aún no hay ninguna noche" %}{% endif %}</div>
       <div class="col-3">{% if gasto %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor=gastado|num_es unidad=" $" progreso=barra_api.progreso progreso_pct=barra_api.pct tono_progreso=barra_api.tono pie=pie_api %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de la API del mes" valor="—" pie="Sin gasto anotado todavía" %}{% endif %}</div>
       <div class="col-3">{% if azure.gasto_mes is not None %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor=azure.gasto_mes|num_es unidad=" €" progreso=barra_azure.progreso progreso_pct=barra_azure.pct tono_progreso=barra_azure.tono pie="Presupuesto: 12 €" %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Gasto de Azure del mes" valor="—" pie="La VM aún no lo ha leído" %}{% endif %}</div>
       <div class="col-3">{% if ultimo_eslabon %}{% with pie="Cabeza "|add:ultimo_eslabon.corto|add:"…" %}{% if eslabones_bien %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor=ultimo_eslabon.n unidad=" eslabones" variacion="✓ verificada" tono_variacion="bien" pie=pie %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor=ultimo_eslabon.n unidad=" eslabones" variacion="✕ hay eslabones que no verifican" tono_variacion="critico" pie=pie %}{% endif %}{% endwith %}{% else %}{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Cadena de la LoD3" valor="—" pie="Aún no hay eslabones" %}{% endif %}</div>
@@ -39,20 +39,20 @@
   </section>
 
   <section class="seccion">
-    <h2 class="seccion__titulo">Recomendaciones de anoche <span class="seccion__nota">rating del Portfolio Manager y cambio frente a la noche anterior</span></h2>
+    <h2 class="seccion__titulo">Recomendaciones del día{% if dia_recs %} {{ dia_recs|fecha_es }}{% endif %} <span class="seccion__nota">rating del Portfolio Manager y cambio frente al día anterior</span></h2>
     {% if fichas %}
       <div class="fichas-valor">
         {% for f in fichas %}
-          <a class="tarjeta ficha-valor" href="/pestana/recomendaciones/?fecha={{ dia.fecha }}&amp;valor={{ f.valor|urlencode }}">
+          <a class="tarjeta ficha-valor" href="/pestana/recomendaciones/?dia={{ dia_recs }}&amp;valor={{ f.valor|urlencode }}">
             <span class="ficha-valor__cabecera"><b class="mono">{{ f.valor }}</b><span class="ficha-valor__nombre">{{ f.nombre }}</span></span>
             {% if f.rating %}{% include "myapp/componentes/ficha_rating.html" with nombre=f.rating %}{% else %}<span class="ficha-valor__sin">Sin decisión</span>{% endif %}
             <span class="ficha-valor__cambio ficha-valor__cambio--{{ f.cambio.tipo }}">{% if f.cambio.simbolo %}<span aria-hidden="true">{{ f.cambio.simbolo }}</span> {% endif %}{{ f.cambio.texto }}</span>
-            {% if f.conviccion %}<span class="ficha-valor__nota">Convicción: {{ f.conviccion }}</span>{% endif %}
+            {% if f.conviccion %}<span class="ficha-valor__nota">Convicción: {{ f.conviccion }}{% if f.horizonte and f.horizonte != "no indicado" %} · {{ f.horizonte }} sesiones{% endif %}</span>{% endif %}
           </a>
         {% endfor %}
       </div>
     {% else %}
-      {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay recomendaciones" texto="Llegan cada noche de lunes a viernes, hacia las 23:00." %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay recomendaciones" texto="Los agentes las deciden cada noche de lunes a viernes y llegan en el PDF de las 08:00 del día para el que valen." %}
     {% endif %}
   </section>
 

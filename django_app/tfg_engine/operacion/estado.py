@@ -55,13 +55,20 @@ def avisos(raiz: Path) -> dict | None:
 
 def pdfs(raiz: Path) -> dict[str, Path]:
     """PDF de cada sesión (el que llega a las 08:00 de ese día): fecha de las decisiones → ruta."""
-    return {f: L.ruta(raiz, "pdf_diario", fecha=f) for f in L.valores_de(raiz, "pdf_diario", "fecha")}
+    out = {f: pdf(raiz, f) for f in L.valores_de(raiz, "pdf_diario", "fecha")}
+    return {f: p for f, p in out.items() if p is not None}
 
 
 def pdf(raiz: Path, fecha: str) -> Path | None:
-    """El PDF de una noche, si existe (la fecha ya validada por quien llama)."""
-    p = L.ruta(raiz, "pdf_diario", fecha=fecha)
-    return p if p.is_file() else None
+    """El PDF de una noche, si existe (la fecha ya validada por quien llama). Desde el 31/12/2026 se llama con el día
+    para el que valen las recomendaciones (pdf_diario.nombre_pdf); los de antes, con la noche: valen los dos."""
+    from n8n_telegram.pdf_diario import nombre_pdf
+
+    carpeta = L.ruta(raiz, "pdf_diario", fecha=fecha, sesion="x").parent
+    for nombre in (nombre_pdf(fecha), f"recomendaciones_{fecha}.pdf"):
+        if (carpeta / nombre).is_file():
+            return carpeta / nombre
+    return None
 
 
 # Pasos de rutina.sh que avisos.py no nombra (avisos.py está sellado): sus nombres legibles, solo para la aplicación.

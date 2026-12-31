@@ -4,7 +4,7 @@
   <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
 
   {% if not fechas %}
-    {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay recomendaciones" texto="Llegan cada noche de lunes a viernes, hacia las 23:00." %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Todavía no hay recomendaciones" texto="Los agentes las deciden cada noche de lunes a viernes y llegan en el PDF de las 08:00 del día para el que valen." %}
     {% if informe_bloqueado %}
       <section class="seccion">
         <h2 class="seccion__titulo">Informe completo de los agentes</h2>
@@ -13,35 +13,36 @@
     {% endif %}
   {% else %}
   <form class="filtros" method="get" action="/pestana/recomendaciones/">
-    <label class="filtros__campo"><span>Noche</span>
-      <select class="campo__entrada campo__entrada--peque" name="fecha" data-enviar-al-cambiar>{% for f in fechas %}<option value="{{ f }}"{% if f == fecha %} selected{% endif %}>{{ f|fecha_es }}</option>{% endfor %}</select>
+    <label class="filtros__campo"><span>Día</span>
+      <select class="campo__entrada campo__entrada--peque" name="dia" data-enviar-al-cambiar>{% for f in fechas %}<option value="{{ f.dia }}"{% if f.dia == dia_sel %} selected{% endif %}>{{ f.texto|capfirst }}</option>{% endfor %}</select>
     </label>
     <label class="filtros__campo"><span>Valor</span>
       <select class="campo__entrada campo__entrada--peque" name="valor" data-enviar-al-cambiar>{% for v in valores %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ v }} · {{ nombres|get:v }}</option>{% endfor %}</select>
     </label>
     <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
-    {% if hay_pdf %}<a class="boton boton--secundario boton--peque filtros__derecha" href="/pestana/recomendaciones/pdf/{{ fecha }}/">{% icono "descargar" 14 %}PDF de la noche</a>{% endif %}
+    {% if hay_pdf %}<a class="boton boton--secundario boton--peque filtros__derecha" href="/pestana/recomendaciones/pdf/{{ dia_sel }}/">{% icono "descargar" 14 %}PDF del día</a>{% endif %}
   </form>
 
   <section class="seccion">
-    <h2 class="seccion__titulo">Noche del {{ fecha|fecha_es }} <span class="seccion__nota">lo mismo que el PDF de Telegram · pulsa un valor para ver su ficha</span></h2>
-    <div class="tarjeta" data-tabla data-archivo="recomendaciones_{{ fecha }}">
+    <h2 class="seccion__titulo">Recomendaciones para el {{ texto_dia }} <span class="seccion__nota">decididas la noche del {{ texto_noche }} · lo mismo que el PDF de Telegram de las 08:00 · pulsa un valor para ver su ficha</span></h2>
+    <div class="tarjeta" data-tabla data-archivo="recomendaciones_{{ dia_sel }}">
       {% include "myapp/componentes/tabla_barra.html" %}
       <div class="tabla__caja">
         <table class="tabla">
-          <thead><tr><th data-orden="texto">Valor</th><th data-orden="texto">Nombre</th><th data-orden="texto">Rating del PM</th><th data-orden="texto">Cambio</th><th class="num" data-orden="numero">Entrada</th><th class="num" data-orden="numero">Stop</th><th class="num" data-orden="numero">Objetivo</th><th data-orden="texto">Divisa</th><th data-orden="texto">Convicción</th></tr></thead>
+          <thead><tr><th data-orden="texto">Valor</th><th data-orden="texto">Nombre</th><th data-orden="texto">Rating del PM</th><th data-orden="texto">Cambio</th><th class="num" data-orden="numero">Entrada</th><th class="num" data-orden="numero">Stop</th><th class="num" data-orden="numero" title="Precio objetivo del PM">Objetivo</th><th data-orden="texto">Divisa</th><th class="num" data-orden="numero" title="Horizonte en sesiones">Horizonte</th><th data-orden="texto">Convicción</th></tr></thead>
           <tbody>
             {% for f in fichas %}
               <tr{% if f.valor == valor %} class="tabla__fila--activa"{% endif %}>
-                <td class="mono"><a class="enlace" href="?fecha={{ fecha }}&amp;valor={{ f.valor|urlencode }}">{{ f.valor }}</a></td>
+                <td class="mono"><a class="enlace" href="?dia={{ dia_sel }}&amp;valor={{ f.valor|urlencode }}">{{ f.valor }}</a></td>
                 <td>{{ f.nombre }}</td>
-                <td data-valor="{{ f.rating|default:'' }}">{% if f.rating %}{% include "myapp/componentes/ficha_rating.html" with nombre=f.rating %}{% else %}<span class="texto-2">sin decisión</span>{% endif %}</td>
+                <td data-valor="{% if f.rating %}{% with r=f.rating|rating %}{{ r.es }}{% endwith %}{% endif %}">{% if f.rating %}{% include "myapp/componentes/ficha_rating.html" with nombre=f.rating %}{% else %}<span class="texto-2">sin decisión</span>{% endif %}</td>
                 <td class="cambio cambio--{{ f.cambio.tipo }}" data-valor="{{ f.cambio.texto }}">{% if f.cambio.simbolo %}<span aria-hidden="true">{{ f.cambio.simbolo }}</span> {% endif %}{{ f.cambio.texto }}</td>
                 <td class="num mono" data-valor="{{ f.niveles.entrada|default_if_none:'' }}">{{ f.niveles.entrada|num_es }}</td>
                 <td class="num mono" data-valor="{{ f.niveles.stop|default_if_none:'' }}">{{ f.niveles.stop|num_es }}</td>
-                <td class="num mono" data-valor="{{ f.niveles.objetivo|default_if_none:'' }}">{{ f.niveles.objetivo|num_es }}</td>
+                <td class="num mono" data-valor="{{ f.niveles.objetivo|default_if_none:'' }}">{% if f.niveles.objetivo is not None %}{{ f.niveles.objetivo|num_es }}{% elif f.rating %}<span class="texto-2" title="El PM no lo indicó">—</span>{% else %}—{% endif %}</td>
                 <td class="mono">{{ f.niveles.divisa|default:"" }}</td>
-                <td>{{ f.conviccion|default:"—" }}</td>
+                <td class="num mono" data-valor="{% if f.horizonte != 'no indicado' %}{{ f.horizonte }}{% endif %}">{% if f.horizonte == "no indicado" %}<span class="texto-2" title="El PM no lo indicó">—</span>{% elif f.horizonte %}{{ f.horizonte }} ses.{% else %}—{% endif %}</td>
+                <td>{{ f.conviccion|default:"—"|capfirst }}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -55,7 +56,8 @@
     {% if ficha %}
       <div class="rejilla">
         <div class="col-8 tarjeta ficha-pm">
-          <div class="ficha-pm__cabecera">{% include "myapp/componentes/ficha_rating.html" with nombre=rec.rating %}{% if ficha.conviccion %}<span class="texto-2">Convicción: {{ ficha.conviccion }}</span>{% endif %}{% if ficha.horizonte %}<span class="texto-2">Horizonte: {{ ficha.horizonte }}</span>{% endif %}</div>
+          <div class="ficha-pm__cabecera">{% include "myapp/componentes/ficha_rating.html" with nombre=rec.rating %}<span class="texto-2">Precio objetivo: {{ ficha.objetivo }}</span><span class="texto-2">Horizonte: {% if ficha.horizonte == "no indicado" %}no indicado{% else %}{{ ficha.horizonte }} sesiones{% endif %}</span><span class="texto-2">Convicción: {{ ficha.conviccion }}</span></div>
+          {% if ficha.plazo %}<p class="texto-2 ficha-pm__plazo">Plazo: {{ ficha.plazo }}</p>{% endif %}
           {% if ficha.resumen %}<h3 class="ficha-pm__titulo">Resumen</h3><div class="md">{{ ficha.resumen|markdown }}</div>{% endif %}
           {% if ficha.tesis %}<h3 class="ficha-pm__titulo">Tesis</h3><div class="md">{{ ficha.tesis|markdown }}</div>{% endif %}
           {% if ficha.pilares %}<h3 class="ficha-pm__titulo">Pilares de la tesis</h3><ul class="md__lista">{% for x in ficha.pilares %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
@@ -68,22 +70,22 @@
             <dl class="lista-datos">
               <dt>Entrada</dt><dd class="mono">{{ niveles.entrada|num_es }} {{ niveles.divisa }}</dd>
               <dt>Stop</dt><dd class="mono">{{ niveles.stop|num_es }} {{ niveles.divisa }}</dd>
-              <dt>Objetivo</dt><dd class="mono">{{ niveles.objetivo|num_es }} {{ niveles.divisa }}</dd>
+              <dt>Precio objetivo</dt><dd class="mono">{% if niveles.objetivo is not None %}{{ niveles.objetivo|num_es }} {{ niveles.divisa }}{% else %}no indicado{% endif %}</dd>
             </dl>
-            <p class="tarjeta__nota">Entrada y stop, del plan del trader; objetivo, de la decisión del PM.</p>
+            <p class="tarjeta__nota">Entrada y stop, del plan del trader; precio objetivo, de la decisión del PM.</p>
           </div>
           <div class="tarjeta">
             <h3 class="tarjeta__titulo">Plan del trader</h3>
-            <dl class="lista-datos">
-              {% if ficha.accion_trader %}<dt>Acción</dt><dd>{{ ficha.accion_trader }}</dd>{% endif %}
-              {% if ficha.tamano %}<dt>Tamaño</dt><dd>{{ ficha.tamano }}</dd>{% endif %}
-            </dl>
-            {% if ficha.razon_trader %}<div class="md md--peque">{{ ficha.razon_trader|markdown }}</div>{% endif %}
+            {% if ficha.plan %}<dl class="lista-datos">
+              {% for etiqueta, v in ficha.plan %}{% if etiqueta != "Tamaño de la posición" %}<dt>{{ etiqueta }}</dt><dd{% if etiqueta == "Precio de entrada" or etiqueta == "Stop de pérdidas" %} class="mono"{% endif %}>{{ v }}</dd>{% endif %}{% endfor %}
+            </dl>{% endif %}
+            {% for etiqueta, v in ficha.plan %}{% if etiqueta == "Tamaño de la posición" %}<h4 class="ficha-pm__titulo">Tamaño de la posición</h4><div class="md md--peque">{{ v|markdown }}</div>{% endif %}{% endfor %}
+            {% if ficha.razon_trader %}<h4 class="ficha-pm__titulo">Razonamiento</h4><div class="md md--peque">{{ ficha.razon_trader|markdown }}</div>{% endif %}
           </div>
         </div>
       </div>
     {% else %}
-      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin decisión esa noche" texto="Los agentes no llegaron a una decisión para este valor (mira Operación y costes)." %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin decisión ese día" texto="Los agentes no llegaron a una decisión para este valor (mira Operación y costes)." %}
     {% endif %}
   </section>
 
@@ -91,14 +93,14 @@
     <h2 class="seccion__titulo">Historial del rating</h2>
     <div class="rejilla">
       {% if graficos.mapa %}
-        <div class="col-12">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-mapa" datos_id="g-mapa-datos" figura=graficos.mapa titulo="Rating del PM de cada valor, noche a noche" subtitulo="Color y símbolo de la escala del PM: ▲▲ Buy · ▲ Overweight · ● Hold · ▼ Underweight · ▼▼ Sell" fuente="intercambio/recomendaciones/" archivo="mapa_ratings" %}</div>
-        <div class="col-8">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-escalones" datos_id="g-escalones-datos" figura=graficos.escalones titulo="Rating de "|add:valor|add:", noche a noche" subtitulo="De Sell (abajo) a Buy (arriba)" fuente="intercambio/recomendaciones/" archivo="historial_rating" %}</div>
+        <div class="col-12">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-mapa" datos_id="g-mapa-datos" figura=graficos.mapa titulo="Rating del PM de cada valor, día a día" subtitulo="Color y símbolo de la escala del PM: ▲▲ Comprar · ▲ Sobreponderar · ● Mantener · ▼ Infraponderar · ▼▼ Vender" fuente="intercambio/recomendaciones/" archivo="mapa_ratings" %}</div>
+        <div class="col-8">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-escalones" datos_id="g-escalones-datos" figura=graficos.escalones titulo="Rating de "|add:valor|add:", día a día" subtitulo="De Vender (abajo) a Comprar (arriba)" fuente="intercambio/recomendaciones/" archivo="historial_rating" %}</div>
       {% endif %}
       <div class="col-4 tarjeta" data-tabla data-archivo="historial_{{ valor }}">
         {% include "myapp/componentes/tabla_barra.html" %}
         <div class="tabla__caja tabla__caja--baja">
           <table class="tabla">
-            <thead><tr><th data-orden="texto">Noche</th><th data-orden="texto">Rating</th></tr></thead>
+            <thead><tr><th data-orden="texto">Día</th><th data-orden="texto">Rating</th></tr></thead>
             <tbody>{% for h in historial_tabla %}<tr><td class="mono" data-valor="{{ h.fecha }}">{{ h.fecha|fecha_es }}</td><td>{% if h.rating %}{% include "myapp/componentes/ficha_rating.html" with nombre=h.rating %}{% else %}<span class="texto-2">sin decisión</span>{% endif %}</td></tr>{% endfor %}</tbody>
           </table>
         </div>
@@ -110,7 +112,7 @@
     {% include "myapp/componentes/parte_febrero.html" with titulo="Precio, rating y etiqueta" %}
   {% elif febrero %}{% with f=febrero %}
     <section class="seccion">
-      <h2 class="seccion__titulo">Precio, rating y etiqueta <span class="seccion__nota">{{ valor }} · el rating del PM de cada noche sobre el cierre y la etiqueta que se conoció después</span></h2>
+      <h2 class="seccion__titulo">Precio, rating y etiqueta <span class="seccion__nota">{{ valor }} · el rating del PM sobre el cierre de la noche en que se decidió y la etiqueta que se conoció después</span></h2>
       {% if f.grafico %}
         <div class="rejilla">
           <div class="col-12">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-precio" datos_id="g-precio-datos" figura=f.grafico titulo=f.titulo subtitulo=f.subtitulo fuente=f.fuente archivo="precio_rating_etiqueta" %}</div>
@@ -118,7 +120,7 @@
             {% include "myapp/componentes/tabla_barra.html" %}
             <div class="tabla__caja tabla__caja--baja">
               <table class="tabla">
-                <thead><tr><th data-orden="texto">Noche</th><th data-orden="texto">Rating del PM</th><th data-orden="texto">Etiqueta</th><th data-orden="texto">Se conoció el</th><th data-orden="texto">Acierto</th></tr></thead>
+                <thead><tr><th data-orden="texto">Día</th><th data-orden="texto">Rating del PM</th><th data-orden="texto">Etiqueta</th><th data-orden="texto">Se conoció el</th><th data-orden="texto">Acierto</th></tr></thead>
                 <tbody>{% for d in f.filas %}<tr><td class="mono" data-valor="{{ d.orden }}">{{ d.fecha }}</td><td>{% include "myapp/componentes/ficha_rating.html" with nombre=d.rating %}</td><td>{% if d.etiqueta %}{% include "myapp/componentes/ficha_rating.html" with nombre=d.etiqueta %}{% else %}<span class="texto-2">aún no se conoce</span>{% endif %}</td><td class="mono">{{ d.conocida|default:"—" }}</td><td>{% if d.acierto is None %}<span class="texto-2">—</span>{% elif d.acierto %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="sí" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="no" %}{% endif %}</td></tr>{% endfor %}</tbody>
               </table>
             </div>
@@ -138,12 +140,12 @@
   </section>
 
   <section class="seccion">
-    <h2 class="seccion__titulo">Informe completo de los agentes <span class="seccion__nota">{{ valor }} · noche del {{ fecha|fecha_es }}</span></h2>
+    <h2 class="seccion__titulo">Informe completo de los agentes <span class="seccion__nota">{{ valor }} · para el {{ texto_dia }} · decidido la noche del {{ texto_noche }}</span></h2>
     {% if informe_bloqueado %}
       {% include "myapp/componentes/panel_bloqueado.html" with compacto=True texto="Los informes completos de los analistas no se ven durante el estudio: cambiarían tus decisiones (H4). En enero ves lo mismo que el PDF y Obsidian." %}
     {% elif informe %}
       <div class="tarjeta">
-        <p class="tarjeta__nota informe__ratings">Ratings de esa noche:
+        <p class="tarjeta__nota informe__ratings">Ratings de ese día:
           <span>Research Manager {% if informe.ratings.research_manager %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.research_manager %}{% else %}—{% endif %}</span>
           <span>Trader {% if informe.ratings.trader %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.trader %}{% else %}—{% endif %}</span>
           <span>Portfolio Manager {% if informe.ratings.portfolio_manager %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.portfolio_manager %}{% else %}—{% endif %}</span>
@@ -153,7 +155,7 @@
         {% endfor %}
       </div>
     {% else %}
-      {% include "myapp/componentes/estado_vacio.html" with titulo="No hay informe de esa noche" texto="El valor no tuvo decisión esa noche o el informe no está en la copia." %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="No hay informe de ese día" texto="El valor no tuvo decisión ese día o el informe no está en la copia." %}
     {% endif %}
   </section>
   {% endif %}

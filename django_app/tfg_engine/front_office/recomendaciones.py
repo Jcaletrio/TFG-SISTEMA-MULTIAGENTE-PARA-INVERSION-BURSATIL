@@ -11,6 +11,7 @@ los ratings de los informes completos, con tfg.comun.registro.leer_ejecuciones.
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 from n8n_telegram import pdf_diario
@@ -47,6 +48,26 @@ def _orden(valor: str) -> int:
 def fechas(raiz: Path) -> list[str]:
     """Noches con recomendaciones, de la más antigua a la más reciente."""
     return L.valores_de(raiz, "recomendaciones", "fecha")
+
+
+def dia_de(noche: str) -> str:
+    """El día para el que valen las recomendaciones de la noche `noche` (la sesión del PDF de las 08:00 de ese día:
+    n8n_telegram.pdf_diario.sesion_del_pdf, el siguiente día laborable)."""
+    return pdf_diario.sesion_del_pdf(noche).isoformat()
+
+
+def dias(raiz: Path) -> dict[str, str]:
+    """{día: noche en que se decidieron} de todas las recomendaciones, del día más antiguo al más reciente. El sistema
+    guarda cada recomendación por la noche en que la decidieron los agentes; la aplicación la busca por su día."""
+    out: dict[str, str] = {}
+    for noche in fechas(raiz):
+        out[dia_de(noche)] = noche                  # dos noches para un mismo día no se dan; si se diera, la última
+    return dict(sorted(out.items()))
+
+
+def texto_dia(fecha: str) -> str:
+    """«2026-12-31» → «jueves 31/12/2026» (pdf_diario.dia_txt, como en el PDF)."""
+    return pdf_diario.dia_txt(date.fromisoformat(fecha)) if FECHA.match(fecha or "") else str(fecha or "")
 
 
 def recomendaciones(raiz: Path, fecha: str | None = None) -> list[dict]:
@@ -88,11 +109,12 @@ def cambio(hoy: str | None, antes: str | None) -> dict:
     if antes not in ESCALA:
         return {"tipo": "nuevo", "simbolo": "•", "texto": "nuevo"}
     d = ESCALA.index(antes) - ESCALA.index(hoy)
+    antes_es = pdf_diario.ESCALA_ES.get(antes, antes)
     if d > 0:
-        return {"tipo": "sube", "simbolo": "↑", "texto": f"sube desde {antes}"}
+        return {"tipo": "sube", "simbolo": "↑", "texto": f"sube desde {antes_es}"}
     if d < 0:
-        return {"tipo": "baja", "simbolo": "↓", "texto": f"baja desde {antes}"}
-    return {"tipo": "igual", "simbolo": "=", "texto": "igual que la noche anterior"}
+        return {"tipo": "baja", "simbolo": "↓", "texto": f"baja desde {antes_es}"}
+    return {"tipo": "igual", "simbolo": "=", "texto": "igual"}
 
 
 def anterior(raiz: Path, fecha: str) -> str | None:
@@ -119,20 +141,31 @@ def _sin_propuesta_final(valor):
 
 
 def ficha(rec: dict) -> dict:
-    """Los campos de la decisión del PM (pdf_diario.campos_pm) y los del plan del trader, como en el PDF."""
+    """Los campos de la decisión del PM (pdf_diario.campos_pm) y los del plan del trader, como en el PDF y con sus
+    mismas palabras en español (pdf_diario.conviccion_es, horizonte_sesiones, precio_objetivo y plan_trader_es); lo
+    que el agente no da («not provided»), fuera."""
     pm = pdf_diario.campos_pm(rec.get("decision_pm", ""))
     trader = {k: _sin_propuesta_final(v) for k, v in pdf_diario.campos_pm(rec.get("plan_trader", "")).items()}
+    plan = pdf_diario.plan_trader_es(rec.get("plan_trader", ""))
 
     def lista(x):
-        return x if isinstance(x, list) else ([x] if x else [])
+        x = x if isinstance(x, list) else ([x] if x else [])
+        return [e for e in x if pdf_diario.indicado(e)]
+
+    def texto(x):
+        return x if pdf_diario.indicado(x) else ""
 
     return {
-        "resumen": pm.get("Executive Summary", ""), "tesis": pm.get("Investment Thesis", ""),
+        "resumen": texto(pm.get("Executive Summary", "")), "tesis": texto(pm.get("Investment Thesis", "")),
         "pilares": lista(pm.get("Thesis Pillars")), "invalidaria": lista(pm.get("Invalidation Conditions")),
-        "catalizadores": lista(pm.get("Catalysts")), "horizonte": pm.get("Time Horizon", ""),
-        "conviccion": pm.get("Conviction", ""), "objetivo": pm.get("Price Target", ""),
-        "accion_trader": trader.get("Action", ""), "razon_trader": trader.get("Reasoning", ""),
-        "tamano": trader.get("Position Sizing", ""), "entrada": trader.get("Entry Price", ""),
+        "catalizadores": lista(pm.get("Catalysts")),
+        "horizonte": pdf_diario.horizonte_sesiones(pm), "plazo": texto(pm.get("Time Horizon", "")),
+        "conviccion": pdf_diario.conviccion_es(pm),
+        "objetivo": pdf_diario.precio_objetivo({"campos": pm, "valor": rec.get("valor", "")}),
+        "plan": [(e, v) for e, v in plan if e and e != "Razonamiento"],
+        "razon_trader": next((v for e, v in plan if e in ("Razonamiento", "")), ""),
+        "accion_trader": pdf_diario.ESCALA_ES.get(str(trader.get("Action", "")).strip(), trader.get("Action", "")),
+        "tamano": texto(trader.get("Position Sizing", "")), "entrada": trader.get("Entry Price", ""),
         "stop": trader.get("Stop Loss", ""),
     }
 
@@ -190,6 +223,8 @@ def informe_completo(raiz: Path, valor: str, fecha: str) -> dict | None:
     secciones = []
     for titulo, clave in SECCIONES:
         texto = estado.get(clave) if isinstance(clave, str) else (estado.get(clave[0]) or {}).get(clave[1])
+        if titulo == "Trader":
+            texto = _sin_propuesta_final(texto)       # la línea final que lee el programa, como en el PDF
         if texto:
             secciones.append({"titulo": titulo, "texto": str(texto)})
     ratings = {}

@@ -1,6 +1,6 @@
 # Refuerzo del agente fundamental y tesis del Portfolio Manager (TradingAgents v0.7.1)
 
-Este parche se aplica sobre TradingAgents v0.7.1 y lo prepara para el estudio en vivo del 1 al 31 de enero de 2027. Con él, las 1.412 pruebas de TradingAgents siguen pasando y se añaden 35 nuevas (1.447 en total, que pasan; aparte, una se salta si no está instalado `langchain_aws`). Comprobado el 24/12/2026 sobre el commit `c4544913` (etiqueta v0.7.1) con langchain-anthropic 1.9.3 y anthropic 2.25.0.
+Este parche se aplica sobre TradingAgents v0.7.1 y lo prepara para el estudio en vivo del 1 al 31 de enero de 2027. Con él, las 1.412 pruebas de TradingAgents siguen pasando y se añaden 36 nuevas (1.448 en total, que pasan; aparte, una se salta si no está instalado `langchain_aws`). Comprobado el 24/12/2026 sobre el commit `c4544913` (etiqueta v0.7.1) con langchain-anthropic 1.9.3 y anthropic 2.25.0, y de nuevo el 31/12/2026 en la VM tras añadir el precio objetivo obligatorio (1.448 pasan).
 
 ## Qué cambia
 
@@ -24,6 +24,8 @@ Este parche se aplica sobre TradingAgents v0.7.1 y lo prepara para el estudio en
    - separar lo que puede mover el valor en unas 15 sesiones de su valor a largo plazo;
    - cerrar con una «Fundamental thesis»: pilares, qué los invalidaría y el próximo catalizador.
 3. **Decisión del Portfolio Manager con campos de tesis**: `horizon_sessions`, `thesis_pillars`, `invalidation_conditions`, `catalysts` y `conviction`. Se guardan en el log. Si alguno sale mal escrito, se anula solo ese campo, no la decisión.
+   - **Precio objetivo siempre** (desde el 31/12/2026, decisión de Javier, §11 del plan): el esquema JSON que se envía a la API exige `price_target` como un número, y el prompt lo pide «al final del horizonte, también para Hold, Underweight o Sell». Así cada decisión del PM lleva su precio objetivo. El modelo de Python lo sigue admitiendo vacío: un valor que no sea un número anula solo ese campo, como en TradingAgents.
+   - **Idioma**: con `TRADINGAGENTS_OUTPUT_LANGUAGE="Spanish (Spain)"` (configuración fijada desde el 31/12/2026) los agentes escriben en español de España. TradingAgents deja en inglés las líneas que lee el programa (`**Rating**:` y `FINAL TRANSACTION PROPOSAL:`), y los títulos de los campos los escribe su código.
 4. **Registro completo de cada llamada al modelo** (`tradingagents/registro_llamadas.py`). Si defines `TRADINGAGENTS_CALL_LOG_DIR`, cada ejecución deja un archivo JSONL en `<carpeta>/<fecha>/<valor>_<hora UTC>.jsonl` con:
    - una línea `run` con los ajustes de la ejecución (`run_settings`, ahora con temperatura, máximo de tokens, reintentos y esfuerzo);
    - por cada llamada, una línea `start` (nodo del grafo, mensajes completos que recibe el modelo y parámetros sin claves) y una línea `end` (modelo que dice la API, motivo de parada, tokens, texto, llamadas a herramientas y segundos), o una línea `error`;

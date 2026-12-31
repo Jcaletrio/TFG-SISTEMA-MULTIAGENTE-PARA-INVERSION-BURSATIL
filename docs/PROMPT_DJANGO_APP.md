@@ -287,9 +287,9 @@ El programa tiene 14 pestañas en tres grupos del panel lateral: «Día a día»
 
 ### 6.2 Recomendaciones
 
-- **Selector** de fecha (calendario con los días que tienen datos marcados) y de valor.
+- **Selector** de día y de valor. Se busca por el **día para el que valen** las recomendaciones (el del PDF de las 08:00), no por la noche en que las decidieron los agentes, que se dice al lado (decisión de Javier del 31/12/2026).
 - **Mapa de calor valor × fecha** con el rating de cada día: color de la escala, símbolo y la palabra al pasar el ratón.
-- **Tabla del día:** valor, empresa, rating, cambio frente al día anterior, entrada, stop, objetivo y divisa.
+- **Tabla del día:** valor, empresa, rating, cambio frente al día anterior, entrada, stop, precio objetivo, divisa, horizonte en sesiones y convicción. Todo lo fijo en español de España, con las mismas palabras que el PDF (31/12/2026).
 - **Ficha del valor:** tesis, pilares, lo que la invalidaría, catalizadores y plan del trader, sacados con `n8n_telegram.pdf_diario.campos_pm` (lo mismo que lleva el PDF); historial de ratings del valor como gráfico de escalones; la nota de tesis de Obsidian, en solo lectura; y «Descargar el PDF de ese día» si está en `intercambio/telegram/`.
 - **Desde el 01/02:** los informes de los cuatro analistas, el debate alcista y bajista, el Research Manager, el Trader y el debate de riesgo (con `tfg.comun.registro.leer_ejecuciones` sobre `fo/.tradingagents/logs`), y el precio del valor con los ratings marcados y la etiqueta que salió. Con los datos reales, en enero no: el plan fija que el humano ve el PDF, Obsidian e Investing, y un gráfico de precios con los ratings pasados le diría si los agentes aciertan. Javier decidió el 28/12/2026 no verlos en enero (no hay cambio del plan). En el modo de prueba se ven siempre, con informes sintéticos que tienen la misma estructura que los reales (cuatro analistas, debate alcista y bajista, Research Manager, Trader, debate de riesgo y PM), para poder revisar cómo se presentan.
 

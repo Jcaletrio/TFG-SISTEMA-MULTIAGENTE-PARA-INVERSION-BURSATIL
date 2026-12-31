@@ -1088,7 +1088,7 @@ def telegram_y_cadena(ctx: Contexto) -> None:
         envio = pd.Timestamp(momento).tz_convert("Europe/Madrid")
         mensajes.append({"id": len(mensajes) + 1, "type": "message", "date": envio.strftime("%Y-%m-%dT%H:%M:%S"),
                          "date_unixtime": str(int(envio.timestamp())), "from": "TFG SISTEMA MULTIAGENTE",
-                         "file": f"files/recomendaciones_{dia}.pdf",
+                         "file": f"files/recomendaciones_{sesion}.pdf",
                          "text": f"{MARCA_PRUEBA} · Sistema 2 · Recomendaciones del día {sesion} (decididas la noche del {dia})"
                                  + (f"\n\n{pie}" if pie else "")})
     sesion_tr(ctx, FECHA_DEMO, "07:47")

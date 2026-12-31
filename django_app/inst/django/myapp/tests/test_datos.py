@@ -423,7 +423,7 @@ class SincronizarEnLaAplicacion(TestCase):
         with reloj(2027, 1, 15):
             self.client.post("/datos/actualizar/")
             r = self.client.get("/")
-        self.assertRegex(r.content.decode(), r'<b>NVDA</b>\s*<span style="color: [^"]+">[^<]* Hold</span>')
+        self.assertRegex(r.content.decode(), r'<b>NVDA</b>\s*<span style="color: [^"]+">[^<]* Mantener</span>')
         self.assertRegex(r.content.decode(), r'<b>AMD</b>\s*<span class="cinta__sin"')        # sin datos: «—»
 
 

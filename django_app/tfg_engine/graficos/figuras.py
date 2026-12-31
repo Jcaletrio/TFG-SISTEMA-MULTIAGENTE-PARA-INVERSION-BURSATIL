@@ -93,7 +93,7 @@ def mapa_ratings(fechas: Sequence[str], valores: Sequence[str], nombres: dict[st
             r = (ratings.get(f) or {}).get(v)
             fila_z.append(ORDEN_RATINGS.index(r) if r in RATINGS else None)
             fila_t.append(RATINGS[r]["simbolo"] if r in RATINGS else "")
-            fila_a.append(f"{r} ({RATINGS[r]['es']})" if r in RATINGS else "sin decisión")
+            fila_a.append(RATINGS[r]["es"] if r in RATINGS else "sin decisión")
         z.append(fila_z)
         texto.append(fila_t)
         ayuda.append(fila_a)
@@ -122,11 +122,11 @@ def escalones(fechas: Sequence[str], ratings: Sequence[str | None], nombre: str)
                              hoverinfo="skip", showlegend=False, connectgaps=False))
     fig.add_trace(go.Scatter(x=x, y=y, mode="markers", showlegend=False, name=nombre,
                              marker=dict(size=10, color=colores, line=dict(color=PALETA["superficie"], width=2)),
-                             customdata=[f"{r} ({RATINGS[r]['es']})" if r in RATINGS else "sin decisión"
-                                         for r in ratings],
+                             customdata=[RATINGS[r]["es"] if r in RATINGS else "sin decisión" for r in ratings],
                              hovertemplate="%{x} · %{customdata}<extra></extra>"))
     fig.update_yaxes(range=[-0.5, len(ORDEN_RATINGS) - 0.5], tickvals=list(range(len(ORDEN_RATINGS))),
-                     ticktext=[f"{RATINGS[r]['simbolo']} {r}" for r in reversed(ORDEN_RATINGS)], showgrid=True)
+                     ticktext=[f"{RATINGS[r]['simbolo']} {RATINGS[r]['es']}" for r in reversed(ORDEN_RATINGS)],
+                     showgrid=True)
     fig.update_xaxes(type="category", nticks=min(len(x), 16), tickangle=0)
     fig.update_layout(margin=dict(l=110, r=16, t=16, b=40), height=260)
     return fig
@@ -436,12 +436,12 @@ def precio_con_ratings(fechas: Sequence[str], cierres: Sequence[float], decision
             acierto = d.get("acierto")
             xs.append(d["fecha"])
             ys.append(cierres[i])
-            ayudas.append(f"PM: {r} ({RATINGS[r]['es']})<br>Etiqueta: "
-                          + (f"{etiqueta} ({RATINGS[etiqueta]['es']}), conocida el {_dia(d['conocida_en'])}"
+            ayudas.append(f"PM: {RATINGS[r]['es']}<br>Etiqueta: "
+                          + (f"{RATINGS[etiqueta]['es']}, conocida el {_dia(d['conocida_en'])}"
                              if etiqueta else "aún no se conoce")
                           + ("" if acierto is None else ("<br>✓ acierta" if acierto else "<br>✕ no acierta")))
         if xs:
-            fig.add_trace(go.Scatter(x=xs, y=ys, mode="markers", name=r, customdata=ayudas,
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="markers", name=RATINGS[r]["es"], customdata=ayudas,
                                      marker=dict(size=11, color=RATINGS[r]["color"], symbol=forma[r],
                                                  line=dict(color=PALETA["superficie"], width=2)),
                                      hovertemplate="%{x|%d/%m/%Y}<br>%{customdata}<extra></extra>"))

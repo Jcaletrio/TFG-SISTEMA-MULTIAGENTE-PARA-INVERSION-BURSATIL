@@ -182,7 +182,9 @@ SALIDAS: tuple[Salida, ...] = (
            "JSON", "maquina_virtual/gasto_azure.py", "cada noche, al final de la rutina", SIEMPRE),
     Salida("respaldo_estado", ("operacion",), "intercambio/estado/vm/respaldo.json",
            "JSON", "maquina_virtual/respaldo.py", "al final de la ventana de la noche (23:15)", SIEMPRE),
-    Salida("pdf_diario", ("recomendaciones",), "intercambio/telegram/<fecha>/recomendaciones_<fecha>.pdf",
+    # La carpeta, con la noche en que se decidieron; el nombre, con el día para el que valen (desde el 31/12/2026; los
+    # PDF de antes llevan la noche en los dos sitios)
+    Salida("pdf_diario", ("recomendaciones",), "intercambio/telegram/<fecha>/recomendaciones_<sesion>.pdf",
            "PDF", "n8n_telegram/pdf_diario.py", "cada mañana laborable, a las 08:00", SIEMPRE),
     Salida("avisos", ("operacion",), "intercambio/telegram/avisos_enviados.json",
            "JSON", "n8n_telegram/avisos.py", "en cada ventana", SIEMPRE),

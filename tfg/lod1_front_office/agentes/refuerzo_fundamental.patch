@@ -416,10 +416,10 @@ index 0000000..7c13192
 +        assert llm._client.default_headers["anthropic-version"] == "2023-06-01"
 diff --git a/tests/test_thesis_fields.py b/tests/test_thesis_fields.py
 new file mode 100644
-index 0000000..608b620
+index 0000000..4751e69
 --- /dev/null
 +++ b/tests/test_thesis_fields.py
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,80 @@
 +"""Thesis fields of the Portfolio Manager's decision and the standing-thesis ledger."""
 +
 +from __future__ import annotations
@@ -446,6 +446,21 @@ index 0000000..608b620
 +    assert "**Catalysts**:\n- 2027-01-27: Q4 earnings" in md
 +    empty = render_pm_decision(PortfolioDecision(rating="Hold", executive_summary="s", investment_thesis="t"))
 +    assert "**Horizon (sessions)**: not provided" in empty and "**Catalysts**: not provided" in empty
++
++
++@pytest.mark.unit
++def test_price_target_is_a_required_number_in_the_api_schema():
++    from anthropic import transform_schema
++
++    for schema in (PortfolioDecision.model_json_schema(), transform_schema(PortfolioDecision)):
++        assert schema["properties"]["price_target"]["type"] == "number"
++        assert "price_target" in schema["required"]
++    # The Python model stays lenient: a value that is not one number nulls only that field.
++    assert PortfolioDecision(rating="Hold", executive_summary="s", investment_thesis="t",
++                             price_target="150-160").price_target is None
++    md = render_pm_decision(PortfolioDecision(rating="Sell", executive_summary="s", investment_thesis="t",
++                                              price_target=131.5))
++    assert "**Price Target**: 131.5" in md
 +
 +
 +@pytest.mark.unit
@@ -527,7 +542,7 @@ index 961d582..3fb5336 100644
          )
  
 diff --git a/tradingagents/agents/managers/portfolio_manager.py b/tradingagents/agents/managers/portfolio_manager.py
-index 0537b5e..e0cc2a2 100644
+index 0537b5e..87b3a6e 100644
 --- a/tradingagents/agents/managers/portfolio_manager.py
 +++ b/tradingagents/agents/managers/portfolio_manager.py
 @@ -18,6 +18,7 @@ from tradingagents.agents.context import (
@@ -556,21 +571,73 @@ index 0537b5e..e0cc2a2 100644
  **Risk Analysts Debate History:**
  {history}
  
-@@ -72,6 +75,9 @@ Write these sections, in this order, starting with the rating on its own line:
+@@ -72,6 +75,10 @@ Write these sections, in this order, starting with the rating on its own line:
  - **Rating**: exactly one of Buy / Overweight / Hold / Underweight / Sell
  - **Executive Summary**: the call and how to act on it
  - **Investment Thesis**: the evidence that decided it, and what would change it
 +- **Horizon (sessions)**: the trading sessions over which the call should be judged
++- **Price Target**: the price you expect at the end of that horizon, one number in the quote currency (always, also for Hold, Underweight or Sell)
 +- **Thesis Pillars**, **Invalidation Conditions** (each measurable: a price level, a reported figure or a dated event) and **Catalysts** (dated, only from the evidence)
 +- **Conviction**: low, medium or high
  
  {NO_EXTERNAL_TOOLS}{get_language_instruction()}"""
  
 diff --git a/tradingagents/agents/schemas.py b/tradingagents/agents/schemas.py
-index be561f2..bdafbf9 100644
+index be561f2..484fbc6 100644
 --- a/tradingagents/agents/schemas.py
 +++ b/tradingagents/agents/schemas.py
-@@ -258,12 +258,71 @@ class PortfolioDecision(BaseModel):
+@@ -21,7 +21,7 @@ from __future__ import annotations
+ from enum import StrEnum
+ from typing import Literal
+ 
+-from pydantic import BaseModel, Field, field_validator
++from pydantic import BaseModel, ConfigDict, Field, field_validator
+ 
+ # LLMs sometimes write a placeholder string ("None", "N/A", ...) into an optional
+ # numeric field instead of omitting it. Coerce those to None so the structured
+@@ -218,6 +218,21 @@ def render_trader_proposal(proposal: TraderProposal) -> str:
+ # ---------------------------------------------------------------------------
+ 
+ 
++def _require_price_target(schema: dict) -> None:
++    """TFG patch: every Portfolio Manager decision carries a price target, as a single number.
++
++    The Python model keeps the field optional (a value that is not one number nulls only that field,
++    as upstream), but the JSON schema sent to the API lists it as a required number, so the
++    structured output always gives one.
++    """
++    props = schema.get("properties", {})
++    if "price_target" in props:
++        props["price_target"] = {"type": "number", "description": props["price_target"].get("description", "")}
++        required = schema.setdefault("required", [])
++        if "price_target" not in required:
++            required.append("price_target")
++
++
+ class PortfolioDecision(BaseModel):
+     """Structured output produced by the Portfolio Manager.
+ 
+@@ -227,6 +242,8 @@ class PortfolioDecision(BaseModel):
+     the rating-scale guidance.
+     """
+ 
++    model_config = ConfigDict(json_schema_extra=_require_price_target)
++
+     rating: PortfolioRating = Field(
+         description=(
+             "The final position rating. Exactly one of Buy / Overweight / Hold / "
+@@ -252,18 +269,81 @@ class PortfolioDecision(BaseModel):
+     )
+     price_target: float | None = Field(
+         default=None,
+-        description="Optional target price in the instrument's quote currency.",
++        description=(
++            "Target price in the instrument's quote currency: the price you expect at the end of the "
++            "horizon in sessions. Always give one single number, also for Hold, Underweight or Sell "
++            "(then the level you expect the price to hold at or fall to)."
++        ),
+     )
+     time_horizon: str | None = Field(
          default=None,
          description="Optional recommended holding period, e.g. '3-6 months'.",
      )
@@ -642,7 +709,7 @@ index be561f2..bdafbf9 100644
  
  def render_pm_decision(decision: PortfolioDecision) -> str:
      """Render a PortfolioDecision back to the markdown shape the rest of the system expects.
-@@ -285,6 +344,16 @@ def render_pm_decision(decision: PortfolioDecision) -> str:
+@@ -285,6 +365,16 @@ def render_pm_decision(decision: PortfolioDecision) -> str:
      target = decision.price_target if decision.price_target is not None else "not provided"
      parts.extend(["", f"**Price Target**: {target}"])
      parts.extend(["", f"**Time Horizon**: {decision.time_horizon or 'not provided'}"])

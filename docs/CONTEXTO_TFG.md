@@ -287,7 +287,7 @@ Regla que se siguió con todos: de la literatura se toman **ideas**, no código 
 - **Qué hace:** sociedad de trading con analistas (mercado, sentimiento, noticias, fundamental), investigadores alcista y bajista que debaten, un Research Manager que decide el plan, un Trader que propone la operación (entrada y stop), un debate de riesgo (agresivo, conservador, neutral) y un Portfolio Manager que da el rating final de cinco niveles. Tiene memoria propia (`trading_memory.md`, desde la v0.2.4) que liquida cada decisión a 5 sesiones y guarda una reflexión.
 - **Crítica que hay que citar:** su evaluación original cubre solo tres meses y tres valores; FINSABER lo critica expresamente.
 - **Qué se hizo con él en el TFG:** es el sistema evaluado (M01 en el inventario, con sus doce roles como componentes M02–M13). Parche `refuerzo_fundamental.patch` (sección 11.4): tres herramientas fundamentales calculadas por código a fecha de análisis, instrucciones del fundamental, campos de tesis del PM, ledger de tesis, **registro completo de cada llamada al modelo** (`registro_llamadas.py`), versión de la API fijable y, desde el 24/12, esfuerzo también en Haiku, salida estructurada nativa y los modelos 5.5 en el catálogo. 1.447 pruebas pasan (1 se salta si falta `langchain_aws`).
-- **Configuración fijada:** una ronda de debate y una de riesgo, inglés, 3 reintentos, Sonnet 5.5 (profundo) / Haiku 5.5 (rápido), sin temperatura y con esfuerzo low (sección 10.4).
+- **Configuración fijada:** una ronda de debate y una de riesgo, español de España (desde el 31/12/2026; antes, inglés), 3 reintentos, Sonnet 5.5 (profundo) / Haiku 5.5 (rápido), sin temperatura y con esfuerzo low (sección 10.4).
 - **Scripts que leen sus salidas:** `comun/registro.py` (logs `full_states_log_*.json`), `registro_tesis.py`, `memoria_a_obsidian.py`, `libro_carteras.py` (rating del PM desde `trading_memory.md`), toda la validación de agentes.
 
 ### 3.2 Trading-R1 (Tauric Research) — la etiqueta con que se puntúa todo
@@ -836,10 +836,10 @@ TRADINGAGENTS_ANTHROPIC_EFFORT=low                  # razonan siempre; el esfuer
 TRADINGAGENTS_MAX_TOKENS=8192
 TRADINGAGENTS_MAX_DEBATE_ROUNDS=1
 TRADINGAGENTS_MAX_RISK_ROUNDS=1
-TRADINGAGENTS_OUTPUT_LANGUAGE=English
+TRADINGAGENTS_OUTPUT_LANGUAGE="Spanish (Spain)"      # desde el 31/12/2026 (§11 del plan)
 TRADINGAGENTS_LLM_MAX_RETRIES=3
 TRADINGAGENTS_CALL_LOG_DIR=/srv/tfg/fo/.tradingagents/llamadas
-TFG_PRECIOS_USD_MTOK=claude-haiku-5-5=0.10/0.50/0.50/2.50@100000;claude-sonnet-5-5=2.00/10.00
+TFG_PRECIOS_USD_MTOK="claude-haiku-5-5=0.10/0.50/0.50/2.50@100000;claude-sonnet-5-5=2.00/10.00"
 TFG_TOPE_DIARIO_USD=4.00            # rutina
 TFG_TOPE_DIARIO_PRUEBAS_USD=10.00   # repeticiones y perturbaciones de la LoD2
 TFG_TOPE_MENSUAL_USD=35.00          # todo junto (el mismo límite tiene el espacio de trabajo de Anthropic)

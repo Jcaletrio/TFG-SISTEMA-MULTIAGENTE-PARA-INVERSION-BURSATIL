@@ -135,8 +135,12 @@ def main() -> int:
         try:
             from pypdf import PdfReader
             texto = "\n".join(p.extract_text() for p in PdfReader(str(salida)).pages)
-            ok("Sobreponderar (Overweight)" in texto and "0123456789abcdef" in texto and "<font" in texto,
+            ok("Sobreponderar" in texto and "(Overweight)" not in texto and "0123456789abcdef" in texto
+               and "<font" in texto,
                "el PDF lleva la escala en español, la cabeza de la LoD3 al pie y el marcado como texto (no interpretado)")
+            ok("123,40 USD" in texto and "media" in texto and "Horizonte: 15 sesiones" in texto
+               and "not provided" not in texto and "medium" not in texto,
+               "el PDF lleva el precio objetivo con su moneda, la convicción y el horizonte, en español")
             ok(not any(x in texto for x in ("VaR", "Expected Shortfall", "Sharpe", "drawdown", "cortacircuitos", "límites de riesgo", "alerta de la cartera")),
                "el PDF no lleva ninguna métrica en sombra (H4)")
         except ImportError:
@@ -145,6 +149,17 @@ def main() -> int:
         rc1 = pdf.main(["--fecha", fecha, "--intercambio", str(inter), "--cabeza", str(cabeza), "--enviar"])
         rc2 = pdf.main(["--fecha", fecha, "--intercambio", str(inter), "--cabeza", str(cabeza), "--enviar"])
         docs = [x for x in PEDIDAS if x[0].endswith("/sendDocument")]
+        ok((inter / "telegram" / fecha / "recomendaciones_2027-01-13.pdf").is_file()
+           and not (inter / "telegram" / fecha / f"recomendaciones_{fecha}.pdf").exists(),
+           "el PDF de la noche del martes 12/01 se llama con el día de su sesión (miércoles 13/01)")
+        ok(pdf.nombre_pdf("2027-01-08") == "recomendaciones_2027-01-11.pdf",
+           "el PDF de la noche del viernes se llama con el lunes")
+        ok(pdf.plan_trader_es("**Action**: Sell\n\n**Reasoning**: Porque sí.\n\n**Entry Price**: 1234.5\n\n"
+                              "**Stop Loss**: 165.0\n\n**Position Sizing**: La mitad.\n\nFINAL TRANSACTION PROPOSAL: **SELL**")
+           == [("Acción", "Vender"), ("Precio de entrada", "1.234,50"), ("Stop de pérdidas", "165,00"),
+               ("Tamaño de la posición", "La mitad."), ("Razonamiento", "Porque sí.")]
+           and pdf.plan_trader_es("Plan libre. FINAL TRANSACTION PROPOSAL: **HOLD**") == [("", "Plan libre.")],
+           "el plan del trader va con títulos en español, números con coma y sin la propuesta final en inglés")
         ok(rc1 == rc2 == 0 and len(docs) == 1 and docs[0][2].startswith("multipart/form-data")
            and b"%PDF-" in docs[0][1], "el PDF sale una sola vez por fecha, como documento")
         pie = docs[0][1].split(b'name="caption"\r\n\r\n', 1)[1].split(b"\r\n--", 1)[0].decode()

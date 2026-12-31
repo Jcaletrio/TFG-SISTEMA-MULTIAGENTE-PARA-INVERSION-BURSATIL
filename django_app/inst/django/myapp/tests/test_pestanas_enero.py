@@ -35,6 +35,12 @@ PESTANAS = ("/", "/pestana/recomendaciones/", "/pestana/diario/", "/pestana/cart
 _ESTUDIO: list[Path] = []
 
 
+def _dia_de(noche: str) -> str:
+    from tfg_engine.front_office import recomendaciones as fo_rec
+
+    return fo_rec.dia_de(noche)
+
+
 def estudio() -> Path:
     """Un estudio de prueba ligero (sin los scripts de cálculo) para este módulo, con un PDF y una cadena de la LoD3
     hechos a mano (sin calcular no los hay)."""
@@ -42,7 +48,9 @@ def estudio() -> Path:
         raiz = Path(tempfile.mkdtemp(prefix="tfg_enero_")) / "datos_demo"
         demo.generar(raiz, calcular=False, progreso=lambda _t: None)
         noche = sorted(p.name for p in (raiz / "intercambio" / "recomendaciones").iterdir())[-1]
-        pdf = raiz / "intercambio" / "telegram" / noche / f"recomendaciones_{noche}.pdf"
+        from n8n_telegram.pdf_diario import nombre_pdf
+
+        pdf = raiz / "intercambio" / "telegram" / noche / nombre_pdf(noche)          # con el día, desde el 31/12/2026
         pdf.parent.mkdir(parents=True, exist_ok=True)
         pdf.write_bytes(b"%PDF-1.4\n% DATOS DE PRUEBA\n")
         cadena = raiz / "lod3" / "auditoria_lod3" / "cadena.csv"
@@ -111,7 +119,7 @@ class ConDatosDePrueba(_ConEstudio, TestCase):
         self.assertEqual(len(r.context["fichas"]), 10)
         self.assertTrue(all(f["rating"] for f in r.context["fichas"]))
         self.assertTrue(r.context["cuadricula"]["columnas"])
-        self.assertContains(r, "Recomendaciones de anoche")
+        self.assertContains(r, "Recomendaciones del día")
         self.assertContains(r, "Últimas 7 ventanas")
 
     def test_recomendaciones_con_ficha_historial_e_informe_completo(self):
@@ -127,6 +135,55 @@ class ConDatosDePrueba(_ConEstudio, TestCase):
         self.assertContains(r, informe["secciones"][0]["titulo"])
         self.assertFalse(r.context["informe_bloqueado"])
 
+    def test_se_busca_por_el_dia_para_el_que_valen(self):
+        from tfg_engine.front_office import recomendaciones as fo_rec
+
+        noche = sorted(p.name for p in (self.raiz / "intercambio" / "recomendaciones").iterdir())[-1]
+        dia = fo_rec.dia_de(noche)
+        self.assertGreater(dia, noche)
+        r = self.client.get(f"/pestana/recomendaciones/?dia={dia}&valor=NVDA")
+        self.assertEqual((r.context["dia_sel"], r.context["fecha"]), (dia, noche))
+        self.assertEqual(r.context["fechas"][0]["dia"], dia)                 # el selector, con días
+        self.assertContains(r, f"Recomendaciones para el {fo_rec.texto_dia(dia)}")
+        self.assertContains(r, f"decididas la noche del {fo_rec.texto_dia(noche)}")
+        self.assertContains(r, 'title="Horizonte en sesiones">Horizonte</th>')
+        self.assertContains(r, f'href="?dia={dia}&amp;valor=ANT"')
+        self.assertEqual(r.context["historial_tabla"][0]["fecha"], dia)
+        # el enlace antiguo, con la noche, lleva al mismo día
+        self.assertEqual(self.client.get(f"/pestana/recomendaciones/?fecha={noche}").context["dia_sel"], dia)
+
+    def test_la_ficha_en_espanol(self):
+        r = self.client.get("/pestana/recomendaciones/?valor=NVDA")
+        ficha, html = r.context["ficha"], r.content.decode()
+        self.assertIn(ficha["conviccion"], ("baja", "media", "alta"))
+        self.assertTrue(ficha["horizonte"].isdigit())
+        self.assertRegex(ficha["objetivo"], r"^[\d.]+,\d\d USD$")
+        etiquetas = [e for e, _v in ficha["plan"]]
+        self.assertEqual(etiquetas[0], "Acción")
+        self.assertIn(dict(ficha["plan"])["Acción"], ("Comprar", "Mantener", "Vender"))
+        self.assertIn("Precio de entrada", etiquetas)
+        for ingles in ("FINAL TRANSACTION PROPOSAL", "not provided", ">Overweight<", ">Underweight<", "PDF de la noche"):
+            self.assertNotIn(ingles, html)
+        for f in r.context["fichas"]:
+            self.assertIn(f["conviccion"], ("baja", "media", "alta"))
+            self.assertTrue(f["horizonte"].isdigit())
+
+    def test_el_pdf_se_encuentra_con_el_nombre_antiguo_y_con_el_nuevo(self):
+        from tfg_engine.operacion import estado as op_estado
+
+        noches = sorted(p.name for p in (self.raiz / "intercambio" / "recomendaciones").iterdir())
+        antigua = noches[-2]                                      # sin PDF en este estudio ligero
+        pdf = self.raiz / "intercambio" / "telegram" / antigua / f"recomendaciones_{antigua}.pdf"
+        pdf.parent.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(b"%PDF-1.4\n")
+        try:
+            self.assertEqual(op_estado.pdf(self.raiz, antigua), pdf)
+            self.assertEqual(set(op_estado.pdfs(self.raiz)), {antigua, noches[-1]})
+            self.assertEqual(op_estado.pdf(self.raiz, noches[-1]).name, f"recomendaciones_{_dia_de(noches[-1])}.pdf")
+        finally:
+            pdf.unlink()
+            pdf.parent.rmdir()
+
     def test_un_parametro_raro_no_rompe_nada(self):
         r = self.client.get("/pestana/recomendaciones/?fecha=../../etc&valor=<script>")
         self.assertEqual(r.status_code, 200)
@@ -134,10 +191,13 @@ class ConDatosDePrueba(_ConEstudio, TestCase):
         self.assertEqual(r.context["valor"], "ANT")
 
     def test_el_pdf_se_descarga_con_la_marca_en_el_nombre(self):
+        from tfg_engine.front_office import recomendaciones as fo_rec
+
         noche = sorted(p.name for p in (self.raiz / "intercambio" / "telegram").iterdir() if p.is_dir())[-1]
-        r = self.client.get(f"/pestana/recomendaciones/pdf/{noche}/")
+        dia = fo_rec.dia_de(noche)
+        r = self.client.get(f"/pestana/recomendaciones/pdf/{dia}/")                # se pide por el día
         self.assertEqual(r.status_code, 200)
-        self.assertIn("_DATOS_DE_PRUEBA.pdf", r["Content-Disposition"])
+        self.assertIn(f"recomendaciones_{dia}_DATOS_DE_PRUEBA.pdf", r["Content-Disposition"])
         self.assertEqual(b"".join(r.streaming_content)[:8], b"%PDF-1.4")
         self.assertEqual(self.client.get("/pestana/recomendaciones/pdf/2027-01-01/").status_code, 404)
         self.assertEqual(self.client.get("/pestana/recomendaciones/pdf/no-es-fecha/").status_code, 404)

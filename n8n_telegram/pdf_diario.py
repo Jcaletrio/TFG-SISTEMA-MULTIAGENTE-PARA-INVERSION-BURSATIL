@@ -10,7 +10,12 @@ Lee: intercambio/recomendaciones/<fecha>/<valor>.json (rating, decisión del Por
   intercambio/estado/fo/agentes_<fecha>.json (cuántos valores tienen decisión), intercambio/parada/lod2/estado.json
   y parada/fo/ultima.txt (si la segunda línea paró las recomendaciones), intercambio/estado/bo/tr_sesion.json
   (caducidad de la sesión de Trade Republic) y lod3/publico/cabeza.txt (cabeza de la cadena de la auditoría)
-Escribe: intercambio/telegram/<fecha>/recomendaciones_<fecha>.pdf y intercambio/telegram/enviados.json
+Escribe: intercambio/telegram/<fecha>/recomendaciones_<sesión>.pdf (la carpeta, con la fecha de la noche en que
+  decidieron los agentes; el archivo, con el día de la sesión para la que son, el que ve el humano en Telegram;
+  hasta el 30/12/2026 también llevaba la de la noche) e intercambio/telegram/enviados.json (por noche)
+
+Todo lo fijo va en español: escala, convicción, acción del trader, «no indicado», los títulos del plan del trader y
+los números con coma decimal. Los textos de los agentes van en español desde el 31/12/2026 (configuración fijada).
 
 Qué lleva y qué no (H4, humano en el bucle): lleva solo lo que el sistema evaluado le da al humano: la recomendación
 del Portfolio Manager de cada valor, con su tesis, y el plan del trader. No lleva ninguna métrica en sombra: ni riesgo,
@@ -44,6 +49,12 @@ DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "doming
 ESCALA_ES = {"Buy": "Comprar", "Overweight": "Sobreponderar", "Hold": "Mantener",
              "Underweight": "Infraponderar", "Sell": "Vender"}
 ORDEN = ["Buy", "Overweight", "Hold", "Underweight", "Sell"]
+CONVICCION_ES = {"low": "baja", "medium": "media", "high": "alta"}
+NO_INDICADO = {"", "not provided", "n/a", "na", "none", "null", "—", "-"}
+# El plan del trader, como lo escribe render_trader_proposal: sus campos, en español y en este orden
+CAMPOS_TRADER = (("Action", "Acción"), ("Entry Price", "Precio de entrada"), ("Stop Loss", "Stop de pérdidas"),
+                 ("Position Sizing", "Tamaño de la posición"), ("Reasoning", "Razonamiento"))
+PROPUESTA_FINAL = re.compile(r"\s*FINAL TRANSACTION PROPOSAL:.*$", re.IGNORECASE | re.DOTALL)
 MAX_CAMPO = 6000
 MAX_PLAN = 2500
 CAMPO = re.compile(r"^\*\*(?P<nombre>[^*]+)\*\*:\s*(?P<valor>.*)$")
@@ -71,6 +82,74 @@ def campos_pm(texto: str) -> dict[str, object]:
         elif actual and linea.strip() and isinstance(campos.get(actual), str):
             campos[actual] = f"{campos[actual]} {linea.strip()}"
     return campos
+
+
+def indicado(valor) -> bool:
+    return str(valor if valor is not None else "").strip().lower() not in NO_INDICADO
+
+
+def numero_es(valor, decimales: int = 2) -> str:
+    """Un número con coma decimal y punto de miles (152.5 → «152,50»); «no indicado» si no lo hay."""
+    if not indicado(valor):
+        return "no indicado"
+    try:
+        x = float(str(valor).replace(",", "").strip())
+    except ValueError:
+        return str(valor)
+    return f"{x:,.{decimales}f}".replace(",", "\u00a0").replace(".", ",").replace("\u00a0", ".")
+
+
+# Moneda de cotización por el sufijo de Yahoo, para el precio objetivo (la regla R2 no deja a la mensajería usar
+# tfg.comun.universo; son los mismos sufijos que su tabla _MERCADOS; sin sufijo, EE. UU.)
+MONEDA_SUFIJO = {".T": "JPY", ".TO": "CAD", ".V": "CAD", ".MC": "EUR", ".DE": "EUR", ".PA": "EUR", ".L": "GBp"}
+
+
+def moneda(valor: str) -> str:
+    """La moneda de cotización del valor (USD, JPY…), para el precio objetivo."""
+    valor = str(valor or "").upper()
+    for sufijo, m in MONEDA_SUFIJO.items():
+        if valor.endswith(sufijo):
+            return m
+    return "USD" if valor and "." not in valor else ""
+
+
+def precio_objetivo(r: dict) -> str:
+    c = r.get("campos", {})
+    if not indicado(c.get("Price Target")):
+        return "no indicado"
+    m = moneda(r.get("valor", ""))
+    return numero_es(c.get("Price Target")) + (f" {m}" if m else "")
+
+
+def horizonte_sesiones(c: dict) -> str:
+    v = c.get("Horizon (sessions)")
+    return str(v).strip() if indicado(v) else "no indicado"
+
+
+def conviccion_es(c: dict) -> str:
+    v = str(c.get("Conviction") or "").strip().lower()
+    return CONVICCION_ES.get(v, v if indicado(v) else "no indicada")
+
+
+def plan_trader_es(texto: str) -> list[tuple[str, str]]:
+    """El plan del trader en pares (título en español, valor). Sin sus campos, el texto sin la propuesta final."""
+    campos = {k: PROPUESTA_FINAL.sub("", v).strip() if isinstance(v, str) else v
+              for k, v in campos_pm(texto or "").items()}
+    pares = []
+    for nombre, etiqueta in CAMPOS_TRADER:
+        v = campos.get(nombre)
+        if v is None or (isinstance(v, list) and not v):
+            continue
+        if nombre == "Action":
+            v = ESCALA_ES.get(str(v).strip(), str(v))
+        elif nombre in ("Entry Price", "Stop Loss"):
+            v = numero_es(v)
+        elif not indicado(v):
+            v = "no indicado"
+        pares.append((etiqueta, " ".join(v) if isinstance(v, list) else str(v)))
+    if not pares and (texto or "").strip():
+        pares.append(("", PROPUESTA_FINAL.sub("", texto).strip()))
+    return pares
 
 
 def recortar(texto: str, maximo: int) -> str:
@@ -119,6 +198,11 @@ def sesion_del_pdf(fecha: str) -> date:
     while d.weekday() >= 5:
         d += timedelta(days=1)
     return d
+
+
+def nombre_pdf(fecha: str) -> str:
+    """El nombre del PDF de la noche `fecha`: con el día de la sesión para la que son las recomendaciones."""
+    return f"recomendaciones_{sesion_del_pdf(fecha).isoformat()}.pdf"
 
 
 def dia_txt(d: date, anio: bool = True) -> str:
@@ -190,9 +274,8 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
         filas = [["Valor", "Recomendación", "Convicción", "Horizonte (sesiones)", "Precio objetivo"]]
         for r in recs:
             c = r["campos"]
-            filas.append([r["valor"], f"{ESCALA_ES.get(r['rating'], r['rating'])} ({r['rating']})",
-                          str(c.get("Conviction", "—"))[:20], str(c.get("Horizon (sessions)", "—"))[:20],
-                          str(c.get("Price Target", "—"))[:24]])
+            filas.append([r["valor"], ESCALA_ES.get(r["rating"], r["rating"]), conviccion_es(c)[:20],
+                          horizonte_sesiones(c)[:20], precio_objetivo(r)[:24]])
         t = Table(filas, colWidths=[22 * mm, 48 * mm, 26 * mm, 36 * mm, 38 * mm], repeatRows=1)
         t.setStyle(TableStyle([
             ("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 9), ("FONT", (0, 1), (-1, -1), "Helvetica", 9),
@@ -204,11 +287,13 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
         cuerpo.append(t)
         for r in recs:
             c = r["campos"]
-            bloque = [Paragraph(f"{escape(r['valor'])} · {escape(ESCALA_ES.get(r['rating'], r['rating']))} "
-                                f"({escape(r['rating'])})", h2)]
+            bloque = [Paragraph(f"{escape(r['valor'])} · {escape(ESCALA_ES.get(r['rating'], r['rating']))}", h2),
+                      Paragraph(p(f"Precio objetivo: {precio_objetivo(r)} · Horizonte: "
+                                  + (f"{horizonte_sesiones(c)} sesiones" if indicado(c.get("Horizon (sessions)"))
+                                     else "no indicado") + f" · Convicción: {conviccion_es(c)}"), base)]
             for nombre, etiqueta in (("Executive Summary", "Resumen"), ("Investment Thesis", "Tesis"),
-                                     ("Time Horizon", "Horizonte")):
-                if c.get(nombre):
+                                     ("Time Horizon", "Plazo")):
+                if indicado(c.get(nombre)):
                     bloque += [Paragraph(etiqueta, h3), Paragraph(p(recortar(c[nombre], MAX_CAMPO)), base)]
             for nombre, etiqueta in (("Thesis Pillars", "Pilares de la tesis"),
                                      ("Invalidation Conditions", "Qué la invalidaría"), ("Catalysts", "Catalizadores")):
@@ -219,7 +304,9 @@ def construir_pdf(datos: dict, salida: Path) -> Path:
                 bloque += [Paragraph("Decisión del Portfolio Manager", h3),
                            Paragraph(p(recortar(r.get("decision_pm", ""), MAX_CAMPO)), base)]
             if r.get("plan_trader"):
-                bloque += [Paragraph("Plan del trader", h3), Paragraph(p(recortar(r["plan_trader"], MAX_PLAN)), peque)]
+                bloque.append(Paragraph("Plan del trader", h3))
+                for etiqueta, valor in plan_trader_es(recortar(r["plan_trader"], MAX_PLAN)):
+                    bloque.append(Paragraph((f"<b>{escape(etiqueta)}:</b> " if etiqueta else "") + p(valor), peque))
             cuerpo.append(PageBreak())
             cuerpo.append(KeepTogether(bloque[:3]))
             cuerpo.extend(bloque[3:])
@@ -259,7 +346,8 @@ def main(argv=None) -> int:
     ap.add_argument("--fecha", default=datetime.now(ZONA).date().isoformat())
     ap.add_argument("--intercambio", default=str(INTERCAMBIO))
     ap.add_argument("--cabeza", default=str(CABEZA))
-    ap.add_argument("--salida", help="ruta del PDF; por defecto intercambio/telegram/<fecha>/recomendaciones_<fecha>.pdf")
+    ap.add_argument("--salida",
+                    help="ruta del PDF; por defecto intercambio/telegram/<fecha>/recomendaciones_<sesión>.pdf")
     ap.add_argument("--enviar", action="store_true", help="enviar por Telegram (una sola vez por fecha)")
     ap.add_argument("--reenviar", action="store_true", help="enviar aunque ya se enviara (a mano)")
     args = ap.parse_args(argv)
@@ -269,7 +357,7 @@ def main(argv=None) -> int:
         print(f"{args.fecha}: no hay recomendaciones, ni parada, ni registro de los agentes: no se genera el PDF.",
               file=sys.stderr)
         return 2
-    salida = Path(args.salida) if args.salida else inter / "telegram" / args.fecha / f"recomendaciones_{args.fecha}.pdf"
+    salida = Path(args.salida) if args.salida else inter / "telegram" / args.fecha / nombre_pdf(args.fecha)
     construir_pdf(datos, salida)
     print(f"PDF: {salida} ({len(datos['recomendaciones'])} recomendaciones)")
     if not args.enviar:

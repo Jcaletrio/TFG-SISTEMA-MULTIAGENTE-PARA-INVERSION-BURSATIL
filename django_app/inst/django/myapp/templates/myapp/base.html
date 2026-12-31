@@ -69,7 +69,7 @@
       <div class="cinta" aria-label="Rating de anoche de cada valor">
         {% for c in cinta %}
           <span class="cinta__valor" title="{{ c.nombre }}"><b>{{ c.valor }}</b>
-            {% if c.rating %}{% with r=c.rating|rating %}<span style="color: {{ r.color }}">{{ r.simbolo }} {{ c.rating }}</span>{% endwith %}{% else %}<span class="cinta__sin" title="Sin datos">—</span>{% endif %}
+            {% if c.rating %}{% with r=c.rating|rating %}<span style="color: {{ r.color }}">{{ r.simbolo }} {{ r.es }}</span>{% endwith %}{% else %}<span class="cinta__sin" title="Sin datos">—</span>{% endif %}
           </span>
         {% endfor %}
       </div>
