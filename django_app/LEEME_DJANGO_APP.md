@@ -266,6 +266,16 @@ Las siete pestañas que se pueden ver durante el estudio, en los dos modos. Las 
   `rutina_manana_2026-12-28.json` es la mañana del 29/12.
 - **Informes de los agentes:** las tablas de markdown se ven como tablas y los ratings del Research Manager, el Trader
   y el PM con su nombre y su color; todo el texto se escapa (nunca se interpreta HTML que venga en los archivos).
+- **Todo en español (desde el 31/12/2026):** los archivos de la VM guardan en inglés lo que leen los agentes y los
+  scripts (las escalas Buy… Sell y Strong Buy… Strong Sell, la convicción low/medium/high, los nombres de los agentes,
+  «Siempre Hold», True/False). La aplicación no los cambia: `tfg_engine/idioma.py` los traduce solo al enseñarlos
+  (celdas, cabeceras, selectores, gráficos e informes de la LoD2, la LoD3 y el Middle Office; filtros `es` y
+  `frase_es`). El texto de los agentes no pasa por ahí: desde la noche del 31/12/2026 lo escriben en español; el de
+  las noches anteriores sigue en inglés. Del texto de los agentes solo se traduce el nombre del que habla en los
+  debates («Bull Analyst:» → «Investigador alcista:»), que lo pone TradingAgents. Se quedan como están los nombres
+  propios y de métodos (Sharpe, VaR, Kupiec, Model Confidence Set, backtesting, Front/Middle/Back Office, Trader).
+  Los textos inventados del estudio de prueba (`tfg_engine/datos/demo_textos.py`) siguen la misma forma: el texto en
+  español y las líneas que lee el programa («**Rating**: Hold») en inglés.
 
 ### 5.2 bis Las pestañas de febrero (fase 6)
 

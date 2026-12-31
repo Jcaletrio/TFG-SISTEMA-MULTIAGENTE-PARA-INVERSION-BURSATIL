@@ -4,7 +4,7 @@
 
   {# 1. Humano en el bucle #}
   <section class="seccion">
-    <h2 class="seccion__titulo">1. El humano en el bucle <span class="seccion__nota">qué hiciste con cada propuesta del Portfolio Manager (H4 en detalle) · lod2/humano_en_el_bucle/</span></h2>
+    <h2 class="seccion__titulo">1. El humano en el bucle <span class="seccion__nota">qué hiciste con cada propuesta del PM (H4 en detalle) · lod2/humano_en_el_bucle/</span></h2>
     {% if tarjetas %}
       <div class="rejilla rejilla--separada">{% for t in tarjetas %}<div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
       <div class="rejilla">
@@ -40,7 +40,7 @@
   <section class="seccion">
     <h2 class="seccion__titulo">3. Todas las fuentes con la misma etiqueta <span class="seccion__nota">recompensa media de Trading-R1 por decisión (H8 y las referencias de FINSABER) · lod2/rendimiento_fuentes/clasificacion.csv</span></h2>
     {% if graficos.ranking %}
-      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-ranking" datos_id="d-ranking" titulo="Recompensa media por fuente" subtitulo="El Portfolio Manager, resaltado; con la recompensa de Trading-R1, cuanto más a la derecha, mejor" fuente="clasificacion.csv" figura=graficos.ranking archivo="ranking_fuentes" %}
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-ranking" datos_id="d-ranking" titulo="Recompensa media por fuente" subtitulo="El PM, resaltado; con la recompensa de Trading-R1, cuanto más a la derecha, mejor" fuente="clasificacion.csv" figura=graficos.ranking archivo="ranking_fuentes" %}
     {% endif %}
     {% if informes.finsaber %}<details class="tarjeta desplegable"><summary>Informe de las referencias de FINSABER: puntuación, carteras del libro y regímenes</summary><div class="md documento">{{ informes.finsaber|informe }}</div></details>{% endif %}
   </section>

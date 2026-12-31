@@ -32,12 +32,12 @@ SECCIONES = (
     ("Analista fundamental", "fundamentals_report"),
     ("Investigador alcista", ("investment_debate_state", "bull_history")),
     ("Investigador bajista", ("investment_debate_state", "bear_history")),
-    ("Research Manager", "investment_plan"),
+    ("Director de análisis (Research Manager)", "investment_plan"),
     ("Trader", "trader_investment_plan"),
     ("Riesgo agresivo", ("risk_debate_state", "aggressive_history")),
     ("Riesgo conservador", ("risk_debate_state", "conservative_history")),
     ("Riesgo neutral", ("risk_debate_state", "neutral_history")),
-    ("Portfolio Manager", "final_trade_decision"),
+    ("Gestor de cartera (PM)", "final_trade_decision"),
 )
 
 
@@ -140,6 +140,57 @@ def _sin_propuesta_final(valor):
     return _PROPUESTA_FINAL.sub("", valor).strip() if isinstance(valor, str) else valor
 
 
+# TradingAgents pone delante de cada intervención de los debates el nombre del que habla, en inglés (no lo escribe el
+# modelo): se enseña en español.
+_HABLANTES = {"Bull Analyst": "Investigador alcista", "Bear Analyst": "Investigador bajista",
+              "Bull Researcher": "Investigador alcista", "Bear Researcher": "Investigador bajista",
+              "Aggressive Analyst": "Riesgo agresivo", "Risky Analyst": "Riesgo agresivo",
+              "Conservative Analyst": "Riesgo conservador", "Safe Analyst": "Riesgo conservador",
+              "Neutral Analyst": "Riesgo neutral"}
+_HABLANTE = re.compile(r"^(\**)(" + "|".join(map(re.escape, _HABLANTES)) + r")(\**\s*:)", re.M)
+
+
+# Las líneas con etiqueta que escribe TradingAgents para que las lea el programa («**Rating**: Hold»): en el archivo
+# siguen en inglés (context.py lo exige); al enseñar el informe completo, la etiqueta y su valor en español.
+_ETIQUETAS_INFORME = {
+    "Rating": "Rating", "Executive Summary": "Resumen", "Investment Thesis": "Tesis de inversión",
+    "Price Target": "Precio objetivo", "Time Horizon": "Plazo", "Horizon (sessions)": "Horizonte (sesiones)",
+    "Conviction": "Convicción", "Thesis Pillars": "Pilares de la tesis", "Invalidation Conditions": "Qué la invalidaría",
+    "Catalysts": "Catalizadores", "Recommendation": "Recomendación", "Rationale": "Razonamiento",
+    "Strategic Actions": "Acciones estratégicas", "Action": "Acción", "Reasoning": "Razonamiento",
+    "Entry Price": "Precio de entrada", "Stop Loss": "Stop de pérdidas", "Position Sizing": "Tamaño de la posición",
+    "Overall Sentiment": "Sentimiento general", "Confidence": "Confianza",
+}
+_VALORES_INFORME = {"Buy": "Comprar", "Overweight": "Sobreponderar", "Hold": "Mantener",
+                    "Underweight": "Infraponderar", "Sell": "Vender", "Bullish": "Alcista",
+                    "Mildly Bullish": "Algo alcista", "Neutral": "Neutral", "Mixed": "Mixto",
+                    "Mildly Bearish": "Algo bajista", "Bearish": "Bajista", "Low": "baja", "Medium": "media",
+                    "High": "alta", "low": "baja", "medium": "media", "high": "alta",
+                    "not provided": "no indicado", "Not provided": "no indicado"}
+_ETIQUETA = re.compile(r"^(\*\*)(" + "|".join(map(re.escape, sorted(_ETIQUETAS_INFORME, key=len, reverse=True)))
+                       + r")(:?)(\*\*)(\s*:?\s*)(\**)([^\n*]*?)(\**)(\s*(?:\(|$))", re.M)
+
+
+def etiquetas_es(valor):
+    """«**Rating**: Hold» → «**Rating**: Mantener»; «**Overall Sentiment:** **Mixed** (Score…» → «**Sentimiento
+    general:** **Mixto** (Score…». Solo la etiqueta y, si es una palabra de una escala, su valor."""
+    if not isinstance(valor, str):
+        return valor
+
+    def cambio(m):
+        dato = m.group(7)
+        return (f"{m.group(1)}{_ETIQUETAS_INFORME[m.group(2)]}{m.group(3)}{m.group(4)}{m.group(5)}{m.group(6)}"
+                f"{_VALORES_INFORME.get(dato.strip(), dato)}{m.group(8)}{m.group(9)}")
+
+    return re.sub(r"\(Score:\s*", "(Puntuación: ", _ETIQUETA.sub(cambio, valor))
+
+
+def hablantes_es(valor):
+    """«Bull Analyst: …» → «Investigador alcista: …» al principio de cada línea (solo el nombre del que habla)."""
+    return _HABLANTE.sub(lambda m: f"{m.group(1)}{_HABLANTES[m.group(2)]}{m.group(3)}", valor) \
+        if isinstance(valor, str) else valor
+
+
 def ficha(rec: dict) -> dict:
     """Los campos de la decisión del PM (pdf_diario.campos_pm) y los del plan del trader, como en el PDF y con sus
     mismas palabras en español (pdf_diario.conviccion_es, horizonte_sesiones, precio_objetivo y plan_trader_es); lo
@@ -225,6 +276,7 @@ def informe_completo(raiz: Path, valor: str, fecha: str) -> dict | None:
         texto = estado.get(clave) if isinstance(clave, str) else (estado.get(clave[0]) or {}).get(clave[1])
         if titulo == "Trader":
             texto = _sin_propuesta_final(texto)       # la línea final que lee el programa, como en el PDF
+        texto = etiquetas_es(hablantes_es(texto))
         if texto:
             secciones.append({"titulo": titulo, "texto": str(texto)})
     ratings = {}

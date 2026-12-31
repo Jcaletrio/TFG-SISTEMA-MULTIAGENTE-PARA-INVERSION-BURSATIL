@@ -52,7 +52,7 @@
   </section>
 
   <section class="seccion">
-    <h2 class="seccion__titulo">{{ valor }} · {{ nombres|get:valor }} <span class="seccion__nota">la decisión del Portfolio Manager y el plan del trader</span></h2>
+    <h2 class="seccion__titulo">{{ valor }} · {{ nombres|get:valor }} <span class="seccion__nota">la decisión del PM y el plan del trader</span></h2>
     {% if ficha %}
       <div class="rejilla">
         <div class="col-8 tarjeta ficha-pm">
@@ -148,7 +148,7 @@
         <p class="tarjeta__nota informe__ratings">Ratings de ese día:
           <span>Research Manager {% if informe.ratings.research_manager %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.research_manager %}{% else %}—{% endif %}</span>
           <span>Trader {% if informe.ratings.trader %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.trader %}{% else %}—{% endif %}</span>
-          <span>Portfolio Manager {% if informe.ratings.portfolio_manager %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.portfolio_manager %}{% else %}—{% endif %}</span>
+          <span>Gestor de cartera (PM) {% if informe.ratings.portfolio_manager %}{% include "myapp/componentes/ficha_rating.html" with nombre=informe.ratings.portfolio_manager %}{% else %}—{% endif %}</span>
           {% if informe.modelos.profundo %}<span>modelos <span class="mono">{{ informe.modelos.profundo }}</span> y <span class="mono">{{ informe.modelos.rapido }}</span></span>{% endif %}</p>
         {% for s in informe.secciones %}
           <details class="desplegable"{% if forloop.first %} open{% endif %}><summary>{{ s.titulo }}</summary><div class="md">{{ s.texto|markdown }}</div></details>

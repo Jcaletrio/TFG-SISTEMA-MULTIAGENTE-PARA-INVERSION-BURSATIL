@@ -8,8 +8,8 @@
   <form class="filtros" method="get" action="/pestana/riesgo/">
     <label class="filtros__campo"><span>Cartera</span>
       <select class="campo__entrada campo__entrada--peque" name="cartera" data-enviar-al-cambiar>
-        <optgroup label="Principales">{% for n in principales %}<option value="{{ n }}"{% if n == cartera %} selected{% endif %}>{{ n }}</option>{% endfor %}</optgroup>
-        <optgroup label="Todas">{% for n in carteras %}{% if n not in principales %}<option value="{{ n }}"{% if n == cartera %} selected{% endif %}>{{ n }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup label="Principales">{% for n in principales %}<option value="{{ n }}"{% if n == cartera %} selected{% endif %}>{{ n|es }}</option>{% endfor %}</optgroup>
+        <optgroup label="Todas">{% for n in carteras %}{% if n not in principales %}<option value="{{ n }}"{% if n == cartera %} selected{% endif %}>{{ n|es }}</option>{% endif %}{% endfor %}</optgroup>
       </select>
     </label>
     <label class="filtros__campo"><span>Mañana del cálculo</span>

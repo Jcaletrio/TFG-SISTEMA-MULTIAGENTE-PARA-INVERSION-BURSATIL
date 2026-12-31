@@ -114,4 +114,6 @@ def figura_json(fig: go.Figure, prueba: bool, serie_temporal: bool = False) -> d
     aplicar(fig, serie_temporal=serie_temporal)
     if prueba:
         marcar_prueba(fig)
-    return json.loads(fig.to_json())
+    from tfg_engine.idioma import figura_es
+
+    return figura_es(json.loads(fig.to_json()))

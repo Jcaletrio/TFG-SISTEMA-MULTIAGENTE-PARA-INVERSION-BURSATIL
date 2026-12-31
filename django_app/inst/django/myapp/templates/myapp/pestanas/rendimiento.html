@@ -15,7 +15,7 @@
     <details class="desplegable filtros__carteras">
       <summary>Carteras ({{ elegidas|length }} de {{ catalogo|length }})</summary>
       <div class="filtros__lista">
-        {% for c in catalogo %}<label class="casilla"><input type="checkbox" name="cartera" value="{{ c.nombre }}"{% if c.nombre in elegidas %} checked{% endif %}> {{ c.nombre }}</label>{% endfor %}
+        {% for c in catalogo %}<label class="casilla"><input type="checkbox" name="cartera" value="{{ c.nombre }}"{% if c.nombre in elegidas %} checked{% endif %}> {{ c.nombre|es }}</label>{% endfor %}
       </div>
       <div class="filtros__acciones"><button class="boton boton--secundario boton--peque" type="submit">Ver estas carteras</button>
         <a class="boton boton--texto boton--peque" href="/pestana/rendimiento/?variante={{ variante }}">Las de por defecto</a></div>

@@ -463,9 +463,47 @@ class PiezasSueltas(SimpleTestCase):
         from myapp.templatetags.ui_tags import decimal_es, etiqueta_columna
 
         self.assertEqual(etiqueta_columna("rating_pm"), "Rating del PM")
-        self.assertEqual(etiqueta_columna("fecha_decision"), "Fecha decision")
+        self.assertEqual(etiqueta_columna("fecha_decision"), "Fecha de la decisión")
+        self.assertEqual(etiqueta_columna("clase_decision"), "Clase de la decisión")
+        self.assertEqual(etiqueta_columna("dias_sin_ejecucion"), "Días sin ejecución")
+        self.assertEqual(etiqueta_columna("Solo acierta el PM"), "Solo acierta el PM")
         self.assertEqual(decimal_es("0.167 $"), "0,167 $")
         self.assertEqual(decimal_es("10 de 10"), "10 de 10")
+
+    def test_lo_que_se_ve_en_espanol(self):
+        """Lo que la VM deja en inglés se enseña en español; el texto de los agentes y los nombres propios, no."""
+        from tfg_engine.idioma import figura_es, nombre_es, texto_es
+
+        for ingles, espanol in (("Overweight", "Sobreponderar"), ("Strong Buy", "Compra fuerte"), ("medium", "media"),
+                                ("Siempre Hold · 1/N", "Siempre Mantener · 1/N"), ("Frente a Hold", "Frente a Mantener"),
+                                ("Réplica Strong Sell", "Réplica venta fuerte"), ("Overweight (64)", "Sobreponderar (64)"),
+                                ("Agentes (Portfolio Manager)", "Agentes (PM)"), ("True", "sí"), ("nan", "—"),
+                                ("Tracking error", "Error de seguimiento"), ("Information ratio", "Ratio de información"),
+                                ("Investing", "Investing"), ("ARIMA (5,1,0)", "ARIMA (5,1,0)"), ("NVDA", "NVDA")):
+            self.assertEqual(nombre_es(ingles), espanol)
+        self.assertEqual(texto_es("razonan con esfuerzo low; un solo modelo: True"),
+                         "razonan con esfuerzo bajo; un solo modelo: sí")
+        self.assertEqual(texto_es("Agente Market Analyst (de M01)"), "Agente analista de mercado (de M01)")
+        self.assertEqual(texto_es("Overweight y Underweight se descartaban"), "Sobreponderar e Infraponderar se descartaban")
+        self.assertEqual(texto_es("| high | 20 | 90,0 % |\n| x | nan |"), "| alta | 20 | 90,0 % |\n| x | — |")
+        self.assertEqual(texto_es("precisión, recall, F1"), texto_es(texto_es("precisión, recall, F1")))
+        self.assertIn("exhaustividad (recall)", texto_es("precisión, recall, F1"))
+        fig = figura_es({"data": [{"name": "Siempre Overweight · 1/N", "y": ["Hold (53)", "2027-01-04"],
+                                   "x": [0.5, 0.2], "customdata": [["Hold"]], "hovertemplate": "%{y}: %{x}"}],
+                         "layout": {"title": {"text": "Recall por clase"}}})
+        self.assertEqual(fig["data"][0]["name"], "Siempre Sobreponderar · 1/N")
+        self.assertEqual(fig["data"][0]["y"], ["Mantener (53)", "2027-01-04"])
+        self.assertEqual(fig["data"][0]["customdata"], [["Hold"]])        # lo que usa el JavaScript, tal cual
+        self.assertEqual(fig["layout"]["title"]["text"], "Exhaustividad (recall) por clase")
+        from tfg_engine.front_office.recomendaciones import etiquetas_es, hablantes_es
+
+        self.assertEqual(etiquetas_es("**Rating**: Overweight\n**Overall Sentiment:** **Mixed** (Score: 5.1/10)\n"
+                                      "**Price Target**: 85.62\n**Catalysts**: not provided\n**Action**: Hold"),
+                         "**Rating**: Sobreponderar\n**Sentimiento general:** **Mixto** (Puntuación: 5.1/10)\n"
+                         "**Precio objetivo**: 85.62\n**Catalizadores**: no indicado\n**Acción**: Mantener")
+
+        self.assertEqual(hablantes_es("Bull Analyst: sube.\n**Bear Analyst**: baja; el Bull Analyst dijo"),
+                         "Investigador alcista: sube.\n**Investigador bajista**: baja; el Bull Analyst dijo")
 
     def test_los_pasos_que_avisos_no_nombra(self):
         self.assertEqual(op_estado.nombre_paso("tfg-tg-sesion"), "aviso de la sesión de Trade Republic")

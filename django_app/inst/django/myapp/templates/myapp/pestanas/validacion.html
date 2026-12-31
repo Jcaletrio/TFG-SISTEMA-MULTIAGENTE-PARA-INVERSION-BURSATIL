@@ -8,8 +8,8 @@
       <div class="col-4 tarjeta">
         <h3 class="tarjeta__titulo">Parada de la LoD2</h3>
         <p>{% if not parada %}{% include "myapp/componentes/chip_estado.html" with tono="aviso" texto="Sin datos" %}{% elif parado %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="Sistema parado" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="Sin parada" %}{% endif %}</p>
-        {% if parada.motivos %}<ul class="md__lista">{% for m in parada.motivos %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
-        {% if parada.avisos %}<p class="tarjeta__nota">Avisos: {{ parada.avisos|join:"; " }}</p>{% endif %}
+        {% if parada.motivos %}<ul class="md__lista">{% for m in parada.motivos %}<li>{{ m|frase_es }}</li>{% endfor %}</ul>{% endif %}
+        {% if parada.avisos %}<p class="tarjeta__nota">Avisos: {{ parada.avisos|join:"; "|frase_es }}</p>{% endif %}
         <p class="tarjeta__nota">La LoD2 comprueba cada mañana si hay que parar el sistema; aquí solo se ve si paró y por qué, sin cifras.</p>
       </div>
       <div class="col-8 tarjeta">
@@ -49,7 +49,7 @@
         <div class="tabla__caja">
           <table class="tabla">
             <thead><tr><th data-orden="texto">Id</th><th data-orden="texto">Modelo</th><th data-orden="texto">Tipo</th><th data-orden="texto">Oficina y línea</th><th data-orden="texto">Materialidad</th><th data-orden="texto">Propietario</th><th data-orden="texto">Dictamen propio</th></tr></thead>
-            <tbody>{% for m in modelos %}<tr><td class="mono">{{ m.id }}</td><td title="{{ m.uso_previsto }}">{{ m.nombre }}{% if m.componente_de %} <span class="texto-2">(de {{ m.componente_de }})</span>{% endif %}</td><td>{{ m.tipo }}</td><td>{{ m.oficina_linea }}</td><td>{{ m.materialidad }}</td><td>{{ m.propietario }}</td><td>{{ m.evaluable|yesno:"sí,no" }}</td></tr>{% endfor %}</tbody>
+            <tbody>{% for m in modelos %}<tr><td class="mono">{{ m.id }}</td><td title="{{ m.uso_previsto|frase_es }}">{{ m.nombre|frase_es }}{% if m.componente_de %} <span class="texto-2">(de {{ m.componente_de }})</span>{% endif %}</td><td>{{ m.tipo }}</td><td>{{ m.oficina_linea }}</td><td>{{ m.materialidad }}</td><td>{{ m.propietario }}</td><td>{{ m.evaluable|yesno:"sí,no" }}</td></tr>{% endfor %}</tbody>
           </table>
         </div>
       </div>
@@ -63,7 +63,7 @@
     {% if paradas %}
       <div class="tarjeta"><div class="tabla__caja tabla__caja--baja"><table class="tabla">
         <thead><tr><th>Día</th><th>Resultado</th><th>Motivos</th><th>Avisos</th></tr></thead>
-        <tbody>{% for p in paradas %}<tr><td class="mono">{{ p.fecha|fecha_es }}</td><td>{% if p.parar == "True" %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="parada" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="sigue" %}{% endif %}</td><td>{{ p.motivos|default:"—" }}</td><td class="texto-2">{{ p.avisos|default:"" }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for p in paradas %}<tr><td class="mono">{{ p.fecha|fecha_es }}</td><td>{% if p.parar == "True" %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="parada" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="sigue" %}{% endif %}</td><td>{{ p.motivos|default:"—"|frase_es }}</td><td class="texto-2">{{ p.avisos|default:""|frase_es }}</td></tr>{% endfor %}</tbody>
       </table></div></div>
     {% else %}
       {% include "myapp/componentes/estado_vacio.html" with titulo="Sin historial" texto="" %}
@@ -120,7 +120,7 @@
             {% include "myapp/componentes/tabla_barra.html" %}
             <div class="tabla__caja tabla__caja--baja"><table class="tabla">
               <thead><tr><th data-orden="texto">Id</th><th data-orden="texto">Modelo</th><th data-orden="texto">Dictamen</th></tr></thead>
-              <tbody>{% for d in f.dictamenes %}<tr><td class="mono">{{ d.id }}</td><td>{{ d.modelo }}</td><td>{% include "myapp/componentes/chip_estado.html" with tono=d.tono texto=d.dictamen %}</td></tr>{% endfor %}</tbody>
+              <tbody>{% for d in f.dictamenes %}<tr><td class="mono">{{ d.id }}</td><td>{{ d.modelo|frase_es }}</td><td>{% include "myapp/componentes/chip_estado.html" with tono=d.tono texto=d.dictamen %}</td></tr>{% endfor %}</tbody>
             </table></div>
           </div>
         {% endif %}

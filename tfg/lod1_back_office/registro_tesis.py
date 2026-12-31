@@ -79,13 +79,18 @@ from tfg.comun.escala import CINCO
 from tfg.comun.etiquetado import etiquetas
 from tfg.comun.precios import cargar_ohlc
 from tfg.comun.presentacion import _estilo, _f, _p, _pct, _tabla_md, SERIES, TINTA, TINTA2
-from tfg.comun.registro import _estados, _rating, CAMPO_ENTRADA, campo_precio, CAMPO_STOP
+from tfg.comun.registro import _estados, _num, _rating, CAMPO_ENTRADA, campo_precio, CAMPO_STOP
 from tfg.comun.universo import INICIO, nombre
 
 
 SENTIDO = {"SB": 1, "B": 1, "H": 0, "S": -1, "SS": -1}
 NOMBRE_SENTIDO = {1: "compra", 0: "neutral", -1: "venta"}
 RATING = {"SB": "Buy", "B": "Overweight", "H": "Hold", "S": "Underweight", "SS": "Sell"}
+# Solo para la nota de Obsidian, que lee el humano: el ledger que lee el PM sigue en inglés.
+RATING_ES = {"SB": "Comprar", "B": "Sobreponderar", "H": "Mantener", "S": "Infraponderar", "SS": "Vender"}
+CONVICCION_ES = {"low": "baja", "medium": "media", "high": "alta"}
+ESTADO_ES = {"open": "abierta", "open, not yet entered": "abierta, aún sin entrar", "target reached": "objetivo alcanzado",
+             "stop touched": "stop tocado", "horizon passed": "horizonte cumplido"}
 H_DEFECTO = 15          # horizonte de evaluación si el PM no declara uno (el máximo de las etiquetas)
 H_MEMORIA = 5           # sesiones con que TradingAgents liquida su memoria
 UNIDADES = {"day": 5 / 7, "días": 5 / 7, "dia": 5 / 7, "session": 1, "sesion": 1, "week": 5, "semana": 5,
@@ -194,9 +199,8 @@ def condiciones_de_precio(textos: list[str]) -> list[tuple[str, float]]:
     out = []
     for t in textos or []:
         for op, n in CONDICION.findall(t):
-            try:
-                nivel = float(n.replace(",", ""))
-            except ValueError:
+            nivel = _num(n)
+            if nivel is None:
                 continue
             out.append(("<" if op.lower() in ("below", "under", "por debajo de") else ">", nivel))
     return out
@@ -389,36 +393,72 @@ def ledger(args) -> None:
 # 1) Fichas y notas de Obsidian
 # ---------------------------------------------------------------------------
 
+def _es_num(x, dec: int = 2) -> str:
+    """153.37 → «153,37» (formato español; la nota es para el humano)."""
+    return f"{x:,.{dec}f}".replace(",", "\u2009").replace(".", ",").replace("\u2009", ".")
+
+
+def _es_pct(x) -> str:
+    return _pct(x).replace(".", ",")
+
+
+def _es_pct_signo(x) -> str:
+    return f"{x:+.1%}".replace(".", ",").replace("%", " %")
+
+
+def _es_estado(s: str) -> str:
+    """Los estados del ledger («stop touched; horizon passed»), en español para la nota."""
+    out = []
+    for parte in str(s).split("; "):
+        m = re.fullmatch(r"invalidation condition met \(close (below|above) ([\d.]+)\)", parte)
+        if m:
+            out.append(f"condición de invalidación cumplida (cierre por {'debajo' if m.group(1) == 'below' else 'encima'} "
+                       f"de {_es_num(float(m.group(2)))})")
+        else:
+            out.append(ESTADO_ES.get(parte, parte))
+    return "; ".join(out)
+
+
+def _indicado(x) -> bool:
+    if x is None or (isinstance(x, float) and np.isnan(x)) or not str(x).strip():
+        return False
+    return not re.match(r"\s*(not provided|n/?a\b|none|no indicad[oa]|no (se )?(indica|proporciona))", str(x), re.I)
+
+
 def _nota(v: str, g: pd.DataFrame, estado: dict | None) -> str:
     ultima = g.iloc[-1]
     abre = g[g["tesis"] == ultima["tesis"]].iloc[0]
+    conv = ultima["conviccion"]
+    conv = CONVICCION_ES.get(conv, conv) if _indicado(conv) else None
     L = [f"# Tesis — {nombre(v)} ({v})", "",
-         f"**Rating**: {ultima['rating']} · **sentido**: {NOMBRE_SENTIDO.get(ultima['sentido'], '-')} · "
-         f"abierta el {abre['fecha']:%d/%m/%Y}" + (f" · **convicción**: {ultima['conviccion']}" if ultima["conviccion"] else ""), ""]
+         f"**Rating**: {RATING_ES.get(ultima['clase'], ultima['rating'])} · **sentido**: {NOMBRE_SENTIDO.get(ultima['sentido'], '-')} · "
+         f"abierta el {abre['fecha']:%d/%m/%Y}" + (f" · **convicción**: {conv}" if conv else ""), ""]
     if estado:
         if "return_since_entry" in estado:
-            L.append(f"**Estado al cierre del {pd.Timestamp(estado['status_date']):%d/%m/%Y}**: {estado['status']} · "
-                     f"{estado['return_since_entry']:+.1%} desde la entrada ({estado['entry_price']:.2f}, "
+            L.append(f"**Estado al cierre del {pd.Timestamp(estado['status_date']):%d/%m/%Y}**: {_es_estado(estado['status'])} · "
+                     f"{_es_pct_signo(estado['return_since_entry'])} desde la entrada "
+                     f"({_es_num(estado['entry_price'])}, "
                      f"{pd.Timestamp(estado['entry_date']):%d/%m/%Y}) · {estado['sessions_elapsed']} sesiones"
                      + (f" de {estado['horizon_sessions']}" if estado.get("horizon_sessions") else ""))
         else:
-            L.append(f"**Estado**: {estado['status']}")
+            L.append(f"**Estado**: {_es_estado(estado['status'])}")
         L.append("")
-    L += [f"**Objetivo**: {ultima['objetivo'] if pd.notna(ultima['objetivo']) else 'sin dato'} · "
-          f"**Stop**: {ultima['stop'] if pd.notna(ultima['stop']) else 'sin dato'} · "
+    L += [f"**Objetivo**: {_es_num(ultima['objetivo']) if pd.notna(ultima['objetivo']) else 'sin dato'} · "
+          f"**Stop**: {_es_num(ultima['stop']) if pd.notna(ultima['stop']) else 'sin dato'} · "
           f"**Horizonte**: {int(ultima['horizonte_sesiones']) if pd.notna(ultima['horizonte_sesiones']) else 'sin dato'} sesiones", ""]
     for titulo, clave in (("Pilares", "pilares"), ("Condiciones que la invalidan", "condiciones"),
                           ("Catalizadores", "catalizadores")):
         L.append(f"## {titulo}")
-        L += [f"- {x}" for x in ultima[clave]] or ["- (sin dato)"]
+        L += [f"- {x}" for x in ultima[clave] if _indicado(x)] or ["- (sin dato)"]
         L.append("")
     L += ["## Registro de cambios", "", "| Fecha | Rating | Cambio | Objetivo | Stop | Rent. a 5 sesiones |", "|---|---|---|---|---|---|"]
     previo = None
     for _, r in g.iterrows():
         cambio = "abre" if previo is None else ("cambia de sentido" if r["sentido"] != previo else "mantiene")
         previo = r["sentido"]
-        L.append(f"| {r['fecha']:%d/%m/%Y} | {r['rating']} | {cambio} | {r['objetivo'] if pd.notna(r['objetivo']) else '-'} | "
-                 f"{r['stop'] if pd.notna(r['stop']) else '-'} | {_pct(r.get('ret_5'))} |")
+        L.append(f"| {r['fecha']:%d/%m/%Y} | {RATING_ES.get(r['clase'], r['rating'])} | {cambio} | "
+                 f"{_es_num(r['objetivo']) if pd.notna(r['objetivo']) else '-'} | "
+                 f"{_es_num(r['stop']) if pd.notna(r['stop']) else '-'} | {_es_pct(r.get('ret_5')).replace('%', ' %')} |")
     return "\n".join(L) + "\n"
 
 

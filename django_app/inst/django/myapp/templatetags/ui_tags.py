@@ -3,6 +3,7 @@
 from django import template
 
 from tfg_engine.graficos.tema import RATINGS
+from tfg_engine.idioma import columna_es, nombre_es, texto_es
 
 from .. import ui
 
@@ -48,8 +49,21 @@ def markdown(texto):
 
 @register.filter
 def informe(texto):
-    """Un informe en español de la VM (LoD2, LoD3, Middle Office) como markdown escapado y con la coma decimal."""
-    return ui.markdown_seguro(texto, coma_decimal=True)
+    """Un informe en español de la VM (LoD2, LoD3, Middle Office) como markdown escapado y con la coma decimal; las
+    palabras que deja en inglés (ratings, agentes, esfuerzo, True/False), en español (tfg_engine.idioma)."""
+    return ui.markdown_seguro(texto_es(texto), coma_decimal=True)
+
+
+@register.filter
+def es(texto):
+    """Una etiqueta corta en español: «Siempre Hold» → «Siempre Mantener», «Overweight» → «Sobreponderar»…"""
+    return nombre_es(texto)
+
+
+@register.filter
+def frase_es(texto):
+    """Un texto en español de la VM con sus palabras sueltas en inglés, en español (no el texto de los agentes)."""
+    return texto_es(texto)
 
 
 @register.filter
@@ -86,9 +100,7 @@ def etiqueta_columna(nombre):
     nombre = str(nombre)
     if nombre in _ETIQUETAS_COLUMNA:
         return _ETIQUETAS_COLUMNA[nombre]
-    if "_" not in nombre and (nombre != nombre.lower() or " " in nombre or len(nombre) <= 2):
-        return nombre
-    return nombre.replace("_", " ").capitalize()
+    return columna_es(nombre)
 
 
 @register.filter

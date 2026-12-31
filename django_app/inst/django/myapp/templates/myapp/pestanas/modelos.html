@@ -8,7 +8,7 @@
 
   {# 1. Señales de cada noche #}
   <section class="seccion">
-    <h2 class="seccion__titulo">1. Qué dijo cada modelo cada noche <span class="seccion__nota">señal de cinco niveles, con la del Portfolio Manager en la primera fila · fo/modelos_referencia/referencias_5niveles_vivo.csv</span></h2>
+    <h2 class="seccion__titulo">1. Qué dijo cada modelo cada noche <span class="seccion__nota">señal de cinco niveles, con la del PM en la primera fila · fo/modelos_referencia/referencias_5niveles_vivo.csv</span></h2>
     {% if valores %}
       <form class="filtros" method="get" action="/pestana/modelos/">
         <label class="filtros__campo"><span>Valor</span>
@@ -27,7 +27,7 @@
 
   {# 2. Coincidencia con el PM y reparto #}
   <section class="seccion">
-    <h2 class="seccion__titulo">2. Cuánto se parecen al Portfolio Manager <span class="seccion__nota">el mismo valor y noche, con la misma etiqueta para todos · lod2/referencias_finsaber/vivo/senales_puntuadas.csv</span></h2>
+    <h2 class="seccion__titulo">2. Cuánto se parecen al PM <span class="seccion__nota">el mismo valor y noche, con la misma etiqueta para todos · lod2/referencias_finsaber/vivo/senales_puntuadas.csv</span></h2>
     <div class="rejilla">
       {% if graficos.coincidencia %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-coincidencia" datos_id="d-coincidencia" titulo="Noches en que coincide con el PM" subtitulo="Mismo nivel de los cinco" fuente="senales_puntuadas.csv" figura=graficos.coincidencia archivo="coincidencia_modelos_pm" %}</div>{% endif %}
       {% if graficos.reparto %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-reparto" datos_id="d-reparto" titulo="Cómo reparte cada modelo sus señales" subtitulo="Parte de sus noches en cada nivel" fuente="referencias_5niveles_vivo.csv" figura=graficos.reparto archivo="reparto_senales_modelos" %}</div>{% endif %}

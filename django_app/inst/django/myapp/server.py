@@ -36,6 +36,7 @@ from tfg_engine.datos import lector, rutas, sincronizar
 from tfg_engine.datos.modo import PRUEBA, REAL
 from tfg_engine.front_office import recomendaciones as fo_rec
 from tfg_engine.graficos import figuras, tema
+from tfg_engine.idioma import nombre_es, texto_es
 from tfg_engine.lod2 import gobierno as lod2
 from tfg_engine.lod3 import auditoria as lod3
 from tfg_engine.operacion import coste as op_coste
@@ -327,7 +328,8 @@ def diario(request):
             orden = [c for c in ("fecha", "hora") if c in tabla.columns]
             if orden:
                 tabla = tabla.sort_values(orden, ascending=False, kind="stable")
-            for col, nombres in (("pm", _ES_RATING), ("decision", _ES_RATING), ("senal", _ES_SENAL)):
+            for col, nombres in (("pm", _ES_RATING), ("rating_pm", _ES_RATING), ("decision", _ES_RATING),
+                                 ("senal", _ES_SENAL)):
                 if col in tabla.columns:
                     tabla[col] = tabla[col].map(lambda x, n=nombres: n.get(x, x))
             contexto[clave] = {"columnas": list(tabla.columns), "filas": tabla.values.tolist()}
@@ -734,6 +736,7 @@ def aciertos(request):
     h1 = _abrir(res_hipotesis.principales, raiz, defecto=[]) or []
     return _pestana(request, "aciertos", {
         "fuentes": fuentes, "fuente": fuente, "otras": otras, "otra": otra, "valor": valor, "valores": VALORES,
+        "fuente_es": nombre_es(fuente), "otra_es": nombre_es(otra),
         "nombres": NOMBRES, "vista": vista, "c1": c1, "c2": c2, "tarjetas": tarjetas, "graficos": graficos,
         "acuerdos": acuerdos, "conclusion": _conclusion_aciertos(ranking, todas, h1),
         "f1_macro": {f: _formato(c["fila"].get("f1_macro"), "num") for f, c in pareja.items()},
@@ -747,7 +750,7 @@ def _conclusion_aciertos(ranking, todas, contrastes) -> list[str]:
     if ranking:
         f, x = ranking[0]
         frases.append(f"De las {len(ranking)} fuentes, la de mayor recompensa media de Trading-R1 es {f} "
-                      f"({_formato(x, 'num')})" + (f"; la del Portfolio Manager es {_formato(pm['recompensa_media'], 'num')}"
+                      f"({_formato(x, 'num')})" + (f"; la del PM es {_formato(pm['recompensa_media'], 'num')}"
                                                      f" (puesto {[r[0] for r in ranking].index(res_aciertos.PM) + 1})."
                                                      if pm else "."))
     if pm:
@@ -762,11 +765,13 @@ def _conclusion_aciertos(ranking, todas, contrastes) -> list[str]:
 
 def _texto_es(valor) -> str:
     """Un texto de una tabla de la VM con la coma decimal («63.8%» → «63,8 %»); los números, con _formato."""
-    if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+    if isinstance(valor, bool):
+        return "sí" if valor else "no"
+    if isinstance(valor, (int, float)):
         x = float(valor)
         return ui.num_es(x, 0 if x.is_integer() else (4 if abs(x) < 1 else 2))
     texto = re.sub(r"(?<![\d.])(\d+)\.(\d+)(?![\d.])", r"\1,\2", str(valor))
-    return re.sub(r"(\d)%", "\\1\u202f%", texto)
+    return texto_es(re.sub(r"(\d)%", "\\1\u202f%", texto))
 
 
 def _tabla(df, columnas: list[tuple[str, str, str]] | None = None, max_filas: int = 500) -> dict | None:
@@ -1208,7 +1213,7 @@ def modelos(request):
         if puntuadas is not None:
             pm = puntuadas[(puntuadas["fuente"] == res_aciertos.PM) & (puntuadas["valor"] == valor)]
             por_fecha = {str(f)[:10]: c for f, c in zip(pm["fecha"], pm["clase"])}
-            filas.append("Portfolio Manager")
+            filas.append("PM")
             estados.append([por_fecha.get(f) for f in fechas])
         for m in nombres_modelos:
             por_fecha = {str(f)[:10]: c for f, c in zip(s.loc[s["fuente"] == m, "fecha"], s.loc[s["fuente"] == m, "senal"])}

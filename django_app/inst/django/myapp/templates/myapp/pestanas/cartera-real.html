@@ -75,7 +75,7 @@
               <tbody>{% for f in excepciones.cruce %}<tr>{% for c in columnas_cruce %}<td>{{ f|get:c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
           </div>
         {% endif %}
-        {% if excepciones.resumen %}<div class="tarjeta"><h3 class="tarjeta__titulo">Resumen del informe</h3><ul class="md__lista">{% for l in excepciones.resumen %}<li>{{ l }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if excepciones.resumen %}<div class="tarjeta"><h3 class="tarjeta__titulo">Resumen del informe</h3><ul class="md__lista">{% for l in excepciones.resumen %}<li>{{ l|frase_es }}</li>{% endfor %}</ul></div>{% endif %}
       {% else %}
         {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay conciliación" texto="El Back Office concilia cada mañana tu cartera con tu diario." %}
       {% endif %}

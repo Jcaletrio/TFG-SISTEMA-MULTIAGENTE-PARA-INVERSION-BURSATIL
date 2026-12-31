@@ -5,7 +5,7 @@
     <div class="tabla__caja">
       <table class="tabla">
         <thead><tr>{% for c in tabla.columnas %}<th data-orden="texto" data-valor="{{ c }}">{{ c|etiqueta_columna }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for f in tabla.filas %}<tr>{% for x in f %}<td>{{ x }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        <tbody>{% for f in tabla.filas %}<tr>{% for x in f %}<td>{{ x|es }}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table>
     </div>
   </div>
