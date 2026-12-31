@@ -9,6 +9,7 @@ Uso, desde la carpeta del repositorio y con el entorno de la aplicación (ver LE
   ... --puerto 8001             otro puerto (siempre en 127.0.0.1)
   ... --sin-sincronizar         no sincronizar los datos reales al elegirlos (se puede con «Actualizar datos»)
   ... --generar-demo            (re)genera los datos de prueba (django_app/datos_demo/, unos 10 minutos) y termina
+  ... --generar-demo --validacion-completa   lo mismo y, además, la validación de verdad de la LoD2 (unos 45 minutos más)
   ... --codigo-alta             código de un solo uso, válido 15 minutos, para crear un usuario (no arranca el servidor)
   ... --cambiar-contrasena U    cambiar la contraseña del usuario U desde la consola (no arranca el servidor)
   ... --estado-vm               estado de vm-tfg2 (no cambia nada)
@@ -45,6 +46,8 @@ def argumentos(argv=None) -> argparse.Namespace:
     ap.add_argument("--puerto", type=int, default=8000, help="puerto en 127.0.0.1 (8000)")
     ap.add_argument("--sin-sincronizar", action="store_true", help="no sincronizar al elegir los datos reales")
     ap.add_argument("--generar-demo", action="store_true", help="(re)genera los datos de prueba y termina")
+    ap.add_argument("--validacion-completa", action="store_true",
+                    help="con --generar-demo: pasa también validacion_lod2.py sobre los datos de prueba (unos 45 minutos)")
     ap.add_argument("--codigo-alta", action="store_true", help="imprime un código de alta de un solo uso (15 min)")
     ap.add_argument("--cambiar-contrasena", metavar="USUARIO", help="cambia la contraseña de USUARIO")
     vm = ap.add_mutually_exclusive_group()
@@ -98,12 +101,12 @@ def comprobar_fin_sombra() -> None:
         logging.getLogger("tfg.sombra").warning(aviso)
 
 
-def generar_demo() -> int:
+def generar_demo(validacion_lod2: bool = False) -> int:
     """Genera el estudio de prueba en primer plano, con su progreso en la consola."""
     from tfg_engine.datos import demo
 
     try:
-        info = demo.generar(progreso=print)
+        info = demo.generar(progreso=print, validacion_lod2=validacion_lod2)
     except RuntimeError as e:
         print(f"No se generan: {e}.")
         return 1
@@ -136,7 +139,7 @@ def main(argv=None) -> int:
     if args.estado_vm or args.encender_vm or args.apagar_vm:
         return ordenes_vm(args)
     if args.generar_demo:
-        return generar_demo()
+        return generar_demo(validacion_lod2=args.validacion_completa)
 
     preparar_django(args)
     comprobar_fin_sombra()

@@ -163,7 +163,7 @@ class ConDatosDePrueba(_ConEstudio, TestCase):
         self.assertEqual(len(r.context["modelos"]), 30)
         self.assertTrue(r.context["comprobaciones"])
         self.assertContains(r, "Coincide")
-        self.assertContains(r, "Se construye en la fase 6")
+        self.assertIn("febrero", r.context)                               # con los de prueba, también lo de febrero
 
     def test_auditoria_verifica_la_cadena_y_detecta_un_eslabon_cambiado(self):
         r = self.client.get("/pestana/auditoria/")

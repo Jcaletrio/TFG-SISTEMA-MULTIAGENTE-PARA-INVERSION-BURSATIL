@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from tfg_engine.datos import lector as L
@@ -44,3 +45,33 @@ def eslabones(raiz: Path) -> list[dict]:
                                                              else "no es la huella de sus datos")})
         anterior = f.get("eslabon", "")
     return out
+
+
+# ── El informe de auditoría como datos (fase 6) ─────────────────────────────────────────────────────────────────
+GRAVEDADES = ("Alta", "Media", "Informativa")
+_FILA = re.compile(r"^\|\s*(L3-\d+)\s*\|\s*(.*?)\s*\|\s*(Alta|Media|Informativa)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$")
+
+
+def resumen(raiz: Path) -> dict | None:
+    """informe_lod3.md leído como datos, sin recalcular nada: fecha, periodo, dictamen y los hallazgos de cada apartado
+    (las filas de sus tablas; el informe numera los hallazgos desde L3-01 en cada apartado)."""
+    texto = informe(raiz)
+    if not texto:
+        return None
+    cab = re.search(r"Fecha:\s*(.+?)\s*·\s*Periodo:\s*(\S+)\s+a\s+(\S+)", texto)
+    dic = re.search(r"##\s*1\.\s*Dictamen\s+\*\*(.+?)\.\*\*\s*(.*)", texto)
+    hallazgos, apartados, apartado = [], [], ""
+    for linea in texto.splitlines():
+        m = re.match(r"^##\s*(\d+)\.\s*(.+?)\s*$", linea)
+        if m:
+            apartado = m.group(2)
+            if int(m.group(1)) >= 3:              # 1 y 2 son el dictamen y el alcance
+                apartados.append(apartado)
+            continue
+        m = _FILA.match(linea)
+        if m:
+            hallazgos.append({"apartado": apartado, "id": m.group(1), "ambito": m.group(2), "gravedad": m.group(3),
+                              "hallazgo": m.group(4), "evidencia": m.group(5)})
+    return {"fecha": cab.group(1) if cab else None, "inicio": cab.group(2) if cab else None,
+            "fin": cab.group(3) if cab else None, "dictamen": dic.group(1) if dic else None,
+            "detalle": dic.group(2).strip() if dic else "", "apartados": apartados, "hallazgos": hallazgos}

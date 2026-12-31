@@ -1,0 +1,99 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if not fechas %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay cálculos del motor de riesgo" texto="motor_riesgo.py los escribe cada mañana en mo/motor_riesgo/sombra/." %}
+  {% else %}
+  <form class="filtros" method="get" action="/pestana/riesgo/">
+    <label class="filtros__campo"><span>Cartera</span>
+      <select class="campo__entrada campo__entrada--peque" name="cartera" data-enviar-al-cambiar>
+        <optgroup label="Principales">{% for n in principales %}<option value="{{ n }}"{% if n == cartera %} selected{% endif %}>{{ n }}</option>{% endfor %}</optgroup>
+        <optgroup label="Todas">{% for n in carteras %}{% if n not in principales %}<option value="{{ n }}"{% if n == cartera %} selected{% endif %}>{{ n }}</option>{% endif %}{% endfor %}</optgroup>
+      </select>
+    </label>
+    <label class="filtros__campo"><span>Mañana del cálculo</span>
+      <select class="campo__entrada campo__entrada--peque" name="fecha" data-enviar-al-cambiar>{% for f in fechas %}<option value="{{ f }}"{% if f == fecha %} selected{% endif %}>{{ f|fecha_es }}</option>{% endfor %}</select>
+    </label>
+    <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+    <p class="filtros__nota">VaR y ES a un día como fracción del capital de la cartera, calculados por el motor de riesgo de cada mañana (mo/motor_riesgo/sombra/{{ fecha }}.json).</p>
+  </form>
+
+  {% if avisos %}<div class="aviso-provisional" role="status">{% include "myapp/componentes/chip_estado.html" with tono="grave" texto="Avisos del motor" %}<span>{{ avisos|join:" · "|decimal_es }}</span></div>{% endif %}
+
+  {% if not c.invertido %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Esa mañana la cartera no tenía nada invertido" texto="Elige otra fecha o cartera: sin posiciones, el VaR y el ES son cero." %}
+  {% else %}
+  <section class="seccion">
+    <div class="rejilla rejilla--separada">{% for t in tarjetas %}<div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
+    <p class="tarjeta__nota">Composición: {% for v, w in pesos %}{{ v }} {{ w|pct:0 }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">1. La cola por los ocho métodos <span class="seccion__nota">si los métodos discrepan mucho, la cola está mal medida</span></h2>
+    {% include "myapp/componentes/tarjeta_grafico.html" with id="g-cola" datos_id="d-cola" titulo="VaR 95 %, VaR 99 % y ES 97,5 % por método" subtitulo="Histórico, normal, Cornish-Fisher, EWMA, t de Student, GARCH-t, simulación histórica filtrada y Monte Carlo" fuente="cola del JSON del motor de riesgo" figura=graficos.cola archivo="cola_por_metodo" %}
+  </section>
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">2. P&amp;L frente al VaR <span class="seccion__nota">cada sesión con algo invertido; en rojo, las que pasaron del VaR (excepciones) · mo/backtesting_var/resultados/</span></h2>
+    <form class="filtros" method="get" action="/pestana/riesgo/">
+      <input type="hidden" name="cartera" value="{{ cartera }}"><input type="hidden" name="fecha" value="{{ fecha }}">
+      <label class="filtros__campo"><span>Método</span><select class="campo__entrada campo__entrada--peque" name="metodo" data-enviar-al-cambiar>{% for m in metodos %}<option value="{{ m }}"{% if m == metodo %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+      <label class="filtros__campo"><span>Nivel</span><select class="campo__entrada campo__entrada--peque" name="nivel" data-enviar-al-cambiar>{% for n in niveles %}<option value="{{ n }}"{% if n == nivel %} selected{% endif %}>{{ n }} %</option>{% endfor %}</select></label>
+      <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+    </form>
+    {% if graficos.pyg %}
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-pyg" datos_id="d-pyg" titulo=pyg.titulo subtitulo=pyg.subtitulo fuente=pyg.fuente figura=graficos.pyg archivo="pyg_frente_var" %}
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin backtesting de esta cartera" texto="backtesting_var.py lo calcula con el libro de carteras." %}
+    {% endif %}
+    <h3 class="tarjeta__titulo">Backtesting de la cartera: Kupiec, Christoffersen y semáforo de Basilea</h3>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=backtesting archivo="backtesting" vacio_titulo="Sin backtesting" vacio_texto="" %}
+    {% if mesa %}<h3 class="tarjeta__titulo">Mesa y PLA (FRTB)</h3>{% include "myapp/componentes/tabla_simple.html" with tabla=mesa archivo="mesa_y_pla" vacio_titulo="" vacio_texto="" %}{% endif %}
+  </section>
+
+  {% if c.invertido %}
+  <section class="seccion">
+    <h2 class="seccion__titulo">3. De dónde viene el riesgo</h2>
+    <div class="rejilla">
+      <div class="col-6">{% if graficos.es_componentes %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-escomp" datos_id="d-escomp" titulo="Contribución de cada valor al ES 97,5 %" subtitulo="Suman el ES de la cartera (Euler)" fuente="es_componentes del motor de riesgo" figura=graficos.es_componentes archivo="contribucion_es" %}{% endif %}</div>
+      <div class="col-6">
+        <h3 class="tarjeta__titulo">Sensibilidades y exposición</h3>
+        {% include "myapp/componentes/tabla_simple.html" with tabla=sensibilidades archivo="sensibilidades" vacio_titulo="" vacio_texto="" %}
+      </div>
+      <div class="col-6"><h3 class="tarjeta__titulo">Diversificación (subaditividad)</h3>{% include "myapp/componentes/tabla_simple.html" with tabla=subaditividad archivo="subaditividad" vacio_titulo="" vacio_texto="" %}</div>
+      <div class="col-6"><h3 class="tarjeta__titulo">Dependencia en la cola</h3>{% include "myapp/componentes/tabla_simple.html" with tabla=dependencia archivo="dependencia_cola" vacio_titulo="" vacio_texto="" %}
+        <p class="tarjeta__nota">La matriz de correlaciones entre valores no se guarda (el motor solo escribe la correlación media, la EWMA y la dependencia en la cola): enseñarla exigiría cambiar motor_riesgo.py, que está sellado.</p></div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">4. Estrés <span class="seccion__nota">qué perdería la cartera de esa mañana en cada escenario</span></h2>
+    <div class="rejilla">
+      <div class="col-6">{% if graficos.estres %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-estres" datos_id="d-estres" titulo="Escenarios hipotéticos" subtitulo="El peor, en rojo" fuente="estres_hipotetico del motor de riesgo" figura=graficos.estres archivo="estres_hipotetico" %}{% endif %}</div>
+      <div class="col-6">
+        <h3 class="tarjeta__titulo">Escenarios históricos</h3>
+        <div class="tarjeta"><div class="tabla__caja tabla__caja--baja"><table class="tabla">
+          <thead><tr><th>Escenario</th><th class="num">Resultado</th><th>Ventana</th><th>Aproximados</th></tr></thead>
+          <tbody>{% for h in estres_historico %}<tr><td>{{ h.escenario }}</td><td class="num mono">{{ h.resultado }}</td><td class="mono">{{ h.ventana }}</td><td>{{ h.aproximados }}</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+        <h3 class="tarjeta__titulo">Estrés inverso</h3>
+        {% include "myapp/componentes/tabla_simple.html" with tabla=inverso archivo="estres_inverso" vacio_titulo="" vacio_texto="" %}
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">5. ES a 10 días y FRTB</h2>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=frtb archivo="frtb" vacio_titulo="" vacio_texto="" %}
+  </section>
+  {% endif %}
+
+  {% if informe %}<details class="tarjeta desplegable"><summary>Informe del motor de riesgo de esa mañana</summary><div class="md documento">{{ informe|informe }}</div></details>{% endif %}
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

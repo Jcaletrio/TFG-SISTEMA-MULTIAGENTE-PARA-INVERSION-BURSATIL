@@ -1,0 +1,75 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {# 1. Humano en el bucle #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">1. El humano en el bucle <span class="seccion__nota">qué hiciste con cada propuesta del Portfolio Manager (H4 en detalle) · lod2/humano_en_el_bucle/</span></h2>
+    {% if tarjetas %}
+      <div class="rejilla rejilla--separada">{% for t in tarjetas %}<div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
+      <div class="rejilla">
+        {% if graficos.humano_clase %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-humano-clase" datos_id="d-humano-clase" titulo="Por rating del PM" subtitulo="Entre paréntesis, cuántas propuestas" fuente="tasas_clase_pm.csv" figura=graficos.humano_clase archivo="humano_por_rating" %}</div>{% endif %}
+        {% if graficos.humano_conviccion %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-humano-conv" datos_id="d-humano-conv" titulo="Por convicción del PM" subtitulo="Entre paréntesis, cuántas propuestas" fuente="tasas_conviccion.csv" figura=graficos.humano_conviccion archivo="humano_por_conviccion" %}</div>{% endif %}
+        {% if graficos.humano_valor %}<div class="col-12">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-humano-valor" datos_id="d-humano-valor" titulo="Por valor" subtitulo="Entre paréntesis, cuántas propuestas" fuente="tasas_valor.csv" figura=graficos.humano_valor archivo="humano_por_valor" %}</div>{% endif %}
+      </div>
+      <h3 class="tarjeta__titulo">¿Añadió valor el humano?</h3>
+      {% include "myapp/componentes/tabla_simple.html" with tabla=tablas_humano.valor_anadido archivo="valor_anadido" vacio_titulo="Sin datos" vacio_texto="" %}
+      <h3 class="tarjeta__titulo">Lo que pasó con las aprobadas, las modificadas y las rechazadas</h3>
+      {% include "myapp/componentes/tabla_simple.html" with tabla=tablas_humano.aceptadas archivo="aceptadas_rechazadas" vacio_titulo="Sin datos" vacio_texto="" %}
+      <h3 class="tarjeta__titulo">Sesgo de automatización: ¿apruebas más cuando el PM está más seguro?</h3>
+      {% include "myapp/componentes/tabla_simple.html" with tabla=tablas_humano.automatizacion archivo="automatizacion" vacio_titulo="Sin datos" vacio_texto="" %}
+      {% if informes.humano %}<details class="tarjeta desplegable"><summary>Informe completo del humano en el bucle</summary><div class="md documento">{{ informes.humano|informe }}</div></details>{% endif %}
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay análisis del humano en el bucle" texto="humano_en_el_bucle.py lo calcula el 24/02/2027 con tu diario." %}
+    {% endif %}
+  </section>
+
+  {# 2. Concurso de fuentes #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">2. Concurso de fuentes <span class="seccion__nota">pesos por el historial de aciertos ya conocido de cada fuente (H7) · lod2/concurso_fuentes/concurso/</span></h2>
+    {% if graficos.pesos %}
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-pesos" datos_id="d-pesos" titulo="Peso de cada fuente en la señal combinada" subtitulo="Las tres de más peso al final y el resto sumado; hasta el primer día con historial, todas pesan igual" fuente="pesos_diarios.csv" figura=graficos.pesos archivo="pesos_concurso" %}
+      <p class="tarjeta__nota">{{ pesos.n_fuentes }} fuentes en la mezcla{% if pesos.primer_dia_activo %} · primer día con historial: {{ pesos.primer_dia_activo|fecha_es }}{% endif %}{% if pesos.lambda_final is not None %} · λ final {{ pesos.lambda_final|num_es:2 }}{% endif %}.</p>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay concurso" texto="concurso_fuentes.py lo calcula el 24/02/2027." %}
+    {% endif %}
+    {% if informes.concurso %}<details class="tarjeta desplegable"><summary>Informe del concurso: ranking, ¿mejora la señal combinada?, fuentes que dicen lo mismo</summary><div class="md documento">{{ informes.concurso|informe }}</div></details>{% endif %}
+  </section>
+
+  {# 3. Todas las fuentes con la misma etiqueta #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">3. Todas las fuentes con la misma etiqueta <span class="seccion__nota">recompensa media de Trading-R1 por decisión (H8 y las referencias de FINSABER) · lod2/rendimiento_fuentes/clasificacion.csv</span></h2>
+    {% if graficos.ranking %}
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-ranking" datos_id="d-ranking" titulo="Recompensa media por fuente" subtitulo="El Portfolio Manager, resaltado; con la recompensa de Trading-R1, cuanto más a la derecha, mejor" fuente="clasificacion.csv" figura=graficos.ranking archivo="ranking_fuentes" %}
+    {% endif %}
+    {% if informes.finsaber %}<details class="tarjeta desplegable"><summary>Informe de las referencias de FINSABER: puntuación, carteras del libro y regímenes</summary><div class="md documento">{{ informes.finsaber|informe }}</div></details>{% endif %}
+  </section>
+
+  {# 4. Consenso de Yahoo #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">4. Consenso de los analistas de Yahoo <span class="seccion__nota">exploratorio · bo/consenso_yahoo/evaluacion/</span></h2>
+    {% if graficos.consenso %}
+      <div class="rejilla">
+        <div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-consenso" datos_id="d-consenso" titulo="PM × consenso de Yahoo" subtitulo=consenso.subtitulo fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.consenso archivo="pm_consenso_yahoo" %}</div>
+        <div class="col-6">{% if informes.consenso %}<div class="tarjeta"><div class="md documento">{{ informes.consenso|informe }}</div></div>{% endif %}</div>
+      </div>
+    {% elif informes.consenso %}<div class="tarjeta"><div class="md documento">{{ informes.consenso|informe }}</div></div>
+    {% else %}{% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay evaluación del consenso" texto="consenso_yahoo.py la calcula el 24/02/2027." %}{% endif %}
+  </section>
+
+  {# 5. Réplica de Investing #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">5. Réplica del resumen técnico de Investing <span class="seccion__nota">¿se puede rehacer la señal de Investing con sus propios indicadores? · lod2/replica_investing/</span></h2>
+    {% if graficos.replica %}
+      <div class="rejilla">
+        <div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-replica" datos_id="d-replica" titulo="Investing × réplica (diario, con los datos del día anterior)" subtitulo=replica.subtitulo fuente="validacion/comparacion.csv" figura=graficos.replica archivo="replica_investing" %}</div>
+        <div class="col-6">{% if informes.replica_evaluacion %}<div class="tarjeta"><div class="md documento">{{ informes.replica_evaluacion|informe }}</div></div>{% endif %}</div>
+      </div>
+    {% else %}{% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay réplica" texto="replica_investing.py la calcula el 24/02/2027." %}{% endif %}
+    {% if informes.replica_validacion %}<details class="tarjeta desplegable"><summary>Validación de la réplica: coincidencias y mayores discrepancias</summary><div class="md documento">{{ informes.replica_validacion|informe }}</div></details>{% endif %}
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

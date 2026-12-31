@@ -513,6 +513,23 @@ code.orden { white-space: normal; overflow-wrap: anywhere; }
 .filtros__campo select { min-width: 180px; }
 .filtros__derecha { margin-left: auto; }
 .filtros__nota { flex: 1 1 320px; font-size: 12px; color: #6E788A; }
+.filtros__carteras { position: relative; border: 1px solid var(--borde); border-radius: 6px; padding: 0 12px;
+  background: var(--superficie); align-self: flex-end; }
+.filtros__carteras summary { padding: 8px 0; font-size: 13px; }
+.filtros__carteras[open] { flex: 1 1 100%; }
+.filtros__lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; padding: 6px 0 12px; }
+.filtros__acciones { display: flex; gap: 8px; padding-bottom: 12px; }
+
+/* Pestañas de resultados (febrero) */
+.aviso-provisional { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 14px;
+  border: 1px solid var(--aviso); border-radius: 6px; background: rgba(251, 179, 21, .10); font-size: 13px; }
+.documento { max-width: 920px; }
+.rejilla--separada { margin-bottom: 16px; }
+.seccion h3.tarjeta__titulo { margin: 18px 0 10px; }
+.documento.md { font-size: 14px; line-height: 1.55; }
+.leyenda-estados { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; font-size: 12px; color: var(--texto-2); }
+.leyenda-estados__item { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-estados__punto { width: 10px; height: 10px; border-radius: 2px; }
 
 /* barra de estado de Inicio */
 .estado-hoy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -557,6 +574,7 @@ code.orden { white-space: normal; overflow-wrap: anywhere; }
 .tabla__caja--baja { max-height: 320px; }
 .tabla__fila--activa td { background: rgba(212, 168, 58, .08) !important; }
 .tabla td.sin-corte-no, .sin-corte-no { white-space: normal; min-width: 220px; }
+.tabla td.tabla__envuelve { white-space: normal; min-width: 300px; max-width: 460px; line-height: 1.45; }
 
 /* ficha del Portfolio Manager y textos */
 .ficha-pm__cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 13px; }
@@ -604,3 +622,14 @@ code.orden { white-space: normal; overflow-wrap: anywhere; }
 .tarjeta__nota--pie { margin-top: 10px; }
 .tabla--compacta th, .tabla--compacta td { padding-left: 8px; padding-right: 8px; }   /* 7 columnas en 1366 px */
 @media (max-width: 1500px) { .col--apilar { grid-column: span 12; } }   /* la tabla de posiciones necesita todo el ancho en 1366 px */
+
+/* Límites y alertas (fase 6): las alertas del Middle Office y su texto */
+.lista-alertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lista-alertas li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.bloque-texto { font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12.5px; line-height: 1.55; white-space: pre-wrap;
+  color: var(--texto-2); background: var(--fondo); border: 1px solid var(--rejilla); border-radius: 8px; padding: 12px 14px; margin: 4px 0 8px; }
+
+/* Validación (fase 6): un dictamen en lugar del número de una tarjeta de indicador */
+.indicador__chip { margin: 10px 0 6px; }
+/* En una tarjeta estrecha, un dictamen largo («Con salvedades (limitaciones de alcance)») baja de línea */
+.indicador__chip .chip { height: auto; min-height: 24px; padding-top: 3px; padding-bottom: 3px; white-space: normal; line-height: 1.35; }

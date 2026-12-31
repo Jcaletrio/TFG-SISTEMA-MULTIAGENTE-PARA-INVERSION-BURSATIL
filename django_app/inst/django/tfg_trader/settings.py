@@ -31,6 +31,8 @@ DEBUG = DEV
 
 # Fin de la sombra del plan pre-registrado (H4). Si alguien lo cambia, run_django_app.py lo avisa y lo anota.
 FIN_SOMBRA = datetime(2027, 2, 1, 0, 0, tzinfo=ZoneInfo("Europe/Madrid"))
+# El análisis final (24/02/2027): hasta entonces faltan etiquetas a 15 sesiones y los contrastes reales son provisionales
+ANALISIS_FINAL = datetime(2027, 2, 24, 0, 0, tzinfo=ZoneInfo("Europe/Madrid"))
 
 
 def _clave_secreta() -> str:

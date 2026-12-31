@@ -106,6 +106,31 @@
     </div>
   </section>
 
+  {% if parte_bloqueada %}
+    {% include "myapp/componentes/parte_febrero.html" with titulo="Precio, rating y etiqueta" %}
+  {% elif febrero %}{% with f=febrero %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Precio, rating y etiqueta <span class="seccion__nota">{{ valor }} · el rating del PM de cada noche sobre el cierre y la etiqueta que se conoció después</span></h2>
+      {% if f.grafico %}
+        <div class="rejilla">
+          <div class="col-12">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-precio" datos_id="g-precio-datos" figura=f.grafico titulo=f.titulo subtitulo=f.subtitulo fuente=f.fuente archivo="precio_rating_etiqueta" %}</div>
+          <div class="col-12 tarjeta" data-tabla data-archivo="etiquetas_{{ valor }}">
+            {% include "myapp/componentes/tabla_barra.html" %}
+            <div class="tabla__caja tabla__caja--baja">
+              <table class="tabla">
+                <thead><tr><th data-orden="texto">Noche</th><th data-orden="texto">Rating del PM</th><th data-orden="texto">Etiqueta</th><th data-orden="texto">Se conoció el</th><th data-orden="texto">Acierto</th></tr></thead>
+                <tbody>{% for d in f.filas %}<tr><td class="mono" data-valor="{{ d.orden }}">{{ d.fecha }}</td><td>{% include "myapp/componentes/ficha_rating.html" with nombre=d.rating %}</td><td>{% if d.etiqueta %}{% include "myapp/componentes/ficha_rating.html" with nombre=d.etiqueta %}{% else %}<span class="texto-2">aún no se conoce</span>{% endif %}</td><td class="mono">{{ d.conocida|default:"—" }}</td><td>{% if d.acierto is None %}<span class="texto-2">—</span>{% elif d.acierto %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="sí" %}{% else %}{% include "myapp/componentes/chip_estado.html" with tono="critico" texto="no" %}{% endif %}</td></tr>{% endfor %}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <p class="tarjeta__nota">La etiqueta es la clase que se conoce 15 sesiones después (tfg.comun.etiquetado: rendimiento de la media exponencial a 3, 7 y 15 sesiones), la misma con la que se puntúan todas las fuentes en Aciertos y matrices.</p>
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay etiquetas" texto="referencias_finsaber.py puntúa cada noche cuando se conoce su etiqueta, 15 sesiones después." %}
+      {% endif %}
+    </section>
+  {% endwith %}{% endif %}
+
   <section class="seccion">
     <h2 class="seccion__titulo">Nota de tesis en Obsidian <span class="seccion__nota">solo lectura</span></h2>
     {% if nota %}<details class="tarjeta desplegable"><summary>Tesis - {{ nombres|get:valor }}</summary><div class="md">{{ nota|markdown }}</div></details>

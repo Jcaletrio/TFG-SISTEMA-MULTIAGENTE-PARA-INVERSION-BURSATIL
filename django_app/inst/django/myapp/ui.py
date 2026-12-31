@@ -316,17 +316,21 @@ def porcentaje(valor, decimales: int = 1) -> str:
 
 
 # ── texto de Obsidian y de los informes, sin HTML ajeno ─────────────────────────────────────────────────────────
-def markdown_seguro(texto: str | None) -> str:
+def markdown_seguro(texto: str | None, coma_decimal: bool = False) -> str:
     """Un markdown mínimo y seguro para las notas de Obsidian y los informes de los agentes: todo el texto se escapa
     (nunca se interpreta HTML que venga en los archivos) y solo se reconocen títulos (#), listas (- o *), negritas
     (**…**), citas (>), tablas de markdown (como tabla HTML; si no cuadran, como texto monoespaciado) y párrafos. Los
-    enlaces de Obsidian [[…]] quedan como texto."""
+    enlaces de Obsidian [[…]] quedan como texto y las líneas con solo una imagen (![…](…)) se omiten. Con
+    `coma_decimal`, los números con punto decimal se escriben con coma (para los informes en español de la VM)."""
     import html
     import re
 
     if not texto:
         return ""
     def linea(s: str) -> str:
+        if coma_decimal:            # los informes de la LoD2, la LoD3 y el Middle Office: «36.2%» → «36,2 %»
+            s = re.sub(r"(?<![\d.])(\d+)\.(\d+)(?![\d.])", r"\1,\2", s)
+            s = re.sub(r"(\d)%", "\\1\u202f%", s)
         s = html.escape(s)
         return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     out, lista, tabla = [], False, []
@@ -360,6 +364,8 @@ def markdown_seguro(texto: str | None) -> str:
                 f"<tbody>{cuerpo}</tbody></table></div>")
     for bruta in str(texto).replace("\r\n", "\n").split("\n"):
         s = bruta.rstrip()
+        if re.fullmatch(r"\s*!\[[^\]]*\]\([^)]*\)\s*", s):
+            continue                    # las imágenes PNG de los informes no se enseñan: la pestaña dibuja las suyas
         if s.lstrip().startswith("|"):
             if lista:
                 out.append("</ul>")

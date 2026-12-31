@@ -1,0 +1,15 @@
+{% load ui_tags %}{# filas (de resultados.hipotesis.familia), archivo #}
+<div class="tarjeta" data-tabla data-archivo="{{ archivo }}">
+  {% include "myapp/componentes/tabla_barra.html" %}
+  <div class="tabla__caja">
+    <table class="tabla">
+      <thead><tr><th>Hipótesis</th><th>Decisión</th><th>Comparación</th><th class="num">n</th><th class="num">Efecto</th><th>IC 95 %</th><th class="num">p</th><th class="num">p Holm</th><th class="num" title="Efecto mínimo detectable con un 80 % de potencia (§6)">Efecto mín.</th></tr></thead>
+      <tbody>{% for f in filas %}
+        <tr><td class="mono">{{ f.hipotesis }}</td><td>{% include "myapp/componentes/chip_estado.html" with tono=f.tono texto=f.decision %}</td>
+          <td class="tabla__envuelve">{{ f.comparacion }}<div class="texto-2">{{ f.frase|decimal_es }}</div></td>
+          <td class="num mono">{{ f.n|default:"—" }}</td><td class="num mono">{{ f.efecto_texto }}</td><td class="mono">{{ f.ic_es }}</td>
+          <td class="num mono">{{ f.p_texto }}</td><td class="num mono">{{ f.p_holm_texto }}</td><td class="num mono">{{ f.mde_texto }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</div>

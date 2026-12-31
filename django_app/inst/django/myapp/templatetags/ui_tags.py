@@ -47,6 +47,12 @@ def markdown(texto):
 
 
 @register.filter
+def informe(texto):
+    """Un informe en español de la VM (LoD2, LoD3, Middle Office) como markdown escapado y con la coma decimal."""
+    return ui.markdown_seguro(texto, coma_decimal=True)
+
+
+@register.filter
 def dia_mes(fecha):
     """«2027-01-04» → «04/01»."""
     f = str(fecha or "")
@@ -75,8 +81,14 @@ _ETIQUETAS_COLUMNA = {"decision": "Decisión", "rating_pm": "Rating del PM", "ac
 
 @register.filter
 def etiqueta_columna(nombre):
+    """El título de una columna: el del diccionario o, si viene como identificador (minúsculas y guiones bajos), con
+    espacios y la primera en mayúscula. Un título ya escrito («Solo acierta el PM», «n», «p») se deja tal cual."""
     nombre = str(nombre)
-    return _ETIQUETAS_COLUMNA.get(nombre) or nombre.replace("_", " ").capitalize()
+    if nombre in _ETIQUETAS_COLUMNA:
+        return _ETIQUETAS_COLUMNA[nombre]
+    if "_" not in nombre and (nombre != nombre.lower() or " " in nombre or len(nombre) <= 2):
+        return nombre
+    return nombre.replace("_", " ").capitalize()
 
 
 @register.filter

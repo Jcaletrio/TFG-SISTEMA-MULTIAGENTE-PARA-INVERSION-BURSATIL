@@ -1,0 +1,82 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if not fuentes %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay señales puntuadas" texto="referencias_finsaber.py puntúa todas las fuentes con la misma etiqueta el 24/02/2027." %}
+  {% else %}
+  <form class="filtros" method="get" action="/pestana/aciertos/">
+    <label class="filtros__campo"><span>Fuente</span>
+      <select class="campo__entrada campo__entrada--peque" name="fuente" data-enviar-al-cambiar>{% for f in fuentes %}<option value="{{ f }}"{% if f == fuente %} selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+    </label>
+    <label class="filtros__campo"><span>Comparar con</span>
+      <select class="campo__entrada campo__entrada--peque" name="otra" data-enviar-al-cambiar>{% for f in otras %}<option value="{{ f }}"{% if f == otra %} selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+    </label>
+    <label class="filtros__campo"><span>Valor</span>
+      <select class="campo__entrada campo__entrada--peque" name="valor" data-enviar-al-cambiar><option value="">Todos</option>{% for v in valores %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ v }} · {{ nombres|get:v }}</option>{% endfor %}</select>
+    </label>
+    <label class="filtros__campo"><span>Matriz</span>
+      <select class="campo__entrada campo__entrada--peque" name="matriz" data-enviar-al-cambiar>
+        <option value="recuentos"{% if vista == "recuentos" %} selected{% endif %}>Recuentos y % por fila</option>
+        <option value="recompensa"{% if vista == "recompensa" %} selected{% endif %}>Recompensa de Trading-R1</option>
+      </select>
+    </label>
+    <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+  </form>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">1. Exactitud <span class="seccion__nota">{{ fuente }} frente a {{ otra }}{% if valor %} · {{ valor }}{% else %} · todos los valores{% endif %}{% if c1 %} · {{ c1.fila.n }} decisiones con etiqueta{% endif %}</span></h2>
+    {% if tarjetas %}
+      <div class="rejilla">{% for t in tarjetas %}<div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Sin decisiones con etiqueta" texto="Esta fuente no tiene decisiones resueltas con esa selección." %}
+    {% endif %}
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">2. Matriz de confusión <span class="seccion__nota">predicción en filas, realidad en columnas (SS vender fuerte … SB comprar fuerte) · la diagonal, resaltada</span></h2>
+    <div class="rejilla">
+      <div class="col-6">{% if graficos.matriz_1 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-m1" datos_id="d-m1" titulo=fuente subtitulo="Cinco clases" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.matriz_1 archivo="matriz_fuente" %}{% endif %}</div>
+      <div class="col-6">{% if graficos.matriz_2 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-m2" datos_id="d-m2" titulo=otra subtitulo="Cinco clases" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.matriz_2 archivo="matriz_comparada" %}{% endif %}</div>
+      <div class="col-6">{% if graficos.tres_1 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-t1" datos_id="d-t1" titulo=fuente subtitulo="Dirección: baja, neutral o sube" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.tres_1 archivo="direccion_fuente" %}{% endif %}</div>
+      <div class="col-6">{% if graficos.tres_2 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-t2" datos_id="d-t2" titulo=otra subtitulo="Dirección: baja, neutral o sube" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.tres_2 archivo="direccion_comparada" %}{% endif %}</div>
+    </div>
+  </section>
+
+  {% if graficos.perdida %}
+  <section class="seccion">
+    <h2 class="seccion__titulo">3. Curva de pérdida</h2>
+    {% include "myapp/componentes/tarjeta_grafico.html" with id="g-perdida" datos_id="d-perdida" titulo="Pérdida media acumulada por fecha de decisión" subtitulo="La recompensa de Trading-R1 cambiada de signo (los ratings no traen probabilidades): cuanto más abajo, mejor" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv (como rendimiento_fuentes.py)" figura=graficos.perdida archivo="curva_perdida" %}
+  </section>
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">4. Precisión por clase <span class="seccion__nota">de las veces que predijo esa clase, cuántas acertó</span></h2>
+    {% if graficos.precision %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-precision" datos_id="d-precision" titulo="Precisión por clase" subtitulo=fuente|add:" frente a "|add:otra fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.precision archivo="precision_por_clase" %}{% endif %}
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">5. Recall y F1 por clase <span class="seccion__nota">F1 macro: {% for f, x in f1_macro.items %}{{ f }} {{ x }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></h2>
+    <div class="rejilla">
+      <div class="col-6">{% if graficos.recall %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-recall" datos_id="d-recall" titulo="Recall por clase" subtitulo="De las veces que pasó esa clase, cuántas vio" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.recall archivo="recall_por_clase" %}{% endif %}</div>
+      <div class="col-6">{% if graficos.f1 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-f1" datos_id="d-f1" titulo="F1 por clase" subtitulo="Media armónica de precisión y recall" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.f1 archivo="f1_por_clase" %}{% endif %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">6. Conclusión <span class="seccion__nota">frases fijas que salen de los números</span></h2>
+    <div class="tarjeta"><ul class="md__lista">{% for f in conclusion %}<li>{{ f|decimal_es }}</li>{% empty %}<li class="texto-2">Sin datos para concluir.</li>{% endfor %}</ul></div>
+  </section>
+
+  {% if acuerdos %}
+  <section class="seccion">
+    <h2 class="seccion__titulo">Acuerdo entre fuentes <span class="seccion__nota">el mismo valor y día; la de H3 es PM × Investing</span></h2>
+    <div class="rejilla">{% for a in acuerdos %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id=a.id datos_id=a.datos_id titulo="PM × "|add:a.fuente subtitulo=a.subtitulo fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=a.grafico archivo=a.archivo %}</div>{% endfor %}</div>
+  </section>
+  {% endif %}
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

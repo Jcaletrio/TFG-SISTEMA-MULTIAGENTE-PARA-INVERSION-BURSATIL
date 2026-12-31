@@ -26,5 +26,51 @@
     {% endif %}
   </section>
 
-  {% include "myapp/componentes/parte_febrero.html" with titulo="Informe de auditoría" texto_fase6="El informe de la LoD3 con los datos de prueba." %}
+  {% if parte_bloqueada %}
+    {% include "myapp/componentes/parte_febrero.html" with titulo="Informe de auditoría" %}
+  {% elif febrero %}{% with f=febrero %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Informe de auditoría interna (tercera línea) <span class="seccion__nota">auditoria_lod3.py informe: integridad, accesos, cambios y supervisión humana · lod3/auditoria_lod3/informe_lod3.md</span></h2>
+      {% if f.resumen %}
+        <div class="rejilla rejilla--separada">
+          <div class="col-3"><div class="tarjeta indicador"><div class="indicador__etiqueta">Dictamen</div><div class="indicador__chip">{% include "myapp/componentes/chip_estado.html" with tono=f.tono texto=f.resumen.dictamen %}</div><div class="indicador__pie">{% if f.periodo %}periodo del {{ f.periodo }}{% endif %}{% if f.resumen.fecha %} · informe del {{ f.resumen.fecha|slice:":10"|fecha_es }}{% endif %}</div></div></div>
+          {% for t in f.tarjetas %}<div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}
+        </div>
+
+        <div class="tarjeta" data-tabla data-archivo="hallazgos_por_apartado">
+          {% include "myapp/componentes/tabla_barra.html" %}
+          <div class="tabla__caja">
+            <table class="tabla">
+              <thead><tr><th data-orden="texto">Apartado</th><th class="num" data-orden="numero">Alta</th><th class="num" data-orden="numero">Media</th><th class="num" data-orden="numero">Informativa</th></tr></thead>
+              <tbody>{% for a in f.por_apartado %}<tr><td>{{ a.apartado }}</td><td class="num mono">{{ a.alta }}</td><td class="num mono">{{ a.media }}</td><td class="num mono">{{ a.informativa }}</td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <form class="filtros" method="get" action="/pestana/auditoria/">
+          <label class="filtros__campo"><span>Gravedad</span>
+            <select class="campo__entrada campo__entrada--peque" name="gravedad" data-enviar-al-cambiar><option value="todas"{% if f.gravedad == "todas" %} selected{% endif %}>Todas</option>{% for g in f.gravedades %}<option value="{{ g }}"{% if g == f.gravedad %} selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+          </label>
+          <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+        </form>
+        {% if f.hallazgos %}
+          <div class="tarjeta" data-tabla data-archivo="hallazgos_lod3">
+            {% include "myapp/componentes/tabla_barra.html" %}
+            <div class="tabla__caja">
+              <table class="tabla">
+                <thead><tr><th data-orden="texto">Apartado</th><th data-orden="texto">ID</th><th data-orden="texto">Ámbito</th><th data-orden="texto">Gravedad</th><th data-orden="texto">Hallazgo</th><th data-orden="texto">Evidencia</th></tr></thead>
+                <tbody>{% for h in f.hallazgos %}<tr><td>{{ h.apartado }}</td><td class="mono">{{ h.id }}</td><td>{{ h.ambito }}</td><td data-valor="{{ h.gravedad }}">{% if h.tono %}{% include "myapp/componentes/chip_estado.html" with tono=h.tono texto=h.gravedad %}{% else %}{{ h.gravedad }}{% endif %}</td><td class="tabla__envuelve">{{ h.hallazgo }}</td><td class="tabla__envuelve mono">{{ h.evidencia|default:"—" }}</td></tr>{% endfor %}</tbody>
+              </table>
+            </div>
+            <p class="tarjeta__nota tarjeta__nota--pie">El informe numera los hallazgos desde L3-01 en cada apartado. «Alta»: una salvedad del dictamen; «Media»: una limitación de alcance o un control por revisar; «Informativa»: deja constancia.</p>
+          </div>
+        {% else %}
+          {% include "myapp/componentes/estado_vacio.html" with titulo="Ningún hallazgo con esa gravedad" texto="Elige otra gravedad o «Todas»." %}
+        {% endif %}
+        {% if f.informe %}<details class="tarjeta desplegable"><summary>Informe de auditoría completo, para firmar</summary><div class="md documento">{{ f.informe|informe }}</div></details>{% endif %}
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay informe de auditoría" texto="auditoria_lod3.py informe lo escribe el 01/02/2027 y lo rehace el 24/02/2027." %}
+      {% endif %}
+    </section>
+  {% endwith %}{% endif %}
 {% endblock %}

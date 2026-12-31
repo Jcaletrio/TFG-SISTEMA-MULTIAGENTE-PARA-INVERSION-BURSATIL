@@ -1,0 +1,65 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if provisional %}
+    <div class="aviso-provisional" role="status">{% include "myapp/componentes/chip_estado.html" with tono="aviso" texto="Provisional" %}
+      <span>Faltan etiquetas: las decisiones de las últimas sesiones de enero se resuelven a 15 sesiones. Los contrastes definitivos son los del 24/02/2027.</span></div>
+  {% endif %}
+
+  {% if not principal and not secundaria %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay contrastes" texto="contrastes_principales.py los calcula el 24/02/2027, con la corrección de Holm del plan." %}
+  {% else %}
+  <section class="seccion">
+    <h2 class="seccion__titulo">Familia principal <span class="seccion__nota">H1a, H1b, H2, H3 y H4 · p corregida por Holm dentro de la familia · lod2/contrastes_principales/familia_principal.csv</span></h2>
+    {% include "myapp/componentes/tabla_contrastes.html" with filas=principal archivo="familia_principal" %}
+  </section>
+  {% if secundaria %}
+  <section class="seccion">
+    <h2 class="seccion__titulo">Familia secundaria <span class="seccion__nota">H1c y H6 · su propia corrección de Holm · familia_secundaria.csv</span></h2>
+    {% include "myapp/componentes/tabla_contrastes.html" with filas=secundaria archivo="familia_secundaria" %}
+  </section>
+  {% endif %}
+
+  {% if unidades %}
+  <section class="seccion">
+    <h2 class="seccion__titulo">Efectos con su intervalo del 95 % <span class="seccion__nota">un gráfico por unidad de medida; si el intervalo cruza la línea del cero, no se distingue del azar</span></h2>
+    <div class="rejilla">
+      {% for u in unidades %}<div class="col-6">
+        {% with gid="g-"|add:u.clave did="d-"|add:u.clave %}
+        {% include "myapp/componentes/tarjeta_grafico.html" with id=gid datos_id=did titulo=u.unidad subtitulo=u.hipotesis fuente="familia_principal.csv y familia_secundaria.csv" figura=graficos|get:u.clave archivo=u.clave %}
+        {% endwith %}
+        {% if u.sin_ic %}<p class="tarjeta__nota">Sin intervalo: {{ u.sin_ic|join:", " }} (la kappa se contrasta por permutación).</p>{% endif %}
+      </div>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Complementos <span class="seccion__nota">lo que acompaña a H1 y H2 en el plan; no entran en la corrección de Holm · complementos.csv</span></h2>
+    <div class="rejilla">
+      <div class="col-12"><h3 class="tarjeta__titulo">H1 · Pesaran-Timmermann: ¿acierta la dirección más que el azar?</h3>
+        {% include "myapp/componentes/tabla_simple.html" with tabla=complementos.pt archivo="h1_pesaran_timmermann" vacio_titulo="Sin datos" vacio_texto="" %}</div>
+      <div class="col-12"><h3 class="tarjeta__titulo">H1 · McNemar: el PM frente a cada referencia, decisión a decisión</h3>
+        {% include "myapp/componentes/tabla_simple.html" with tabla=complementos.mcnemar archivo="h1_mcnemar" vacio_titulo="Sin datos" vacio_texto="" %}</div>
+      <div class="col-12"><h3 class="tarjeta__titulo">H2 · Sharpe, caída máxima, ES y Ledoit-Wolf</h3>
+        {% include "myapp/componentes/tabla_simple.html" with tabla=complementos.h2 archivo="h2_complementos" vacio_titulo="Sin datos" vacio_texto="" %}</div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Sensibilidad sin las decisiones fallidas <span class="seccion__nota">los mismos contrastes quitando los pares con una decisión fallida (m-6) · sensibilidad_sin_fallidas.csv</span></h2>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=sensibilidad archivo="sensibilidad_sin_fallidas" vacio_titulo="Sin datos" vacio_texto="Se calcula con los contrastes." %}
+  </section>
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Potencia <span class="seccion__nota">efecto mínimo que el estudio podía detectar con un 80 % de potencia (§6) · lod2/potencia/mde.csv</span></h2>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=mde archivo="efecto_minimo_detectable" vacio_titulo="Sin datos" vacio_texto="" %}
+    {% if informe_potencia %}<details class="tarjeta desplegable"><summary>Informe de potencia</summary><div class="md">{{ informe_potencia|informe }}</div></details>{% endif %}
+  </section>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

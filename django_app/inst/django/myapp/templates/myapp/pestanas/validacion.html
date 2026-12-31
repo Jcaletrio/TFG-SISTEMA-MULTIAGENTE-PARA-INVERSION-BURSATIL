@@ -1,4 +1,4 @@
-{% extends "myapp/base.html" %}{% load ui_tags %}
+{% extends "myapp/base.html" %}{% load static ui_tags %}
 {% block contenido %}
   {% include "myapp/componentes/mensajes.html" %}
   <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
@@ -70,5 +70,100 @@
     {% endif %}
   </section>
 
-  {% include "myapp/componentes/parte_febrero.html" with titulo="Resultados de la validación" texto_fase6="Dictamen, robustez, sensibilidad, auditoría de cifras y control de anticipación con los datos de prueba." %}
+  {% if parte_bloqueada %}
+    {% include "myapp/componentes/parte_febrero.html" with titulo="Resultados de la validación" %}
+  {% elif febrero %}{% with f=febrero %}
+    {# A. Validación del motor de riesgo #}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Validación del motor de riesgo <span class="seccion__nota">validacion_lod2.py: pruebas A a F y sello · lod2/validacion_lod2/</span></h2>
+      {% if f.sello %}
+        <div class="rejilla rejilla--separada">
+          <div class="col-3"><div class="tarjeta indicador"><div class="indicador__etiqueta">Dictamen</div><div class="indicador__chip">{% include "myapp/componentes/chip_estado.html" with tono=f.tono_sello texto=f.sello.dictamen %}</div><div class="indicador__pie">del {{ f.sello.fecha|slice:":10"|fecha_es }}{% if f.sello.validador %} · {{ f.sello.validador }}{% endif %}</div></div></div>
+          <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Pruebas con resultado conocido" valor=f.pruebas pie=f.pie_pruebas %}</div>
+          <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Archivos sellados" valor=f.n_archivos pie="con su huella SHA-256" %}</div>
+          <div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="Congelado hasta" valor=f.sello.congelado_hasta|fecha_es pie="ningún cambio sin anotarlo en el §11" %}</div>
+        </div>
+        {% if f.informe_sello %}<details class="tarjeta desplegable"><summary>Informe de validación: dictamen, alcance, hallazgos y pruebas A a F</summary><div class="md documento">{{ f.informe_sello|informe }}</div></details>{% endif %}
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay validación del motor" texto="validacion_lod2.py la escribe al sellar, el 31/12/2026." %}
+      {% endif %}
+    </section>
+
+    {# B. Seguimiento completo #}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Seguimiento de los modelos, noche a noche <span class="seccion__nota">los indicadores visibles en enero y los que estaban en sombra · lod2/gobierno/seguimiento/</span></h2>
+      {% if f.graficos.seguimiento %}
+        <div class="leyenda-estados"><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--bien)"></span>✓ verde</span><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--aviso)"></span>! ámbar</span><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--critico)"></span>✕ rojo</span><span class="leyenda-estados__item">· hueco: sin dato esa noche</span></div>
+        {% include "myapp/componentes/tarjeta_grafico.html" with id="g-seguimiento" datos_id="d-seguimiento" titulo="Semáforo de cada indicador" subtitulo=f.seguimiento_fechas|stringformat:"s"|add:" noches" fuente="seguimiento/visible/ y seguimiento/sombra/" figura=f.graficos.seguimiento archivo="seguimiento_modelos" %}
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay seguimiento" texto="seguimiento_modelos.py lo escribe cada noche, en el cierre del día." %}
+      {% endif %}
+    </section>
+
+    {# C. Adecuación #}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Adecuación de cada modelo <span class="seccion__nota">adecuacion_modelos.py: cada modelo frente a los puntos de la guía de validación · lod2/gobierno/adecuacion/</span></h2>
+      {% if f.momentos %}
+        <form class="filtros" method="get" action="/pestana/validacion/">
+          <label class="filtros__campo"><span>Dictamen</span>
+            <select class="campo__entrada campo__entrada--peque" name="momento" data-enviar-al-cambiar>{% for m in f.momentos %}<option value="{{ m }}"{% if m == f.momento %} selected{% endif %}>{% if m == "inicial" %}Inicial (31/12/2026){% elif m == "final" %}Final (24/02/2027){% else %}{{ m }}{% endif %}</option>{% endfor %}</select>
+          </label>
+          <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+        </form>
+        {% if f.graficos.adecuacion %}
+          <div class="leyenda-estados"><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--bien)"></span>✓ cumple</span><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--aviso)"></span>! cumple con limitaciones</span><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--critico)"></span>✕ no cumple</span><span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: var(--texto-2)"></span>? sin evidencia</span></div>
+          {% include "myapp/componentes/tarjeta_grafico.html" with id="g-adecuacion" datos_id="d-adecuacion" titulo="Cada modelo, punto por punto" subtitulo="Pasa el ratón por una celda para ver el resultado" fuente="dictamen.csv" figura=f.graficos.adecuacion archivo="adecuacion_modelos" %}
+          <p class="tarjeta__nota">{% for pt, nombre in f.puntos %}<span class="mono">P{{ pt }}</span> {{ nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+        {% endif %}
+        {% if f.dictamenes %}
+          <div class="tarjeta" data-tabla data-archivo="dictamen_adecuacion">
+            {% include "myapp/componentes/tabla_barra.html" %}
+            <div class="tabla__caja tabla__caja--baja"><table class="tabla">
+              <thead><tr><th data-orden="texto">Id</th><th data-orden="texto">Modelo</th><th data-orden="texto">Dictamen</th></tr></thead>
+              <tbody>{% for d in f.dictamenes %}<tr><td class="mono">{{ d.id }}</td><td>{{ d.modelo }}</td><td>{% include "myapp/componentes/chip_estado.html" with tono=d.tono texto=d.dictamen %}</td></tr>{% endfor %}</tbody>
+            </table></div>
+          </div>
+        {% endif %}
+        {% if f.informe_adecuacion %}<details class="tarjeta desplegable"><summary>Informe de adecuación: condiciones de uso y limitaciones de cada modelo</summary><div class="md documento">{{ f.informe_adecuacion|informe }}</div></details>{% endif %}
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay dictámenes de adecuación" texto="adecuacion_modelos.py escribe el inicial el 31/12/2026 y el final el 24/02/2027." %}
+      {% endif %}
+    </section>
+
+    {# D. Robustez y sensibilidad de los agentes #}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Robustez y sensibilidad de los agentes <span class="seccion__nota">robustez.py y sensibilidad_agentes.py · lod2/robustez/ y lod2/gobierno/sensibilidad/</span></h2>
+      {% if f.repetibilidad %}
+        <div class="rejilla rejilla--separada">
+          <div class="col-4"><div class="tarjeta indicador"><div class="indicador__etiqueta">Repetibilidad</div><div class="indicador__chip">{% include "myapp/componentes/chip_estado.html" with tono=f.tono_repetibilidad texto=f.repetibilidad.dictamen %}</div><div class="indicador__pie">{{ f.repetibilidad.repeticiones }} repeticiones de {{ f.repetibilidad.casos }} casos</div></div></div>
+          <div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="PM idéntico en todas las repeticiones" valor=f.repetibilidad.pm_identico|pct pie="mismo rating las K veces" %}</div>
+          <div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta="PM que cambia de sentido" valor=f.repetibilidad.pm_cambio_sentido|pct pie="de comprar a vender o al revés" %}</div>
+        </div>
+      {% endif %}
+      <h3 class="tarjeta__titulo">Sensibilidad a cuatro perturbaciones</h3>
+      {% include "myapp/componentes/tabla_simple.html" with tabla=f.sensibilidad archivo="sensibilidad_agentes" vacio_titulo="Aún no hay sensibilidad" vacio_texto="sensibilidad_agentes.py la evalúa con las pruebas de la semana del 28 al 31/12." %}
+      {% if f.informe_sensibilidad %}<details class="tarjeta desplegable"><summary>Informe de sensibilidad</summary><div class="md documento">{{ f.informe_sensibilidad|informe }}</div></details>{% endif %}
+      {% for nombre, texto in f.informes_robustez.items %}<details class="tarjeta desplegable"><summary>Robustez: {% if nombre == "repetibilidad" %}repetibilidad{% elif nombre == "retraso" %}decidir con retraso{% elif nombre == "sin_un_valor" %}sin un valor{% elif nombre == "fiabilidad" %}fiabilidad de las ejecuciones{% else %}{{ nombre }}{% endif %}</summary><div class="md documento">{{ texto|informe }}</div></details>{% endfor %}
+    </section>
+
+    {# E. Cifras y anticipación #}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Fidelidad de las cifras y control de anticipación <span class="seccion__nota">auditoria_cifras.py y control_anticipacion.py · lod2/auditoria_cifras/ y lod2/control_anticipacion/</span></h2>
+      {% if f.cifras %}
+        <div class="rejilla rejilla--separada">{% for c in f.cifras %}<div class="col-4"><div class="tarjeta indicador"><div class="indicador__etiqueta">Cifras erróneas: {{ c.agente }}</div><div class="indicador__valor">{{ c.tasa }}</div><div class="indicador__chip">{% include "myapp/componentes/chip_estado.html" with tono=c.tono texto=c.juicio %}</div><div class="indicador__pie">{{ c.pie }}</div></div></div>{% endfor %}</div>
+        {% for c in f.cifras %}{% if c.informe %}<details class="tarjeta desplegable"><summary>Informe de las cifras: {{ c.agente }}</summary><div class="md documento">{{ c.informe|informe }}</div></details>{% endif %}{% endfor %}
+      {% endif %}
+      {% if f.anticipacion %}
+        <div class="rejilla">{% for a in f.anticipacion %}<div class="col-6"><h3 class="tarjeta__titulo">{{ a.titulo }}</h3>{% include "myapp/componentes/tabla_simple.html" with tabla=a.tabla archivo="anticipacion_"|add:a.clave vacio_titulo="Sin datos" vacio_texto="" %}</div>{% endfor %}</div>
+        {% for a in f.anticipacion %}{% if a.informe %}<details class="tarjeta desplegable"><summary>Informe: {{ a.titulo|lower }}</summary><div class="md documento">{{ a.informe|informe }}</div></details>{% endif %}{% endfor %}
+      {% endif %}
+      {% if not f.cifras and not f.anticipacion %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay auditoría de cifras ni control de anticipación" texto="Se calculan en febrero de 2027." %}
+      {% endif %}
+    </section>
+  {% endwith %}{% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
 {% endblock %}

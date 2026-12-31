@@ -1,0 +1,57 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if not catalogo %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay libro de carteras" texto="El Back Office escribe el libro cada noche; las métricas, el 24/02/2027." %}
+  {% else %}
+  <form class="filtros" method="get" action="/pestana/rendimiento/">
+    <label class="filtros__campo"><span>Regla de pesos</span>
+      <select class="campo__entrada campo__entrada--peque" name="variante" data-enviar-al-cambiar>
+        <option value="1_n"{% if variante == "1_n" %} selected{% endif %}>1/N (pesos iguales)</option>
+        <option value="min_var"{% if variante == "min_var" %} selected{% endif %}>Mínima varianza</option>
+      </select>
+    </label>
+    <details class="desplegable filtros__carteras">
+      <summary>Carteras ({{ elegidas|length }} de {{ catalogo|length }})</summary>
+      <div class="filtros__lista">
+        {% for c in catalogo %}<label class="casilla"><input type="checkbox" name="cartera" value="{{ c.nombre }}"{% if c.nombre in elegidas %} checked{% endif %}> {{ c.nombre }}</label>{% endfor %}
+      </div>
+      <div class="filtros__acciones"><button class="boton boton--secundario boton--peque" type="submit">Ver estas carteras</button>
+        <a class="boton boton--texto boton--peque" href="/pestana/rendimiento/?variante={{ variante }}">Las de por defecto</a></div>
+    </details>
+    <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+    <p class="filtros__nota">Por defecto: Agentes, Humano e Investing con la regla elegida, 1/N comprar y mantener e índice. Las de mínima varianza, con línea discontinua del color de su fuente.{% if sesiones %} Periodo del estudio: {{ sesiones }} sesiones, del {{ inicio|fecha_es }} al {{ fin|fecha_es }}.{% endif %}</p>
+  </form>
+
+  {% if graficos.acumulada %}
+    <section class="seccion">
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-acumulada" datos_id="d-acumulada" titulo="Rentabilidad acumulada, en EUR y neta de costes" subtitulo="Por fecha en que se realiza cada sesión" fuente="bo/libro_carteras/resultados/ (tfg.comun.libro)" figura=graficos.acumulada archivo="rentabilidad_acumulada" %}
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-caidas" datos_id="d-caidas" titulo="Caída desde máximos" subtitulo="Mismo eje de fechas; el capital inicial es el primer máximo (tfg.comun.rendimiento.caidas)" fuente="bo/libro_carteras/resultados/" figura=graficos.caidas archivo="caidas_desde_maximos" %}
+    </section>
+  {% else %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Sin sesiones en el periodo del estudio" texto="" %}
+  {% endif %}
+
+  <section class="seccion">
+    <h2 class="seccion__titulo">Métricas <span class="seccion__nota">en el orden del plan · lod2/rendimiento_fuentes/carteras.csv</span></h2>
+    {% if tabla_metricas %}
+      <div class="tarjeta" data-tabla data-archivo="metricas_carteras">
+        {% include "myapp/componentes/tabla_barra.html" %}
+        <div class="tabla__caja">
+          <table class="tabla">
+            <thead><tr><th>Métrica</th>{% for c in metricas.columnas %}<th class="num">{{ c }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for f in tabla_metricas %}<tr><td>{{ f.etiqueta }}{% if f.nota %} <span class="texto-2">({{ f.nota }})</span>{% endif %}</td>{% for v in f.valores %}<td class="num mono">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay métricas" texto="rendimiento_fuentes.py las calcula el 24/02/2027." %}
+    {% endif %}
+  </section>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

@@ -4,10 +4,10 @@ Aplicación de escritorio que corre en el portátil de Javier (`http://127.0.0.1
 Sistema 2. No recalcula nada, no forma parte del sistema evaluado y no está sellada. El planteamiento completo está en
 `docs/PROMPT_DJANGO_APP.md`; este archivo explica cómo se instala, cómo se arranca y de dónde sale cada dato.
 
-**Estado: fase 5 (las pestañas de enero).** Inicio, Recomendaciones, Mi diario, Cartera real, Operación y costes y la
-parte de enero de Validación y Auditoría ya tienen contenido en los dos modos (apartado 5.2), con los datos del estudio
-de prueba (apartado 5.1) y con la copia de los datos reales que trae la sincronización (apartado 5.3). Las pestañas de
-febrero se construyen en la fase 6.
+**Estado: fase 6 (las pestañas de febrero).** Las 14 pestañas tienen contenido. Las de enero (apartado 5.2) se ven en
+los dos modos; las de febrero y las partes de febrero de Recomendaciones, Cartera real, Validación y Auditoría
+(apartado 5.2 bis) se ven enteras con los datos del estudio de prueba (apartado 5.1) y, con la copia de los datos reales
+que trae la sincronización (apartado 5.3), salen con candado hasta el 01/02/2027.
 
 **Fases 2 y 3 (usuarios y Trade Republic de verdad).** Funcionan el inicio de sesión con bloqueo por
 intentos, el registro completo (código de alta, usuario, contraseña, teléfono y PIN, comprobados con Trade Republic
@@ -173,7 +173,8 @@ y abre `http://127.0.0.1:8000`. Solo escucha en `127.0.0.1`: nadie más de la re
 | `--dev` | Modo de desarrollo: DEBUG, panel de administración (`/admin/`) y galería de componentes (`/componentes/`) |
 | `--puerto 8001` | Otro puerto (siempre en `127.0.0.1`) |
 | `--sin-sincronizar` | No sincroniza los datos reales al elegirlos (se sincronizan con «Actualizar datos») |
-| `--generar-demo` | (Re)genera el estudio de prueba en `django_app/datos_demo/` (unos 10 minutos; apartado 5.1) y termina |
+| `--generar-demo` | (Re)genera el estudio de prueba en `django_app/datos_demo/` (unos 15 minutos; apartado 5.1) y termina |
+| `--generar-demo --validacion-completa` | Igual, y además pasa la validación entera de la LoD2 sobre el estudio de prueba (repetibilidad, sensibilidad, adecuación…) con su sello: unos 45 minutos más |
 | `--codigo-alta` | Código de un solo uso, válido 15 minutos, para crear un usuario (apartado 3.1; no arranca el servidor) |
 | `--cambiar-contrasena USUARIO` | Cambia la contraseña desde la consola (apartado 3.3; no arranca el servidor) |
 | `--estado-vm`, `--encender-vm`, `--apagar-vm [--forzar]` | La VM, sin arrancar el servidor (apartado 6) |
@@ -228,7 +229,10 @@ preparar la memoria de demostración, sin enseñar nada del estudio real.
   django_app\.venv\Scripts\python django_app\run_django_app.py --generar-demo
   ```
 
-  Tarda unos 10 minutos (4 son del backtesting de diez años) y ocupa unos 100 MB. Se genera en su sitio y el
+  Tarda unos 15 minutos (4 son del backtesting de diez años) y ocupa unos 100 MB. Con `--validacion-completa` corre
+  también la validación entera de la LoD2 (unos 45 minutos más), que rellena la parte de febrero de Validación.
+  Lo que en la VM escribe un modelo de lenguaje (repetibilidad, sensibilidad, inyecciones) se genera con respuestas
+  inventadas y marcadas, sin llamar a la API. Se genera en su sitio y el
   anterior se aparta en `datos_demo.anterior/` hasta terminar: si algo falla, vuelve el anterior. `_demo/demo.json`
   dice cuándo, con qué semilla y qué pasos fallaron, y `_demo/registros/` guarda la salida de cada script. Ninguna
   de las dos carpetas se sube a git: con la misma semilla salen los mismos datos.
@@ -262,6 +266,33 @@ Las siete pestañas que se pueden ver durante el estudio, en los dos modos. Las 
   `rutina_manana_2026-12-28.json` es la mañana del 29/12.
 - **Informes de los agentes:** las tablas de markdown se ven como tablas y los ratings del Research Manager, el Trader
   y el PM con su nombre y su color; todo el texto se escapa (nunca se interpreta HTML que venga en los archivos).
+
+### 5.2 bis Las pestañas de febrero (fase 6)
+
+Lo que está en sombra durante enero (H4). **Con los datos de prueba se ve entero desde el primer día**, para escribir la
+memoria de demostración; **con los datos reales sale con candado hasta el 01/02/2027** y la aplicación ni siquiera abre
+esos archivos. Las cifras salen de los archivos que escriben los scripts de la VM y de las funciones de `tfg.comun`
+(rendimiento, estadística, libro): la aplicación no recalcula ninguna métrica.
+
+| Pestaña | Qué enseña |
+| --- | --- |
+| **Rendimiento** | Curvas de las carteras del libro frente a comprar y mantener, métricas de `tfg.comun.rendimiento` y caídas |
+| **Aciertos y matrices** | Aciertos por fuente con las etiquetas a 15 sesiones, matrices de confusión de cinco niveles y su comparación |
+| **Hipótesis** | Contrastes principales y secundarios con su p calibrado, intervalo y dictamen, sensibilidad sin las decisiones fallidas, efecto mínimo detectable y potencia. Con los datos reales, «provisional» hasta el análisis final del 24/02 |
+| **Contraste de fuentes** | El concurso de fuentes (agentes, humano, Investing y modelos de referencia) con sus contrastes |
+| **Riesgo de mercado** | VaR y ES de cada cartera por método y nivel, P&L frente al VaR, Kupiec, Christoffersen, semáforo de Basilea y Acerbi |
+| **Límites y alertas** | Línea de tiempo de los cortacircuitos por valor (con sus dos variantes), riesgo por operación y alertas del Middle Office |
+| **Modelos de referencia** | Mapa de señales modelo × fecha, coincidencia de cada modelo con el PM y la calibración congelada |
+| **Recomendaciones** (febrero) | Precio del valor con el rating del PM de cada noche y si acertó con su etiqueta (se conoce 15 sesiones después) |
+| **Cartera real** (febrero) | VaR y ES de tu cartera por método y nivel frente a su P&L real o hipotético, excepciones y backtesting |
+| **Validación** (febrero) | Dictamen A–F, seguimiento indicador × fecha, adecuación inicial y final modelo × punto, repetibilidad, sensibilidad, fidelidad de las cifras y anticipación |
+| **Auditoría** (febrero) | El informe de la LoD3: dictamen, hallazgos por apartado y gravedad (con filtro) y el informe entero |
+
+- **Descargas:** cada gráfico en PNG o SVG y cada tabla en CSV; con los datos de prueba llevan la marca «DATOS DE PRUEBA».
+- **Lo que no se enseña:** la matriz de correlaciones del motor de riesgo, porque el script sellado no la guarda.
+- **Informe de la LoD3:** el estudio de prueba trae el del 01/02 (en la VM se vuelve a escribir el 24/02). En el de
+  prueba no se comprueba el sello contra el repositorio sellado, porque no hay copia de ese repositorio: sale como
+  hallazgo de gravedad media.
 
 ### 5.3 Los datos reales: sincronización e historial (`django_app/datos_locales/`)
 
@@ -362,7 +393,10 @@ de enero (fase 5): las siete tienen contenido con los datos de prueba, con los r
 sombra y el informe completo y las partes de febrero salen con candado, el gasto cuadra con `api_key/coste.py`, el
 diario solo añade filas al final (y nunca con los datos de prueba), el PDF se descarga, el modo de prueba no abre
 ningún archivo de `datos_locales` ni del diario del portátil, la cadena de la LoD3 detecta un eslabón cambiado y
-cada conexión con Trade Republic se anota. Después de cualquier cambio, pasa
+cada conexión con Trade Republic se anota. Y las pestañas de febrero (fase 6): todas se ven con los datos de prueba sin
+textos de fase, las excepciones del P&L frente al VaR, las tarjetas, la auditoría, el precio con los ratings, las
+alertas de las propuestas, y con los datos reales en enero salen con candado sin abrir ningún archivo en sombra y se
+ven enteras desde el 01/02. Después de cualquier cambio, pasa
 también las tres pruebas del repositorio que pide `CLAUDE.md`.
 
 ## 10. Recursos de terceros, servidos sin Internet

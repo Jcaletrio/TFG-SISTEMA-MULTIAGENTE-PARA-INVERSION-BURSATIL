@@ -1,11 +1,5 @@
-{# La parte de febrero de una pestaña de sombra parcial: bloqueada con los datos reales; en el modo de prueba, se construye en la fase 6 #}
+{# La parte de febrero de una pestaña de sombra parcial con los datos reales antes del 01/02/2027: el candado #}
 <section class="seccion">
   <h2 class="seccion__titulo">{{ titulo }}</h2>
-  {% if parte_bloqueada %}
-    {% include "myapp/componentes/panel_bloqueado.html" with compacto=True %}
-  {% elif es_prueba %}
-    {% include "myapp/componentes/estado_vacio.html" with titulo="Se construye en la fase 6" texto=texto_fase6 %}
-  {% else %}
-    {% include "myapp/componentes/estado_vacio.html" with titulo="Se construye en la fase 6" texto="Esta parte llega con las pestañas de febrero." %}
-  {% endif %}
+  {% include "myapp/componentes/panel_bloqueado.html" with compacto=True %}
 </section>

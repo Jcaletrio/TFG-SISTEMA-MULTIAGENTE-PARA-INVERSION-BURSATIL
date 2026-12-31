@@ -1,0 +1,59 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if not graficos and not meta %}
+    {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay modelos de referencia" texto="modelos_referencia.py escribe sus señales cada noche en fo/modelos_referencia/." %}
+  {% else %}
+
+  {# 1. Señales de cada noche #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">1. Qué dijo cada modelo cada noche <span class="seccion__nota">señal de cinco niveles, con la del Portfolio Manager en la primera fila · fo/modelos_referencia/referencias_5niveles_vivo.csv</span></h2>
+    {% if valores %}
+      <form class="filtros" method="get" action="/pestana/modelos/">
+        <label class="filtros__campo"><span>Valor</span>
+          <select class="campo__entrada campo__entrada--peque" name="valor" data-enviar-al-cambiar>{% for v, etiqueta in valores %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
+        </label>
+        <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+      </form>
+    {% endif %}
+    {% if graficos.mapa %}
+      <div class="leyenda-estados">{% for color, simbolo, texto in leyenda %}<span class="leyenda-estados__item"><span class="leyenda-estados__punto" style="background: {{ color }}"></span>{{ simbolo }} {{ texto }}</span>{% endfor %}<span class="leyenda-estados__item">· hueco: sin señal esa noche</span></div>
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-mapa-modelos" datos_id="d-mapa-modelos" titulo="Señal de cada modelo por noche" subtitulo="Cada columna es una noche de decisión; el color y el símbolo, el nivel" fuente="referencias_5niveles_vivo.csv y senales_puntuadas.csv (PM)" figura=graficos.mapa archivo="senales_modelos" %}
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay señales" texto="modelos_referencia.py las escribe cada noche laborable de enero." %}
+    {% endif %}
+  </section>
+
+  {# 2. Coincidencia con el PM y reparto #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">2. Cuánto se parecen al Portfolio Manager <span class="seccion__nota">el mismo valor y noche, con la misma etiqueta para todos · lod2/referencias_finsaber/vivo/senales_puntuadas.csv</span></h2>
+    <div class="rejilla">
+      {% if graficos.coincidencia %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-coincidencia" datos_id="d-coincidencia" titulo="Noches en que coincide con el PM" subtitulo="Mismo nivel de los cinco" fuente="senales_puntuadas.csv" figura=graficos.coincidencia archivo="coincidencia_modelos_pm" %}</div>{% endif %}
+      {% if graficos.reparto %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-reparto" datos_id="d-reparto" titulo="Cómo reparte cada modelo sus señales" subtitulo="Parte de sus noches en cada nivel" fuente="referencias_5niveles_vivo.csv" figura=graficos.reparto archivo="reparto_senales_modelos" %}</div>{% endif %}
+    </div>
+    <h3 class="tarjeta__titulo">Acuerdo con el PM</h3>
+    {% include "myapp/componentes/tabla_simple.html" with tabla=coincidencia archivo="acuerdo_modelos_pm" vacio_titulo="Aún no hay señales puntuadas" vacio_texto="referencias_finsaber.py las puntúa el 24/02/2027." %}
+    <p class="tarjeta__nota">La kappa ponderada descuenta lo que coincidirían por azar y castiga más los desacuerdos lejanos (tfg.comun.rendimiento.clasificacion).</p>
+  </section>
+
+  {# 3. Calibración congelada #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">3. Calibración congelada <span class="seccion__nota">antes del estudio y sin datos desde el corte · fo/modelos_referencia/congelado/</span></h2>
+    {% if tarjetas %}
+      <div class="rejilla rejilla--separada">{% for t in tarjetas %}<div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
+    {% endif %}
+    {% if informe %}<details class="tarjeta desplegable" open><summary>Informe de la calibración: ARIMA, reparto de ratings y aprendizaje automático</summary><div class="md documento">{{ informe|informe }}</div></details>{% endif %}
+    {% if huellas %}
+      <details class="tarjeta desplegable"><summary>Huellas del congelado ({{ huellas|length }} archivos; entran en el sello de la LoD2)</summary>
+        <div class="tabla__caja"><table class="tabla"><thead><tr><th>Archivo</th><th>SHA-256</th></tr></thead>
+          <tbody>{% for archivo, huella in huellas %}<tr><td>{{ archivo }}</td><td class="mono">{{ huella|slice:":16" }}…</td></tr>{% endfor %}</tbody></table></div>
+      </details>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}

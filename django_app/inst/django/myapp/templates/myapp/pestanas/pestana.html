@@ -1,11 +1,8 @@
 {% extends "myapp/base.html" %}{% load ui_tags %}
+{# Plantilla de reserva: solo se usa si una pestaña no tuviera su propia plantilla (hoy las 14 la tienen) #}
 {% block contenido %}
   <div class="cabecera-pestana">
     <p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p>
   </div>
-  {% if es_prueba %}
-    {% include "myapp/componentes/estado_vacio.html" with titulo="Esta pestaña se construye en la fase 6" texto="Los datos de prueba (sintéticos y neutros) ya están generados; falta dibujar esta pestaña de febrero." %}
-  {% else %}
-    {% include "myapp/componentes/estado_vacio.html" with titulo="Esta pestaña se construye en la fase 6" texto="Con los datos reales se verá desde el 01/02/2027." %}
-  {% endif %}
+  {% include "myapp/componentes/estado_vacio.html" with titulo="Esta pestaña no tiene contenido" texto="No hay plantilla para esta pestaña." %}
 {% endblock %}

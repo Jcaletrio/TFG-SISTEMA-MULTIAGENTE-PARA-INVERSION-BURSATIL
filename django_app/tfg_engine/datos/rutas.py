@@ -141,7 +141,7 @@ SALIDAS: tuple[Salida, ...] = (
            "al sellar; --comprobar cada noche, en el cierre del día", SOMBRA),
     Salida("robustez", ("validacion",), "lod2/robustez/",
            "CSV y Markdown", "tfg/lod2_validacion/hipotesis/robustez.py", "febrero de 2027", SOMBRA),
-    Salida("sensibilidad", ("validacion",), "lod2/sensibilidad/",
+    Salida("sensibilidad", ("validacion",), "lod2/gobierno/sensibilidad/",
            "CSV y JSON", "tfg/lod2_validacion/gobierno/sensibilidad_agentes.py", "febrero de 2027", SOMBRA),
     Salida("auditoria_cifras", ("validacion",), "lod2/auditoria_cifras/",
            "CSV y JSON", "tfg/lod2_validacion/agentes/auditoria_cifras.py", "febrero de 2027", SOMBRA),

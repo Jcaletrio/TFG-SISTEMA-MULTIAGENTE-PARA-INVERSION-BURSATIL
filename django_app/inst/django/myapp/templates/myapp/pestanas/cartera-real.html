@@ -82,7 +82,32 @@
     </section>
   {% endif %}
 
-  {% include "myapp/componentes/parte_febrero.html" with titulo="Riesgo de la cartera real" texto_fase6="VaR, ES y alertas de tu cartera real con los datos de prueba." %}
+  {% if parte_bloqueada %}
+    {% include "myapp/componentes/parte_febrero.html" with titulo="Riesgo de la cartera real" %}
+  {% elif febrero %}{% with f=febrero %}
+    <section class="seccion">
+      <h2 class="seccion__titulo">Riesgo de la cartera real <span class="seccion__nota">alerta_cartera_real.py: VaR y ES de cada noche frente al P&L del día siguiente · mo/alerta_cartera_real/</span></h2>
+      {% if f.tarjetas %}
+        <div class="rejilla rejilla--separada">{% for t in f.tarjetas %}<div class="col-3">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
+        <p class="tarjeta__nota">Riesgo a {{ f.fecha|fecha_es }}. Alertas vigentes:
+          {% if f.alertas %}{% for x in f.alertas %}{% include "myapp/componentes/chip_estado.html" with tono="grave" texto=x %} {% endfor %}
+          {% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="ninguna" %}{% endif %}</p>
+      {% endif %}
+      <form class="filtros" method="get" action="/pestana/cartera-real/">
+        <label class="filtros__campo"><span>Método</span><select class="campo__entrada campo__entrada--peque" name="metodo" data-enviar-al-cambiar>{% for m in f.metodos %}<option value="{{ m }}"{% if m == f.metodo %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+        <label class="filtros__campo"><span>Nivel</span><select class="campo__entrada campo__entrada--peque" name="nivel" data-enviar-al-cambiar>{% for n in f.niveles %}<option value="{{ n }}"{% if n == f.nivel %} selected{% endif %}>{{ n }} %</option>{% endfor %}</select></label>
+        <label class="filtros__campo"><span>P&amp;L</span><select class="campo__entrada campo__entrada--peque" name="pyg" data-enviar-al-cambiar>{% for clave, nombre in f.tipos_pyg.items %}<option value="{{ clave }}"{% if clave == f.pyg %} selected{% endif %}>{% if clave == "retorno" %}Real (sin ingresos ni retiradas){% else %}Hipotético (pesos de la víspera){% endif %}</option>{% endfor %}</select></label>
+        <noscript><button class="boton boton--secundario boton--peque" type="submit">Ver</button></noscript>
+      </form>
+      {% if f.grafico %}
+        {% include "myapp/componentes/tarjeta_grafico.html" with id="g-pyg-real" datos_id="d-pyg-real" titulo=f.titulo subtitulo=f.subtitulo fuente="registro.csv, columna "|add:f.datos.columna figura=f.grafico archivo="pyg_frente_var_cartera_real" %}
+      {% else %}
+        {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay sesiones con resultado" texto="alerta_cartera_real.py añade una fila cada noche, en el cierre del día." %}
+      {% endif %}
+      {% if f.backtesting %}<details class="tarjeta desplegable"><summary>Backtesting de la cartera real: excepciones, Kupiec, Christoffersen y semáforo</summary><div class="md documento">{{ f.backtesting|informe }}</div></details>{% endif %}
+      {% if f.texto_alerta %}<details class="tarjeta desplegable"><summary>Texto de la alerta de esta noche</summary><pre class="bloque-texto">{{ f.texto_alerta }}</pre></details>{% endif %}
+    </section>
+  {% endwith %}{% endif %}
 {% endblock %}
 {% block scripts %}
   <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>

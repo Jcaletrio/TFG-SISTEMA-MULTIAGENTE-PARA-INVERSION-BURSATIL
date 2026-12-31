@@ -1,0 +1,61 @@
+{% extends "myapp/base.html" %}{% load static ui_tags %}
+{% block contenido %}
+  <div class="cabecera-pestana"><p class="cabecera-pestana__pregunta">{{ pestana.pregunta }}</p></div>
+
+  {% if tarjetas %}
+    <div class="rejilla rejilla--separada">{% for t in tarjetas %}<div class="col-4">{% include "myapp/componentes/tarjeta_indicador.html" with etiqueta=t.etiqueta valor=t.valor pie=t.pie %}</div>{% endfor %}</div>
+  {% endif %}
+
+  {# 1. Cortacircuitos #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">1. Cortacircuitos <span class="seccion__nota">en sombra sobre la cartera de los agentes (1/N) · fo/limites/cortacircuitos/</span></h2>
+    {% if graficos.cortacircuitos %}
+      {% include "myapp/componentes/tarjeta_grafico.html" with id="g-cortacircuitos" datos_id="d-cortacircuitos" titulo="Rentabilidad acumulada con y sin cortacircuitos" subtitulo="Sombreado: sesiones con la cartera detenida. Si no salta ninguna regla, las tres curvas coinciden" fuente="rentabilidades_con_y_sin.csv" figura=graficos.cortacircuitos archivo="cortacircuitos" %}
+      <h3 class="tarjeta__titulo">Disparos</h3>
+      {% include "myapp/componentes/tabla_simple.html" with tabla=disparos archivo="disparos_cortacircuitos" vacio_titulo="Ningún disparo" vacio_texto="Ninguna regla ha saltado en el periodo: la cartera no se ha detenido ningún día." %}
+      {% if informe_cortacircuitos %}<details class="tarjeta desplegable"><summary>Informe de los cortacircuitos: reglas y la cartera con y sin ellos</summary><div class="md documento">{{ informe_cortacircuitos|informe }}</div></details>{% endif %}
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay cortacircuitos" texto="limites.py cortacircuitos los calcula cada noche, en el cierre del día." %}
+    {% endif %}
+  </section>
+
+  {# 2. Riesgo por operación #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">2. Riesgo por operación <span class="seccion__nota">tamaño × distancia al stop de cada propuesta del Trader · fo/limites/riesgo/</span></h2>
+    {% if graficos.riesgo_operacion or graficos.calor %}
+      <div class="rejilla">
+        {% if graficos.riesgo_operacion %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-riesgo-op" datos_id="d-riesgo-op" titulo="Riesgo de cada propuesta de compra o venta" subtitulo="Un punto por propuesta; objetivo 1 % y límite 2 % del plan" fuente="riesgo_por_operacion.csv" figura=graficos.riesgo_operacion archivo="riesgo_por_operacion" %}</div>{% endif %}
+        {% if graficos.calor %}<div class="col-6">{% include "myapp/componentes/tarjeta_grafico.html" with id="g-calor" datos_id="d-calor" titulo="Calor de cartera" subtitulo="Riesgo total si se siguieran todas las compras abiertas; límite 6 % del plan" fuente="calor_de_cartera.csv" figura=graficos.calor archivo="calor_de_cartera" %}</div>{% endif %}
+      </div>
+      <h3 class="tarjeta__titulo">Propuestas con alguna alerta</h3>
+      {% include "myapp/componentes/tabla_simple.html" with tabla=tabla_alertas archivo="alertas_riesgo_por_operacion" vacio_titulo="Ninguna alerta" vacio_texto="Todas las propuestas de compra o venta tienen tamaño, stop en el lado correcto, entre 1 y 4 ATR, y un riesgo dentro del límite." %}
+      {% if informe_riesgo %}<details class="tarjeta desplegable"><summary>Informe del riesgo por operación: por valor, alertas y calor de cartera</summary><div class="md documento">{{ informe_riesgo|informe }}</div></details>{% endif %}
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay riesgo por operación" texto="limites.py riesgo lo calcula cada noche con las propuestas del Trader." %}
+    {% endif %}
+  </section>
+
+  {# 3. Alertas del Middle Office #}
+  <section class="seccion">
+    <h2 class="seccion__titulo">3. Alertas del Middle Office <span class="seccion__nota">la última noche{% if alerta_mo %} ({{ alerta_mo.fecha|fecha_es }}){% endif %} · mo/alerta_cartera_real/ · el detalle, en Cartera real</span></h2>
+    {% if alertas_mo %}
+      <div class="tarjeta">
+        <ul class="lista-alertas">
+          {% for a in alertas_mo %}
+            <li><strong>{{ a.cartera }}:</strong>
+              {% if a.alertas %}{% for x in a.alertas %}{% include "myapp/componentes/chip_estado.html" with tono="grave" texto=x %} {% endfor %}
+              {% else %}{% include "myapp/componentes/chip_estado.html" with tono="bien" texto="sin alertas" %}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        {% if texto_alerta %}<details class="desplegable"><summary>Texto de la alerta</summary><pre class="bloque-texto">{{ texto_alerta }}</pre></details>{% endif %}
+      </div>
+    {% else %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Aún no hay alertas del Middle Office" texto="alerta_cartera_real.py las calcula cada noche, en el cierre del día." %}
+    {% endif %}
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'myapp/vendor/plotly.min.js' %}"></script>
+  <script src="{% static 'myapp/js/graficos.js' %}"></script>
+{% endblock %}
