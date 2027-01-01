@@ -33,15 +33,26 @@ a los del commit, y que el diff de TradingAgents tiene la misma huella que el se
 
 `plan_preregistrado_2026-12-31.pdf.ots` y `codigo_sellado_2026-12-31.zip.ots` anclan las dos huellas en la cadena de
 bloques de bitcoin. Se pidieron el 31/12/2026 a las 23:13 (hora de Madrid) a los cuatro calendarios públicos por defecto
-(a.pool y b.pool de opentimestamps.org, eternitywall y catallaxy); respondieron los cuatro. Al principio
-quedan pendientes de la confirmación en bitcoin, que llega en unas horas: `ots upgrade` la añade al archivo.
+(a.pool y b.pool de opentimestamps.org, eternitywall y catallaxy); respondieron los cuatro.
 
-Para comprobarlo, con el cliente oficial (`pip install opentimestamps-client`):
+**Confirmados en bitcoin** (actualizados el 01/01/2027 a las 01:00): los dos archivos quedan anclados en los bloques
+982525, 982526 y 982527. El primero se minó el 31/12/2026 a las 22:39 UTC (23:39 hora de Madrid), así que los dos
+archivos existían antes de esa hora. La confirmación de eternitywall seguía pendiente; con tres basta.
+
+Para comprobarlo, con el cliente oficial (`pip install opentimestamps-client`, necesita un nodo de bitcoin para
+`verify`):
 
 ```bash
-ots upgrade plan_preregistrado_2026-12-31.pdf.ots
 ots verify  plan_preregistrado_2026-12-31.pdf.ots      # dice en qué bloque y con qué fecha quedó anclado
 ots verify  codigo_sellado_2026-12-31.zip.ots
+```
+
+o sin nodo propio, con `sellar_ots.py` (librería `opentimestamps` 0.5.0), que compara cada confirmación con la raíz
+de Merkle de la cabecera del bloque en dos exploradores públicos (solo les manda la altura del bloque):
+
+```bash
+python sellar_ots.py --verificar plan_preregistrado_2026-12-31.pdf codigo_sellado_2026-12-31.zip
+python sellar_ots.py --upgrade   plan_preregistrado_2026-12-31.pdf.ots codigo_sellado_2026-12-31.zip.ots   # añade confirmaciones nuevas
 ```
 
 ## Cómo rehacer el zip
