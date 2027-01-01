@@ -206,7 +206,7 @@ Es un registro completo: lo que se escribe aquí es todo lo que hace falta, y na
 - **Al pulsar «Crear usuario»** se comprueba el formulario y se pasa a la pantalla del anillo (5.4) con el título «Comprobar tu cuenta de Trade Republic»: llega la notificación al móvil. **Solo cuando Javier la confirma**: el teléfono, el PIN y la sesión para la VM van a Key Vault (`tr-telefono`, `tr-pin`, `tr-sesion`), se crea el usuario (con el código de alta gastado) y queda dentro con el anillo en verde. Si Trade Republic rechaza el teléfono o el PIN, Javier rechaza la notificación o se acaba el tiempo, **no se guarda nada, no se crea el usuario y el código sigue valiendo**: «Volver al formulario».
 - Mientras tanto, la contraseña solo existe ya convertida en hash, y el teléfono y el PIN solo en la memoria del trabajo, que los borra al terminar. En la base de datos solo quedan el nombre, el usuario, el hash de la contraseña, el nombre del Key Vault, los nombres de los secretos y el teléfono enmascarado (`+34 6** *** *12`).
 - Después se enseñan **una sola vez** 10 códigos de recuperación, con «Descargar en .txt» y la casilla «Los he guardado»; «Continuar» lleva a «Elegir los datos».
-- En la franja de la mañana (5.4) el alta espera a las 08:30. Con `--demo`, Trade Republic y Key Vault son dobles en memoria.
+- En la franja de la lectura de la noche (5.4, de 23:00 a 23:30) el alta espera a las 23:30. Con `--demo`, Trade Republic y Key Vault son dobles en memoria.
 
 **Cambiar el teléfono y el PIN** (`/trade-republic/credenciales/`): en «Mi cuenta» y en el anillo rojo de la entrada. Pide la contraseña de la aplicación, el teléfono y el PIN nuevos, y los comprueba igual, con la notificación: solo si se confirma se sustituyen en Key Vault y se actualiza el teléfono enmascarado; si no, se quedan los de antes.
 
@@ -460,7 +460,7 @@ La aplicación maneja el acceso a una cuenta real y los datos de un estudio pre-
 | Datos de prueba neutros | En `datos_demo/`, la recompensa media de cada fuente y la rentabilidad de cada cartera no se separan de lo que da el azar (dentro de su intervalo del 95 %) |
 | Descargas | En el modo de prueba, cada PNG, SVG y CSV lleva la marca «DATOS DE PRUEBA» |
 | VM | Con un doble de Azure: `--apagar-vm` se niega dentro de cada ventana y apaga fuera; `--forzar` la apaga siempre; `--estado-vm` no cambia nada |
-| Trade Republic | Con un cliente falso: `enviando` → `esperando` → `comprobando` → `bien`; código de autenticación; tiempo agotado y rechazo → `error` sin detalles; la carpeta temporal desaparece siempre; de 07:30 a 08:30 no se lanza el inicio de sesión |
+| Trade Republic | Con un cliente falso: `enviando` → `esperando` → `comprobando` → `bien`; código de autenticación; tiempo agotado y rechazo → `error` sin detalles; la carpeta temporal desaparece siempre; de 23:00 a 23:30 (lunes a viernes) no se lanza el inicio de sesión |
 | Sombra | Con el reloj fijado en el 15/01/2027, las pestañas bloqueadas devuelven el panel bloqueado y la sincronización no pide sus prefijos; el 01/02/2027 se ven |
 | Lectores | Cada módulo de `tfg_engine` lee `datos_demo/`; los datos de prueba tienen exactamente el esquema real, comprobado leyéndolos con las funciones de `tfg.comun` |
 | Una sola forma | Las cifras de Operación y costes coinciden con `api_key.coste.resumen`; las métricas, con `tfg.comun.rendimiento` sobre los mismos datos |

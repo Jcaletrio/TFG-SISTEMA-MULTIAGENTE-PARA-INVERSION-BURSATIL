@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import sys
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -28,6 +29,7 @@ DEV = os.environ.get("TFG_DJANGO_DEV") == "1"               # --dev
 DEMO = os.environ.get("TFG_DJANGO_DEMO") == "1"             # --demo: solo datos de prueba, sin Azure
 SIN_SINCRONIZAR = os.environ.get("TFG_DJANGO_SIN_SINCRONIZAR") == "1"   # --sin-sincronizar
 DEBUG = DEV
+PRUEBAS = sys.argv[1:2] == ["test"]                         # manage.py test: no se escribe en el registro real
 
 # Fin de la sombra del plan pre-registrado (H4). Si alguien lo cambia, run_django_app.py lo avisa y lo anota.
 FIN_SOMBRA = datetime(2027, 2, 1, 0, 0, tzinfo=ZoneInfo("Europe/Madrid"))
@@ -154,5 +156,9 @@ LOGGING = {
                     "formatter": "simple"},
     },
     "root": {"handlers": ["consola", "archivo"], "level": "INFO"},
-    "loggers": {"django.request": {"level": "WARNING"}, "waitress": {"level": "WARNING"}},
+    # «django» se declara para que no conserve el manejador de consola de Django (sin el filtro) con --dev
+    "loggers": {"django": {"handlers": ["consola", "archivo"], "level": "INFO", "propagate": False},
+                "django.request": {"level": "WARNING"}, "waitress": {"level": "WARNING"}},
 }
+if PRUEBAS:
+    LOGGING["handlers"]["archivo"] = {"class": "logging.NullHandler"}

@@ -100,7 +100,7 @@ def curvas(raiz: Path, nombres: list[str]) -> dict:
     Las rentabilidades son las del libro (tfg.comun.libro.retorno_realizado: en EUR y netas de costes), con el corte de
     rendimiento_fuentes.carteras, así que la última rentabilidad acumulada es la de carteras.csv. La caída es la
     de tfg.comun.rendimiento.caidas sesión a sesión (el capital inicial es el primer máximo): la caída máxima de cada
-    curva es exactamente la de caidas(), lo comprueba tests/test_pestanas_febrero.py."""
+    curva es exactamente la de caidas() (misma fórmula; caidas() solo devuelve los escalares)."""
     import numpy as np
     import pandas as pd
     from tfg.comun.libro import leer_libro, retorno_realizado

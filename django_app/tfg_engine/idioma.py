@@ -18,6 +18,9 @@ RATING_ES = {"Buy": "Comprar", "Overweight": "Sobreponderar", "Hold": "Mantener"
 SENAL_ES = {"Strong Buy": "Compra fuerte", "Buy": "Compra", "Neutral": "Neutral", "Sell": "Venta",
             "Strong Sell": "Venta fuerte"}
 CONVICCION_ES = {"low": "baja", "medium": "media", "high": "alta"}
+# Abreviaturas de las cinco clases (tfg.comun.etiquetado: SS … SB) en los ejes de las matrices; N es el neutral de
+# Investing. Los archivos de la VM siguen con las suyas: esto solo cambia lo que se enseña.
+CLASE_CORTA_ES = {"SS": "VF", "S": "V", "H": "M", "N": "N", "B": "C", "SB": "CF"}
 ESFUERZO_ES = {"low": "bajo", "medium": "medio", "high": "alto"}
 
 # Los papeles de los agentes de TradingAgents (los mismos nombres que la ficha de recomendaciones)

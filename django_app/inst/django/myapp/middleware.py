@@ -36,6 +36,10 @@ class PasoObligatorio:
         es_ajax = request.headers.get("x-requested-with") == "fetch"
         if not request.user.is_authenticated:
             return JsonResponse({"error": "sin sesión"}, status=401) if es_ajax else redirect(ACCESO)
+        if request.session.get("tr_ok") and request.session.get("tr_simulado") and not settings.DEMO:
+            # una conexión simulada (--demo) no vale en el arranque normal: la sesión de la VM no se ha renovado
+            for clave in ("tr_ok", "tr_hasta", "tr_simulado"):
+                request.session.pop(clave, None)
         if not request.session.get("tr_ok"):
             if ruta.startswith(TR):
                 return self.get_response(request)
@@ -66,7 +70,8 @@ class CabecerasSeguridad:
 
 # ── registros ───────────────────────────────────────────────────────────────────────────────────────────────────
 _PATRONES = (
-    (re.compile(r"\+?\d[\d\s().-]{7,}\d"), "[teléfono tachado]"),
+    # un número largo (teléfono), pero no una fecha AAAA-MM-DD ni un trozo de otro número
+    (re.compile(r"(?<!\d)(?!\d{4}-\d{2}-\d{2}(?!\d))\+?\d[\d\s().-]{7,}\d"), "[teléfono tachado]"),
     (re.compile(r"(?i)\b(pin|contrase(?:ñ|n)a|password|passwd)\b\s*[:=]?\s*\S+"), r"\1 [tachado]"),
     (re.compile(r"(?i)\b(bearer|token|cookie|set-cookie|session(?:id)?|tr_session|sk-ant-)[\s:=]*[\w.\-/+=]{6,}"),
      r"\1 [tachado]"),

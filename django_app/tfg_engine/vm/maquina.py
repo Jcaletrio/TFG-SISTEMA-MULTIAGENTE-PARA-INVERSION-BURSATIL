@@ -101,11 +101,16 @@ class AzureVM:
         return {"Authorization": f"Bearer {token}"}
 
     def _pedir(self, metodo: str, ruta: str, api: str):
+        import requests
+
         if self._http is None:
-            import requests
             self._http = requests
-        r = self._http.request(metodo, f"{ARM}{ruta}", params={"api-version": api}, headers=self._cabeceras(),
-                               timeout=60)
+        try:
+            r = self._http.request(metodo, f"{ARM}{ruta}", params={"api-version": api}, headers=self._cabeceras(),
+                                   timeout=60)
+        except requests.exceptions.RequestException as e:   # sin red, antivirus, tiempo agotado…
+            raise ErrorAzure(f"No se ha podido llegar a Azure ({type(e).__name__}): comprueba la conexión a Internet y "
+                             "que el antivirus no intercepta management.azure.com, y repite la orden.") from None
         if r.status_code in (401, 403):
             raise ErrorAzure(f"Tu usuario no tiene permiso para esa operación sobre {self.vm} (HTTP {r.status_code}).")
         if r.status_code == 404:

@@ -22,6 +22,7 @@ from django.utils.safestring import mark_safe
 from tfg.comun.universo import NOMBRES, VALORES
 from tfg_engine.datos import lector, rutas, sombra
 from tfg_engine.datos.modo import MARCA_PRUEBA, NOMBRE, PRUEBA, REAL
+from tfg_engine.idioma import CLASE_CORTA_ES
 
 DIA_A_DIA, RESULTADOS, GOBIERNO = "Día a día", "Resultados del estudio", "Gobierno"
 GRUPOS = (DIA_A_DIA, RESULTADOS, GOBIERNO)
@@ -186,7 +187,7 @@ def frescura(request) -> str:
         info = _info_demo()
         if info is None:
             if (rutas.DATOS_DEMO / "_demo" / "generando").is_file():        # demo.generandose(), sin cargar el generador
-                return "Datos de prueba · generándose (unos 10 minutos)"
+                return "Datos de prueba · generándose (unos 25 minutos)"
             return "Datos de prueba · aún no generados (run_django_app.py --generar-demo)"
         generado = datetime.fromisoformat(info["generado_utc"]).astimezone(sombra.ZONA)
         return f"Datos de prueba · generados el {generado:%d/%m/%Y a las %H:%M}"
@@ -355,7 +356,13 @@ def markdown_seguro(texto: str | None, coma_decimal: bool = False) -> str:
         if not separador or ancho == 0 or any(len(f) != ancho for f in filas_c):
             return '<pre class="md__tabla">' + html.escape("\n".join(filas)) + "</pre>"
 
+        # Tablas con las cinco clases (SS … SB, o pred_SS … en las matrices): sus abreviaturas, en español
+        de_clases = {"SS", "SB"} <= {re.sub(r"^(pred|real)_", "", c) for f in filas_c for c in f}
+
         def td(c: str, etiqueta: str) -> str:
+            m = re.fullmatch(r"(pred_|real_)?(SS|S|H|N|B|SB)", c) if de_clases else None
+            if m:
+                c = {"pred_": "Pred. ", "real_": "Real "}.get(m.group(1) or "", "") + CLASE_CORTA_ES[m.group(2)]
             num = ' class="num"' if re.fullmatch(r"[-+−]?[\d.,]+\s*[%$€]?", c) else ""
             return f"<{etiqueta}{num}>{linea(c)}</{etiqueta}>"
         cabecera = "".join(td(c, "th") for c in filas_c[0])

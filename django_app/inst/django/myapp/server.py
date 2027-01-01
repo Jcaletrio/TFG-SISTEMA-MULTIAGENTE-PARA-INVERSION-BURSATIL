@@ -36,7 +36,7 @@ from tfg_engine.datos import lector, rutas, sincronizar
 from tfg_engine.datos.modo import PRUEBA, REAL
 from tfg_engine.front_office import recomendaciones as fo_rec
 from tfg_engine.graficos import figuras, tema
-from tfg_engine.idioma import nombre_es, texto_es
+from tfg_engine.idioma import CLASE_CORTA_ES, nombre_es, texto_es
 from tfg_engine.lod2 import gobierno as lod2
 from tfg_engine.lod3 import auditoria as lod3
 from tfg_engine.operacion import coste as op_coste
@@ -641,11 +641,12 @@ def rendimiento(request):
 
 
 def _matriz_confusion(request, matriz, vista: str, titulo_filas="Predicción", titulo_columnas="Realidad"):
-    """La matriz 5×5 (SS … SB) con recuentos y % por fila o, con vista «recompensa», la recompensa de Trading-R1 de
-    cada celda (la tabla de tfg.comun.etiquetado, divergente: rojo pierde, azul gana) y sus recuentos."""
+    """La matriz 5×5 (VF … CF, las clases SS … SB en español) con recuentos y % por fila o, con vista «recompensa», la
+    recompensa de Trading-R1 de cada celda (la tabla de tfg.comun.etiquetado, divergente: rojo pierde, azul gana) y sus
+    recuentos."""
     from tfg.comun import etiquetado as et
 
-    clases = list(res_aciertos.CLASES)
+    clases = [CLASE_CORTA_ES[c] for c in res_aciertos.CLASES]
     z = matriz.to_numpy(float)
     filas = [f"{c}" for c in clases]
     if vista == "recompensa":
@@ -719,7 +720,8 @@ def aciertos(request):
     for medida, clave in (("precision", "precision"), ("recall", "recall"), ("f1", "f1")):
         series = {f: [c["fila"].get(f"{clave}_{k}") for k in clases] for f, c in pareja.items()}
         if series:
-            graficos[medida] = _fig(request, figuras.barras(clases, series, colores=color_pareja, formato_y=".0%"))
+            graficos[medida] = _fig(request, figuras.barras([CLASE_CORTA_ES[k] for k in clases], series,
+                                                            colores=color_pareja, formato_y=".0%"))
     acuerdos = []
     for i, b in enumerate(("Investing", "Humano"), 1):
         if b in fuentes and res_aciertos.PM in fuentes:
@@ -803,6 +805,10 @@ def _con_signo(valor, decimales: int) -> str:
 
 
 _TONO_DECISION = (("Se rechaza", "bien"), ("No concluyente", "aviso"), ("Descriptiva", "aviso"))
+
+
+# La clase del libro (SB … SS) → el rating del PM en español (Comprar … Vender), para tablas y etiquetas
+_RATING_DE_CLASE = {r["clase"]: r["es"] for r in tema.RATINGS.values()}
 
 
 def _tono_decision(decision: str) -> str:
@@ -943,7 +949,7 @@ def fuentes(request):
     replica = _abrir(res_fuentes.replica_frente_investing, raiz)
     if replica:
         z = replica["matriz"].to_numpy(float)
-        cortos = ["SS", "S", "N", "B", "SB"]
+        cortos = [CLASE_CORTA_ES[c] for c in ("SS", "S", "N", "B", "SB")]
         texto = [[str(int(v)) for v in fila] for fila in z]
         fig = figuras.matriz(z.tolist(), cortos, cortos, texto=texto, escala=tema.AZULES,
                              titulo_filas="Investing", titulo_columnas="Réplica")
@@ -1145,7 +1151,8 @@ def limites(request):
         if len(con_riesgo):
             graficos["riesgo_operacion"] = _fig(request, figuras.puntos_h(
                 [f"{v} · {NOMBRES.get(v, v)}" for v in con_riesgo["valor"]], list(con_riesgo["riesgo"].astype(float)),
-                [f"{str(f)[8:10]}/{str(f)[5:7]} · {pm}" for f, pm in zip(con_riesgo["fecha"], con_riesgo["pm"])],
+                [f"{str(f)[8:10]}/{str(f)[5:7]} · {_RATING_DE_CLASE.get(pm, pm)}"
+                 for f, pm in zip(con_riesgo["fecha"], con_riesgo["pm"])],
                 referencias=[(mo_limites.RIESGO_OBJETIVO, "objetivo 1 %", "dot"),
                              (mo_limites.LIMITE_RIESGO, "límite 2 %", "dash")], formato=".1%"))
         n_dir = int(ops["pm"].isin(mo_limites.DIRECCIONALES).sum())
@@ -1162,7 +1169,8 @@ def limites(request):
     tabla_alertas = None
     if alertas is not None and len(alertas):
         a = alertas.assign(valor=[f"{v} · {NOMBRES.get(v, v)}" for v in alertas["valor"]],
-                           fecha=[_dia_es(f) for f in alertas["fecha"]])
+                           fecha=[_dia_es(f) for f in alertas["fecha"]],
+                           pm=[_RATING_DE_CLASE.get(c, c) for c in alertas["pm"]])
         tabla_alertas = _tabla(a, [("fecha", "Fecha", "texto"), ("valor", "Valor", "texto"), ("pm", "PM", "texto"),
                                    ("alerta", "Alerta", "texto"), ("riesgo", "Riesgo", "pct"),
                                    ("tamano", "Tamaño", "pct"), ("distancia_stop", "Distancia al stop", "pct"),

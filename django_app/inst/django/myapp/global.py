@@ -70,6 +70,8 @@ N_CODIGOS = 10
 ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"            # sin 0/O ni 1/I, que se confunden al copiarlos
 CUENTAN = (IntentoAcceso.INICIAR, IntentoAcceso.RECUPERAR, IntentoAcceso.CONSOLA)
 KEY_VAULT_DEMO = "https://kv-demo.vault.azure.net"
+# Claves de la sesión que son de un modo: se vacían al cambiar de modo
+CLAVES_DE_MODO = ("datos_", "diario_previa", "historico")
 SIN_CUENTA = ("Este usuario no tiene guardada su cuenta de Trade Republic. Guárdala con «Cambiar el teléfono y el "
               "PIN».")
 NOMBRE_OCUPADO = "Mientras confirmabas en el móvil se ha creado otro usuario con ese nombre: vuelve al formulario y elige otro."
@@ -440,6 +442,7 @@ def alta_estado(request):
         login(request, usuario)                       # dentro con el anillo en verde: una sola notificación
         request.session["tr_ok"] = True
         request.session["tr_hasta"] = datos["hasta"]
+        request.session["tr_simulado"] = bool(trabajo.simulado)   # con --demo: no vale en el arranque normal
         request.session["alta_codigos"] = True
         _anotar_conexion(datos, ConexionTR.ALTA, trabajo.simulado)
         conexion.REGISTRO.trasladar(vieja, _clave_sesion(request))
@@ -544,6 +547,7 @@ def tr_estado(request):
         trabajo.visto = True
         request.session["tr_ok"] = True
         request.session["tr_hasta"] = datos["hasta"]
+        request.session["tr_simulado"] = bool(trabajo.simulado)   # con --demo: no vale en el arranque normal
         _anotar_conexion(datos, ConexionTR.CAMBIO if trabajo.tipo == CAMBIO else ConexionTR.ENTRADA, trabajo.simulado)
         if trabajo.tipo == CAMBIO:
             perfil, _creado = Perfil.objects.get_or_create(usuario=request.user, defaults={"creado": ui.ahora()})
@@ -597,8 +601,9 @@ def elegir_datos(request):
         if modo in MODOS and not (settings.DEMO and modo == REAL):
             anterior = request.session.get("modo")
             if anterior != modo:
-                # al cambiar de modo se vacía cualquier dato del otro modo que estuviera en la sesión
-                for clave in [k for k in request.session.keys() if k.startswith("datos_")]:
+                # al cambiar de modo se vacía cualquier dato del otro modo que estuviera en la sesión (también la
+                # vista previa del diario, que lleva lo que escribiste con los datos reales)
+                for clave in [k for k in request.session.keys() if k.startswith(CLAVES_DE_MODO)]:
                     del request.session[clave]
             request.session["modo"] = modo
             request.session.pop("historico", None)
@@ -697,7 +702,10 @@ def historial(request):
         if request.POST.get("accion") == "volver":
             request.session.pop("historico", None)
             return redirect("/cuenta/historial/")
-        fila = get_object_or_404(Sincronizacion, pk=request.POST.get("id"), resultado__in=("bien", "con_fallos"))
+        if not str(request.POST.get("id", "")).isdigit():
+            messages.error(request, "Esa sincronización no se puede volver a ver.")
+            return redirect("/cuenta/historial/")
+        fila = get_object_or_404(Sincronizacion, pk=int(request.POST["id"]), resultado__in=("bien", "con_fallos"))
         manifiesto = _detalle(fila).get("manifiesto")
         if ui.modo_de(request) != REAL or not manifiesto:
             messages.error(request, "Esa sincronización no se puede volver a ver.")
@@ -713,7 +721,8 @@ def historial(request):
         request.session["historico"] = fila.pk
         return redirect("/")
     filas = []
-    for fila in Sincronizacion.objects.all()[:200]:
+    # Las sincronizaciones son de los datos reales: con los datos de prueba no se enseñan (regla de los dos modos)
+    for fila in (Sincronizacion.objects.all()[:200] if ui.modo_de(request) == REAL else []):
         d = _detalle(fila)
         filas.append({"fila": fila, "mensaje": d.get("mensaje", ""), "sin_cambios": d.get("sin_cambios"),
                       "fallos": len(d.get("fallos", [])), "se_puede_ver": bool(d.get("manifiesto"))

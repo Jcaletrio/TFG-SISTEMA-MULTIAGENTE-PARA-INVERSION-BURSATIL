@@ -4,7 +4,13 @@ Aplicación de escritorio que corre en el portátil de Javier (`http://127.0.0.1
 Sistema 2. No recalcula nada, no forma parte del sistema evaluado y no está sellada. El planteamiento completo está en
 `docs/PROMPT_DJANGO_APP.md`; este archivo explica cómo se instala, cómo se arranca y de dónde sale cada dato.
 
-**Estado: fase 6 (las pestañas de febrero).** Las 14 pestañas tienen contenido. Las de enero (apartado 5.2) se ven en
+**Estado: terminada (fase 7, cierre, 01/01/2027).** Dependencias auditadas con `pip-audit` (apartado 10.1), registros
+revisados sin nada sensible (apartado 9.1), todas las pruebas pasan (apartado 9), capturas finales de todas las pantallas
+a 1366×768 y 1920×1080 (apartado 8) y una revisión independiente contra `docs/PROMPT_DJANGO_APP.md`. Todo en español:
+también las abreviaturas de las cinco clases en las matrices y tablas (VF venta fuerte, V venta, M mantener, C compra,
+CF compra fuerte; los archivos de la VM siguen con SS … SB).
+
+**Fase 6 (las pestañas de febrero).** Las 14 pestañas tienen contenido. Las de enero (apartado 5.2) se ven en
 los dos modos; las de febrero y las partes de febrero de Recomendaciones, Cartera real, Validación y Auditoría
 (apartado 5.2 bis) se ven enteras con los datos del estudio de prueba (apartado 5.1) y, con la copia de los datos reales
 que trae la sincronización (apartado 5.3), salen con candado hasta el 01/02/2027.
@@ -173,7 +179,8 @@ y abre `http://127.0.0.1:8000`. Solo escucha en `127.0.0.1`: nadie más de la re
 | `--dev` | Modo de desarrollo: DEBUG, panel de administración (`/admin/`) y galería de componentes (`/componentes/`) |
 | `--puerto 8001` | Otro puerto (siempre en `127.0.0.1`) |
 | `--sin-sincronizar` | No sincroniza los datos reales al elegirlos (se sincronizan con «Actualizar datos») |
-| `--generar-demo` | (Re)genera el estudio de prueba en `django_app/datos_demo/` (unos 15 minutos; apartado 5.1) y termina |
+| `--suscripcion ID` | Con las órdenes de la VM: la suscripción de Azure (si no, la del grupo `rg-tfg-sistema2`) |
+| `--generar-demo` | (Re)genera el estudio de prueba en `django_app/datos_demo/` (unos 25 minutos; apartado 5.1) y termina |
 | `--generar-demo --validacion-completa` | Igual, y además pasa la validación entera de la LoD2 sobre el estudio de prueba (repetibilidad, sensibilidad, adecuación…) con su sello: unos 45 minutos más |
 | `--codigo-alta` | Código de un solo uso, válido 15 minutos, para crear un usuario (apartado 3.1; no arranca el servidor) |
 | `--cambiar-contrasena USUARIO` | Cambia la contraseña desde la consola (apartado 3.3; no arranca el servidor) |
@@ -218,7 +225,9 @@ preparar la memoria de demostración, sin enseñar nada del estudio real.
   humano en el bucle, cadena de la LoD3, PDF…). Una sola forma de medir: la aplicación no calcula ninguna cifra.
 - **Neutro:** ninguna fuente sabe nada del futuro y ninguna cartera gana por construcción. Con la semilla fija
   (20270256) todos los contrastes salen «no concluyentes» y ninguna fuente se relaciona con la rentabilidad a 5
-  sesiones; una prueba automática lo comprueba. Verlos no enseña nada sobre el resultado de enero (H4).
+  sesiones. Dos pruebas lo vigilan: una comprueba en el generador que el PM, el humano e Investing no se relacionan con
+  la rentabilidad y reparten los niveles igual; la otra, si existe `datos_demo/`, que los contrastes de H1–H4 del
+  estudio generado salen «No concluyente». Verlos no enseña nada sobre el resultado de enero (H4).
 - **Hora del estudio:** los scripts corren con el reloj fijado en la noche o la mañana que se simula
   (`tfg_engine/datos/reloj.py`), así que los PDF, las capturas y los sellos llevan fechas de 2027. El «hoy» del
   estudio de prueba es el 05/03/2027.
@@ -229,7 +238,7 @@ preparar la memoria de demostración, sin enseñar nada del estudio real.
   django_app\.venv\Scripts\python django_app\run_django_app.py --generar-demo
   ```
 
-  Tarda unos 15 minutos (4 son del backtesting de diez años) y ocupa unos 100 MB. Con `--validacion-completa` corre
+  Tarda unos 25 minutos (4 son del backtesting de diez años) y ocupa unos 100 MB. Con `--validacion-completa` corre
   también la validación entera de la LoD2 (unos 45 minutos más), que rellena la parte de febrero de Validación.
   Lo que en la VM escribe un modelo de lenguaje (repetibilidad, sensibilidad, inyecciones) se genera con respuestas
   inventadas y marcadas, sin llamar a la API. Se genera en su sitio y el
@@ -374,7 +383,12 @@ az role assignment create --assignee $yo --role "Storage Blob Data Reader" --sco
 
 ## 8. Capturas y repositorio público
 
-- `django_app/capturas/` guarda las capturas del modo de prueba, y esas sí se suben a git.
+- `django_app/capturas/` guarda las capturas del modo de prueba, y esas sí se suben a git. Las finales (fase 7) son de
+  todas las pantallas a 1366×768 y 1920×1080: acceso (01), Trade Republic (02), elegir los datos (03), alta (10),
+  recuperación (12), Mi cuenta (13), Historial (17) y las 14 pestañas (04, 06 y 20–31). Las de los estados que piden
+  pasos a mano (errores del alta, códigos, cambio de teléfono y PIN, error de Trade Republic, 10–16 sueltas) son de la
+  fase 2. Se hicieron con `--demo` en otro puerto y un usuario temporal sin contraseña con una sesión hecha a mano, que
+  se borró al terminar: nunca con tu usuario ni con Trade Republic de verdad.
 - `django_app/capturas/reales/` guarda las del modo real. Está en `.gitignore`, porque enseñarían tu cartera y tus
   decisiones.
 
@@ -406,8 +420,24 @@ ningún archivo de `datos_locales` ni del diario del portátil, la cadena de la 
 cada conexión con Trade Republic se anota. Y las pestañas de febrero (fase 6): todas se ven con los datos de prueba sin
 textos de fase, las excepciones del P&L frente al VaR, las tarjetas, la auditoría, el precio con los ratings, las
 alertas de las propuestas, y con los datos reales en enero salen con candado sin abrir ningún archivo en sombra y se
-ven enteras desde el 01/02. Después de cualquier cambio, pasa
-también las tres pruebas del repositorio que pide `CLAUDE.md`.
+ven enteras desde el 01/02. Y el cierre (fase 7, `test_cierre.py`): las clases salen en español en las matrices, las
+barras y las tablas de los informes; las pruebas no escriben en el registro real de la aplicación; una conexión simulada
+(`--demo`) no vale al arrancar sin `--demo`; el Historial solo enseña sincronizaciones con los datos reales y un id raro
+no da un error; al cambiar de modo se vacía la vista previa del diario; CSRF de verdad; waitress solo en `127.0.0.1`;
+el aviso si cambia `FIN_SOMBRA`; las órdenes de la VM sin red dan un mensaje claro; y, si existe `datos_demo/`, las 14
+pestañas del estudio de prueba completo se ven sin ningún lector que falle, las de resultados tienen gráficos y los
+contrastes principales salen «No concluyente» (sin `datos_demo/` esas tres se saltan). Son 211. Después de cualquier
+cambio, pasa también las tres pruebas del repositorio que pide `CLAUDE.md`.
+
+### 9.1 Registros
+
+La aplicación escribe en `django_app/datos_locales/registros/app.log` (hasta 2 MB, con 5 copias al rotar; fuera de
+git). Antes de escribir, el filtro `TachaSensible` tacha lo que parezca un teléfono, un PIN, una cookie o un token, y
+de una excepción solo deja su tipo. La revisión de la fase 7 (01/01/2027) barrió el registro y la base de datos local
+buscando teléfonos, PIN, cookies, tokens, contraseñas y correos: nada en el registro. En la base solo está tu nombre de
+usuario (que es tu correo, porque así lo elegiste) en la tabla de usuarios y en la de intentos de acceso; el teléfono y
+el PIN no están (solo el teléfono enmascarado), y las contraseñas y los códigos van con hash. Las pruebas ya no
+escriben en ese registro (`manage.py test` lo cambia por uno nulo).
 
 ## 10. Recursos de terceros, servidos sin Internet
 
@@ -421,6 +451,25 @@ Revisados y comprobados antes de meterlos (regla de `CLAUDE.md`):
 
 Las dos fuentes se comprobaron además con la huella sha512 que publica npm, y coinciden. Las licencias están junto a
 cada archivo. Para comprobarlas: `Get-FileHash <archivo> -Algorithm SHA256`.
+
+### 10.1 Auditoría de dependencias (`pip-audit`)
+
+El 01/01/2027 se pasó `pip-audit` 2.10.1 sobre las 83 librerías del entorno de la aplicación, con sus versiones
+exactas (solo se mandan a internet los nombres y las versiones). Resultado: **una vulnerabilidad conocida, que no
+afecta a la aplicación**.
+
+- **Pillow 13.0.0, CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), sin versión corregida todavía.** `ImageMath` se cuelga al
+  dividir el entero más pequeño entre −1, con una imagen TIFF preparada. Pillow llega como dependencia de matplotlib
+  y reportlab; ni la aplicación ni el repositorio usan `ImageMath` ni abren imágenes de fuera. Cuando salga la versión
+  corregida, se sube en el entorno y se vuelven a pasar las pruebas.
+
+Para repetirla (en un entorno aparte, para no mezclar pip-audit con la aplicación):
+
+```powershell
+py -3.12 -m venv $env:TEMP\audit; & $env:TEMP\audit\Scripts\python -m pip install pip-audit
+django_app\.venv\Scripts\python -m pip freeze --all > $env:TEMP\congelado.txt   # cambia la línea de pytr por pytr==0.4.10
+& $env:TEMP\audit\Scripts\pip-audit -r $env:TEMP\congelado.txt --no-deps --disable-pip
+```
 
 ## 11. Inventario de salidas (fase 0)
 
@@ -516,6 +565,10 @@ decisiones (H4). Se abren el 01/02/2027 a las 00:00 (hora de Madrid). Con los da
 cada figura lleva la marca. Los resultados reales van en la memoria definitiva, desde febrero.
 
 **La aplicación dice que falta un permiso de Azure.** Usa la orden que da (apartado 7).
+
+**¿Qué son VF, V, M, C y CF en las matrices?** Las cinco clases de la etiqueta de cada día: venta fuerte, venta,
+mantener, compra y compra fuerte (en los archivos de la VM, SS, S, H, B y SB). En la réplica de Investing, N es
+neutral.
 
 **He cambiado de idea sobre el modo.** Pulsa la pastilla «Datos de prueba» o «Datos reales» de la barra superior.
 Al cambiar, se vacían de la memoria los datos del otro modo.

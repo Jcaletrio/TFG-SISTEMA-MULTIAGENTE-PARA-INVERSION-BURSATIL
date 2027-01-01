@@ -162,6 +162,15 @@ class ConDatosDePrueba(_ConEstudio, TestCase):
                 self.assertFalse(r.context["parte_bloqueada"], slug)
                 self.assertIn("febrero", r.context, slug)
 
+    def test_las_clases_en_espanol(self):
+        """Las matrices, las barras por clase y las tablas de los informes enseñan VF, V, M, C y CF, no SS … SB; los
+        archivos de la VM siguen con sus abreviaturas."""
+        for slug in ("aciertos", "fuentes", "modelos", "limites"):
+            texto = self.client.get(f"/pestana/{slug}/").content.decode()
+            for ingles in ('"SS"', '"SB"', ">SS<", ">SB<", ">pred_SB<", "· SB\"", "· SS\""):
+                self.assertNotIn(ingles, texto, f"{slug}: {ingles}")
+        self.assertIn('"CF"', self.client.get("/pestana/aciertos/").content.decode())
+
     def test_cartera_real_cuenta_las_excepciones_como_el_registro(self):
         f = self.client.get("/pestana/cartera-real/").context["febrero"]
         self.assertEqual((f["datos"]["n"], f["datos"]["n_excepciones"]), (5, 2))      # sin la sesión sin invertir

@@ -34,7 +34,7 @@
   </section>
 
   <section class="seccion">
-    <h2 class="seccion__titulo">2. Matriz de confusión <span class="seccion__nota">predicción en filas, realidad en columnas (SS vender fuerte … SB comprar fuerte) · la diagonal, resaltada</span></h2>
+    <h2 class="seccion__titulo">2. Matriz de confusión <span class="seccion__nota">predicción en filas, realidad en columnas (VF venta fuerte, V venta, M mantener, C compra, CF compra fuerte) · la diagonal, resaltada</span></h2>
     <div class="rejilla">
       <div class="col-6">{% if graficos.matriz_1 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-m1" datos_id="d-m1" titulo=fuente_es subtitulo="Cinco clases" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.matriz_1 archivo="matriz_fuente" %}{% endif %}</div>
       <div class="col-6">{% if graficos.matriz_2 %}{% include "myapp/componentes/tarjeta_grafico.html" with id="g-m2" datos_id="d-m2" titulo=otra subtitulo="Cinco clases" fuente="lod2/referencias_finsaber/vivo/senales_puntuadas.csv" figura=graficos.matriz_2 archivo="matriz_comparada" %}{% endif %}</div>

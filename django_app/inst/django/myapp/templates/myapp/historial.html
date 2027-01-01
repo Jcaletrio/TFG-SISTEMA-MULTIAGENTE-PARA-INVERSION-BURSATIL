@@ -32,6 +32,8 @@
           </tbody>
         </table>
       </div>
+    {% elif not es_real %}
+      {% include "myapp/componentes/estado_vacio.html" with titulo="Solo con los datos reales" texto="Las sincronizaciones traen los datos reales de Azure: con los datos de prueba no hay ninguna. Elige «Datos reales» para verlas." %}
     {% else %}
       {% include "myapp/componentes/estado_vacio.html" with titulo="Sin sincronizaciones" texto="Todavía no se ha sincronizado nada. Elige «Datos reales» o pulsa «Actualizar datos»." %}
     {% endif %}

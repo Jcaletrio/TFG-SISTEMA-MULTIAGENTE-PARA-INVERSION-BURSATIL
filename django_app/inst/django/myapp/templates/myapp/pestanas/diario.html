@@ -28,7 +28,7 @@
     <div class="rejilla">
       <div class="col-6 tarjeta">
         <h2 class="tarjeta__titulo">Anotar una decisión</h2>
-        <p class="tarjeta__nota">Antes de operar. Con «aprueba», tu decisión tiene que ser la del PM; el motivo es obligatorio siempre que elijas una acción.</p>
+        <p class="tarjeta__nota">Antes de operar. Con «aprueba», tu decisión tiene que ser la del PM; el motivo es obligatorio siempre que elijas una acción. Una vez añadida, una fila no se puede cambiar.</p>
         <form method="post" action="/pestana/diario/anotar/" class="formulario" data-form-decision>{% csrf_token %}
           <fieldset class="formulario__grupo"{% if deshabilitado %} disabled{% endif %}>
             <input type="hidden" name="tipo" value="decision"><input type="hidden" name="paso" value="revisar">

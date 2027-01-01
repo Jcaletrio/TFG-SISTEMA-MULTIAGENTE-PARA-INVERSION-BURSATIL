@@ -8,7 +8,7 @@ Uso, desde la carpeta del repositorio y con el entorno de la aplicación (ver LE
   ... --dev                     DEBUG, panel de administración y galería de componentes (solo para desarrollar)
   ... --puerto 8001             otro puerto (siempre en 127.0.0.1)
   ... --sin-sincronizar         no sincronizar los datos reales al elegirlos (se puede con «Actualizar datos»)
-  ... --generar-demo            (re)genera los datos de prueba (django_app/datos_demo/, unos 10 minutos) y termina
+  ... --generar-demo            (re)genera los datos de prueba (django_app/datos_demo/, unos 25 minutos) y termina
   ... --generar-demo --validacion-completa   lo mismo y, además, la validación de verdad de la LoD2 (unos 45 minutos más)
   ... --codigo-alta             código de un solo uso, válido 15 minutos, para crear un usuario (no arranca el servidor)
   ... --cambiar-contrasena U    cambiar la contraseña del usuario U desde la consola (no arranca el servidor)
@@ -122,7 +122,7 @@ def datos_de_prueba_en_segundo_plano() -> None:
 
     if demo.info() is not None or demo.generandose():
         return
-    print("Aún no hay datos de prueba: se están generando en segundo plano (unos 10 minutos).")
+    print("Aún no hay datos de prueba: se están generando en segundo plano (unos 25 minutos).")
 
     def hilo():
         try:

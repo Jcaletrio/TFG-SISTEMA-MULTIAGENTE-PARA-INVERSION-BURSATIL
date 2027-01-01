@@ -54,6 +54,13 @@ class Registros(SimpleTestCase):
         for secreto in ("600 111 222", "1234", "abcdefghijklmnop", "api03-xyzxyz"):
             self.assertNotIn(secreto, texto)
 
+    def test_las_pruebas_no_escriben_en_el_registro_real(self):
+        """manage.py test cambia el archivo de registro (datos_locales/registros/app.log) por uno nulo."""
+        self.assertTrue(settings.PRUEBAS)
+        self.assertEqual(settings.LOGGING["handlers"]["archivo"]["class"], "logging.NullHandler")
+        raiz = logging.getLogger()
+        self.assertFalse([h for h in raiz.handlers if isinstance(h, logging.FileHandler)])
+
     def test_de_una_excepcion_solo_queda_su_tipo(self):
         try:
             raise RuntimeError("cookie tr_session=SECRETO123456789")
